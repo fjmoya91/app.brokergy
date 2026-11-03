@@ -614,7 +614,10 @@ async function crear() {
         const { ceeFromOcr } = await esm('features/cee/ceeExtract.js');
         const seed = await esm('features/calculator/logic/ceeSeed.js');
         const { pdf } = await ceeOcr.normalizeToPdf(ficherosDe(ceePlan.ficheros.map(f => path.resolve(base, f)).join(',')));
-        ceeLeido = ceeFromOcr(await ceeOcr.extractCeeFromPdf(pdf), null);
+        const ocrCee = await ceeOcr.extractCeeFromPdf(pdf);
+        ceeLeido = ceeFromOcr(ocrCee, null);
+        // Quien lo firmó, a la lista para ofrecerle la app de certificadores (01/12/2026).
+        if (ESCRIBIR) await require('../services/certappCaptacion').registrarCertificadorDeCee(ocrCee, { ref: `alta de oportunidad, RC ${rc}` });
         if (ceePlan.modo === 'cee') {
             Object.assign(inputs, seed.seedInputsFromCees({ inicial: ceeLeido, inputs }));
         } else {

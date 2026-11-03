@@ -20,7 +20,7 @@ import { NOTA_FM_PROPUESTA, lineaConsentimientoFm } from '../../expedientes/logi
 // El aviso de que el CEE Inicial lo presentamos NOSOTROS y de que la obra no
 // se factura hasta un mensaje nuevo confirmándolo. Fuente única — ver
 // `logic/avisoCeeInicial.js`. Va SIEMPRE, no depende de ningún caso.
-import { lineaAvisoCeeInicial } from '../logic/avisoCeeInicial';
+import { lineaAvisoCeeInicial, ceeAportadoUsado } from '../logic/avisoCeeInicial';
 import { opcionesHibridacion, resultParaPropuesta, lineaTablaHibridacion, avisoHibridacion, mensajeHibridacion, hipotesisHibridacion, mensajeHipotesisHibridacion } from '../logic/hibridacionPropuesta';
 import { comisionEurMwh, pctDeComision, lineaComisionPartner } from '../logic/comisionPartner';
 import { cifrasPropuesta, costesServicio, penalizacionReforzada, PENALIZACION_REFORZADA_PCT } from '../logic/cifrasPropuesta';
@@ -2569,8 +2569,11 @@ info@brokergy.es · 623 926 179`;
             const linea = lineaComisionPartner(opcionesComision(opts));
             if (linea) txt = `${txt}\n\n${linea}`;
         }
+        // Con el CEE que aportó el cliente (y la propuesta calculada con él), en vez del
+        // «de presentar el CEE nos encargamos nosotros», la referencia a su CEE (01/12/2026).
         txt = `${txt}\n\n${lineaAvisoCeeInicial({
             tuteo: mode !== 'PARTNER' && mode !== 'INSTALADOR',
+            ceeAportado: opts.cee && ceeComparison ? null : ceeAportadoUsado(inputs),
         })}`;
         if (presInfo.estimado) {
             const nota = lineaPresupuestoEstimado({
@@ -2584,7 +2587,7 @@ info@brokergy.es · 623 926 179`;
         // último (`mensajeFm` → `buildAvisoFinal`). Fran, 09/11/2026: la nota del
         // cambio de normativa, «por fuera». Ver la-hoja-del-factor-multiplicador.md.
         return txt;
-    }, [buildCaptionBase, presInfo, opcionesComision]);
+    }, [buildCaptionBase, presInfo, opcionesComision, inputs, ceeComparison]);
 
     /**
      * El mensaje APARTE del factor multiplicador (Fran, 09/11/2026: «la nota
@@ -2620,6 +2623,8 @@ info@brokergy.es · 623 926 179`;
                 tuteo: tuteoFm,
                 // La FM es la cifra de la propuesta: el aviso explica por qué, no «podría ser mayor».
                 principal: !!viaFmPrincipal,
+                // Al cliente final, la versión corta (01/12/2026, OP381); el largo, al instalador.
+                breve: !!viaFmPrincipal && tuteoFm,
                 // «Precio CAE y ahorro» (regla 251): el ahorro y el €/MWh de las dos vías.
                 precios: cierto(inputs?.mostrarPrecioCae) ? (() => {
                     const r080 = String(fcInfo.ficha || '').startsWith('RES080');
@@ -2630,7 +2635,8 @@ info@brokergy.es · 623 926 179`;
                 })() : null,
             }));
         }
-        partes.push(lineaConsentimientoFm({ tuteo: tuteoFm, trasAviso: avisoFm }));
+        // La versión corta del cliente ya lleva el consentimiento como uno de sus puntos.
+        if (!(avisoFm && viaFmPrincipal && tuteoFm)) partes.push(lineaConsentimientoFm({ tuteo: tuteoFm, trasAviso: avisoFm }));
         return partes.join('\n\n');
     }, [fcInfo, fcVisible, inputs, result, includeFc, hojaFm, viaFmPrincipal]);
 

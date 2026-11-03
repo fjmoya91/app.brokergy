@@ -187,7 +187,44 @@ export function precioCae(fin) {
     return { mwh: `${fmtDec(fin.savingsMwh, 2)} MWh`, precio: `${fmtDec(p, Number.isInteger(p) ? 0 : 2)} €/MWh${iva}` };
 }
 
-export function lineaFactorCorreccion({ actual = 0, fc = 0, tuteo = true, dosOpciones = false, acs = null, ficha = null, estimada = false, vulnerable = false, hoja = false, precios = null, principal = false } = {}) {
+/**
+ * El mensaje del FM PRINCIPAL al CLIENTE final, CORTO (Fran, 01/12/2026, 26RES060_OP381:
+ * «demasiada información que para un cliente final no es relevante… los datos necesarios
+ * para cubrirnos legalmente las espaldas y que también comercialmente venda»). Al
+ * instalador o al partner le sigue llegando el largo (`lineaFactorCorreccion`).
+ *
+ * REGLA — lo que NO se quita, porque es lo que nos cubre: que la cifra no está
+ * garantizada (cupo y requisitos, la vivienda habitual), la cifra de la vía actual si no
+ * entra y que no se suman, el calendario (cuándo se presenta y la fecha límite de las
+ * facturas) y lo que firmará en el Convenio (IRPF y funcionamiento de la bomba: por eso
+ * este texto ya lo lleva y `mensajeFm` no añade `lineaConsentimientoFm`). Se quita el
+ * «por qué» normativo largo y las actuaciones desde el 22/03/2026.
+ */
+function lineaFmBreve({ actual = 0, fc = 0, ficha = null, estimada = false, vulnerable = false, hoja = false, precios = null }) {
+    const reforma = String(ficha || '').startsWith('RES080');
+    const cambio = reforma ? 'la parte de la bomba de calor de una rehabilitación energética' : 'cambiar una caldera por una bomba de calor';
+    const pa = precios?.actual;
+    const pf = precios?.fm;
+    const ahorroFm = pf ? `: un ahorro estimado de *${pf.mwh}* a *${pf.precio}*` : '';
+    const ahorroVig = pa ? ` (${pa.mwh} a ${pa.precio})` : '';
+    const notas = [
+        estimada ? ' Es una estimación: la afinamos con dos certificados energéticos simulados, que hacemos nosotros.' : '',
+        vulnerable ? ' Cuenta el ×1,5 de consumidor vulnerable: habrá que acreditarlo con la factura del bono social.' : '',
+    ].join('');
+    const p1 = `📅 *Tu bono de ${fmt(fc)} €, por la vía del factor multiplicador.* Una resolución del Ministerio (BOE del 7 de noviembre de 2026) multiplica el ahorro reconocido al ${cambio}, y tu obra cumple lo que exige${ahorroFm}.${notas}`;
+    const puntos = [
+        `• Se presenta del ${FM_PRESENTACION_DESDE_TXT} al 31 de diciembre de 2027. La obra la puedes hacer cuando te venga bien, con las facturas antes del ${FM_FACTURAS_ANTES_DEL_TXT}.`,
+        `• Tiene un cupo limitado y requisitos propios (entre ellos, que sea tu vivienda habitual), así que esta cifra no está garantizada. Si no entrase, se tramita por la vía actual y cobras *${fmt(actual)} €*${ahorroVig}: es una cifra u otra, no se suman. Si prefieres cobrar antes, también se puede presentar ya por la vía actual.`,
+        // Lo que firma en el Convenio (IRPF y funcionamiento de la bomba) ya lo dice la hoja 2
+        // («Sus firmas»): con ella en el PDF no se repite (Fran, 01/12/2026).
+        ...(hoja ? [] : ['• En el Convenio de Cesión firmarás que te hemos informado de que el bono tributa en tu IRPF y de que el ahorro depende de cómo funcione la bomba de calor.']),
+    ].join('\n');
+    const verHoja = hoja ? '\n\nTodo el detalle, en la página 2 de la propuesta.' : '';
+    return `${p1}\n\nLo que tienes que saber:\n${puntos}${verHoja}`;
+}
+
+export function lineaFactorCorreccion({ actual = 0, fc = 0, tuteo = true, dosOpciones = false, acs = null, ficha = null, estimada = false, vulnerable = false, hoja = false, precios = null, principal = false, breve = false } = {}) {
+    if (breve && principal) return lineaFmBreve({ actual, fc, ficha, estimada, vulnerable, hoja, precios });
     const t = (a, b) => (tuteo ? a : b);
     const reforma = String(ficha || '').startsWith('RES080');
     const cual = reforma ? 'de la reforma' : dosOpciones ? 'de la Opción 1 (aerotermia)' : 'de la instalación de aerotermia';

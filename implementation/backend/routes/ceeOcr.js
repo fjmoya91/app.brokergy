@@ -3,6 +3,7 @@ const router = express.Router();
 const multer = require('multer');
 const { adminOnly } = require('../middleware/auth');
 const ceeOcrService = require('../services/ceeOcrService');
+const { registrarCertificadorDeCee } = require('../services/certappCaptacion');
 
 // Subida en memoria: PDF del CEE o varias imágenes (que uniremos a PDF).
 const upload = multer({
@@ -47,6 +48,10 @@ router.post('/extract', adminOnly, uploadFiles, async (req, res) => {
       console.error('[ceeOcr] extracción falló:', e.message);
       return res.status(status).json({ error: 'La extracción OCR falló: ' + e.message });
     }
+
+    // El técnico que lo firmó, a la lista para ofrecerle la app de certificadores
+    // (01/12/2026, OP381). En segundo plano: la respuesta no lo espera.
+    registrarCertificadorDeCee(data, { ref: `leído en la app ${new Date().toISOString().slice(0, 10)}` });
 
     res.json({
       ok: true,

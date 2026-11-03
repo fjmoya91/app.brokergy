@@ -245,3 +245,27 @@ Qué cambia con la FM principal:
   qué tu bono es de X €», las fechas de presentación (15/01 – 31/12/2027) y «si no entra… cobras Y €».
 
 Medido en OP381 (RES060, Madridejos): portada con 161 px de margen y hoja 2 con 25 px.
+
+### Al cliente final, el mensaje del FM CORTO (2026-12-01)
+
+Fran, al ver el de la OP381: «hay demasiada información que para un cliente final no es relevante. Quizá
+para el instalador sí… Hay que dar los datos necesarios para cubrirnos legalmente las espaldas y que
+también comercialmente venda».
+
+**REGLA — con la FM principal, al CLIENTE el mensaje aparte va corto** (`lineaFactorCorreccion({ principal,
+breve })` → `lineaFmBreve` en [logic/avisoFc.js](implementation/frontend/src/features/calculator/logic/avisoFc.js);
+`breve` = FM principal y tuteo). Al instalador o al partner, el largo de siempre.
+
+- Lo que vende: «Tu bono de X €, por la vía del factor multiplicador», que la obra cumple y, con «Precio CAE
+  y ahorro», su ahorro y su €/MWh.
+- Lo que nos cubre, en dos puntos: cuándo se presenta (15/01 – 31/12/2027) y las facturas antes del
+  01/12/2027; y cupo y requisitos (vivienda habitual), la cifra no está garantizada, si no entra la vigente
+  (con su ahorro y precio) y no se suman, y que se puede cobrar antes por la vía actual.
+- Lo que firma en el Convenio (que el bono tributa en su IRPF y que el ahorro depende del funcionamiento
+  de la bomba) NO va en el mensaje: ya lo dice la hoja 2, en «Sus firmas» (Fran: «lo de tributar quítalo
+  del mensaje si ya aparece en la propuesta»). Tampoco se añade `lineaConsentimientoFm`. Sin la hoja 2 en
+  el PDF, va como tercer punto.
+- Se quita: el «por qué» normativo largo y «se acogen las actuaciones iniciadas desde el 22/03/2026».
+- La línea en cursiva bajo el bono del texto principal, también más corta: «Por la nueva vía del factor
+  multiplicador. Si no entrase en su cupo, serían X € por la vía actual (no se suman). Te lo explico en el
+  último mensaje.»

@@ -184,6 +184,33 @@ ok(notaIrpfBono({ opciones: [{ fin: part(0) }] }) === null, 'bono 0: sin nota');
     ok(/va por la vía actual: 2\.015 €/.test(t.linea(op())), 'portada: la vigente en pequeño bajo la FM');
     const m = lineaFactorCorreccion({ actual: 2015, fc: 5318, principal: true });
     ok(/Por qué tu bono es de 5\.318 €/.test(m) && /cobras \*2\.015 €\*\. No se suman/.test(m) && !/importe firme/.test(m), 'mensaje FM principal: por qué y la otra cifra');
+
+    // Al cliente final, la versión CORTA (Fran, 01/12/2026, OP381): lo que nos cubre, sin el resto.
+    const precios = { actual: { mwh: '20,15 MWh', precio: '100 €/MWh' }, fm: { mwh: '47,48 MWh', precio: '112 €/MWh' } };
+    const b = lineaFactorCorreccion({ actual: 2015, fc: 5318, principal: true, breve: true, hoja: true, precios });
+    ok(/Tu bono de 5\.318 €, por la vía del factor multiplicador/.test(b) && /47,48 MWh\* a \*112 €\/MWh/.test(b), 'breve: la cifra FM y su precio');
+    ok(/no está garantizada/.test(b) && /cobras \*2\.015 €\* \(20,15 MWh a 100 €\/MWh\)/.test(b) && /no se suman/.test(b), 'breve: sin garantía, la vigente y que no se suman');
+    ok(/15 de enero de 2027/.test(b) && /1 de diciembre de 2027/.test(b) && /vivienda habitual/.test(b), 'breve: calendario, facturas y vivienda habitual');
+    ok(!/tributa/.test(b), 'breve con la hoja 2: lo del IRPF ya va en «Sus firmas»');
+    const sinHoja = lineaFactorCorreccion({ actual: 2015, fc: 5318, principal: true, breve: true, hoja: false });
+    ok(/tributa en tu IRPF/.test(sinHoja) && /cómo funcione la bomba de calor/.test(sinHoja), 'breve sin la hoja 2: lo que firma en el Convenio');
+    ok(!/22 de marzo/.test(b) && b.length < m.length + 200, 'breve: sin las actuaciones desde el 22/03');
+    ok(lineaFactorCorreccion({ actual: 2015, fc: 5318, principal: false, breve: true }) === lineaFactorCorreccion({ actual: 2015, fc: 5318 }), 'breve solo con la FM principal');
+}
+
+// 8) El CEE que APORTÓ el cliente (Fran, 01/12/2026, OP381): en vez de «de presentar el
+//    CEE nos encargamos nosotros», se le nombra el suyo.
+{
+    const { ceeAportadoUsado, lineaAvisoCeeInicial } = await import('../../frontend/src/features/calculator/logic/avisoCeeInicial.js');
+    const cee = { source: 'ocr', fecha_certificado: '2026-10-06' };
+    ok(ceeAportadoUsado({ cee_previo: cee, demandMode: 'manual' })?.fecha === '06/10/2026', 'CEE aportado y usado: su fecha');
+    ok(ceeAportadoUsado({ cee_previo: cee, demandMode: 'estimated' }) === null, 'CEE aportado en comparativa: el aviso de siempre');
+    ok(ceeAportadoUsado({ cee_previo: { ...cee, origen: 'brokergy' }, demandMode: 'manual' }) === null, 'CEE propio: el aviso de siempre');
+    ok(ceeAportadoUsado({}) === null, 'sin CEE: el aviso de siempre');
+    const c = lineaAvisoCeeInicial({ tuteo: true, ceeAportado: { fecha: '06/10/2026' } });
+    ok(/el que nos has aportado, de fecha 06\/10\/2026/.test(c) && !/nos encargamos nosotros/.test(c), 'cliente: nombra su CEE, sin «nos encargamos»');
+    ok(/aportó el cliente/.test(lineaAvisoCeeInicial({ tuteo: false, ceeAportado: { fecha: null } })), 'instalador: el CEE que aportó el cliente');
+    ok(/nos encargamos nosotros/.test(lineaAvisoCeeInicial({ tuteo: true })), 'sin CEE aportado: el aviso de siempre');
 }
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\n✓ todo correcto');

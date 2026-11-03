@@ -111,6 +111,7 @@ QUÉ EXTRAER Y DÓNDE:
     - combustible: el "Tipo de Energía" (ej. "Electricidad", "Gas natural", "Gasóleo C", "GLP", "Biomasa"...).
     - rendimiento_estacional_pct: el "Rendimiento Estacional [%]" (ej. 623.0). Es un porcentaje, devuélvelo tal cual (623.0, no 6.23).
   Si un servicio no tiene generador (p.ej. no hay refrigeración), pon combustible y rendimiento a null.
+- certificador: el bloque "DATOS DEL TÉCNICO CERTIFICADOR" / "DATOS DEL/LA TÉCNICO/A CERTIFICADOR/A" (en CE3X 3.x, Anexo V "TÉCNICO CERTIFICADOR", al final; en CE3X 2.3, en la primera página). Extrae nombre ("Nombre y Apellidos"), nif ("NIF/NIE" o "NIF" de la persona), razon_social, titulacion ("Titulación habilitante"), email ("Correo electrónico" / "E-mail"), telefono, direccion ("Domicilio"), municipio, provincia y codigo_postal. Cópialos tal cual; lo que no aparezca, null.
 - combustible_otros_detectado: recorre TODOS los generadores del apartado de instalaciones térmicas (calefacción, ACS y refrigeración, incluidos los que comparten fila como "Calefacción y ACS") y mira su "Tipo de Energía". Si entre todos ellos hay EXACTAMENTE UN tipo de energía que no sea electricidad (p.ej. solo "Gasóleo-C", o solo "Gas Natural", o solo "Biomasa"), devuelve ese combustible. Si no hay ninguno no eléctrico, o si hay DOS O MÁS distintos, devuelve null.`;
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -178,6 +179,24 @@ const GEMINI_SCHEMA = {
     // Único combustible no eléctrico del edificio, o null si hay ninguno o varios.
     // Null es la señal de que el método simplificado NO aplica (ver el prompt).
     combustible_otros_detectado: { type: 'STRING', nullable: true },
+    // Quién firmó el CEE (01/12/2026, Fran, 26RES060_OP381): si es de otro certificador,
+    // se apunta en `certapp_captacion` para ofrecerle la app (services/certappCaptacion.js).
+    certificador: {
+      type: 'OBJECT',
+      nullable: true,
+      properties: {
+        nombre: { type: 'STRING', nullable: true },
+        nif: { type: 'STRING', nullable: true },
+        razon_social: { type: 'STRING', nullable: true },
+        titulacion: { type: 'STRING', nullable: true },
+        email: { type: 'STRING', nullable: true },
+        telefono: { type: 'STRING', nullable: true },
+        direccion: { type: 'STRING', nullable: true },
+        municipio: { type: 'STRING', nullable: true },
+        provincia: { type: 'STRING', nullable: true },
+        codigo_postal: { type: 'STRING', nullable: true },
+      },
+    },
   },
 };
 

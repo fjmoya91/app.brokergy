@@ -83,7 +83,7 @@ export function mensajeSinIrpf({
             '',
             `💰 *BONO ENERGÉTICO CAE: ${fmt(bono)} €*`,
             // La cifra es la del FM (Fran, 01/12/2026, OP381): de dónde sale y la otra, en pequeño.
-            ...(vigente > 0 ? [`_Por la vía del factor multiplicador, que se pide desde el 15 de enero de 2027 (te lo explico en el último mensaje). Si no entrase en el cupo, serían ${fmt(vigente)} € por la vía actual: no se suman._`] : []),
+            ...(vigente > 0 ? [`_Por la nueva vía del factor multiplicador. Si no entrase en su cupo, serían ${fmt(vigente)} € por la vía actual (no se suman). ${b2b ? 'Lo explico' : 'Te lo explico'} en el último mensaje._`] : []),
         ].join('\n');
     }
 
