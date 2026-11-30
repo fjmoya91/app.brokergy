@@ -3,7 +3,7 @@ import axios from 'axios';
 import { BOILER_EFFICIENCIES, SIN_CALEFACCION_ID, esSinCalefaccion, getScopFromModel, getScopSeason, getScopAcsFromModel, calculateHybridization, resolveHybridInputs, HYBRID_METHODS, climaScopForzado, scopsParaClima, zoneClimateSeason, CLIMA_SCOP, etaAcsExistente } from '../../calculator/logic/calculation';
 import { PROVINCE_CODE_TO_CCAA, PROVINCE_CODE_TO_NAME, buildInstalacionAddress } from '../utils/docGenerators';
 import { direccionDelCliente } from '../logic/direccionInstalacion';
-import { withScopAplicado, cloneAero, potenciaTotal, countUnidades, scopPropioUnidad1, scopAplicado, tipoEquipoNuevo, datosAcumulador, EQUIPO_NUEVO, RENDIMIENTO_JOULE, acsEquipoPropio, getUnidades, mismaMaquina } from '../logic/aerotermiaUnits';
+import { withScopAplicado, cloneAero, potenciaTotal, countUnidades, scopPropioUnidad1, scopAplicado, tipoEquipoNuevo, datosAcumulador, acumuladorExistente, NO_LEGIBLE, EQUIPO_NUEVO, RENDIMIENTO_JOULE, acsEquipoPropio, getUnidades, mismaMaquina } from '../logic/aerotermiaUnits';
 import { esConjuntoAcs, produceAcs, metodoAcsDelModelo, litrosAcsCatalogo, nodoAcsDesdeConjunto, FALTA_ACS } from '../logic/acsCatalogo';
 import { opcionDeEquipo, BUSCAR_EQUIPO } from '../logic/aerotermiaOpciones';
 import SearchableSelect from '../../../components/SearchableSelect';
@@ -712,6 +712,7 @@ function AerotermiaSection({ title, data, onChange, marcas, modelosPorMarca, tip
     // manuales arrastran los de la BdC de calefacción (aún apuntan al catálogo): se
     // muestran vacíos, igual que hacen los documentos. Ver logic/aerotermiaUnits.js.
     const acum = datosAcumulador(data);
+    const acumExistente = esAcumulador && acumuladorExistente(data);
     // Escribir cualquiera de los tres datos convierte el nodo en manual: se sueltan
     // las referencias al catálogo para que no reaparezcan en el CIFO.
     const emitAcumulador = (patch) => emit({
@@ -1167,20 +1168,39 @@ function AerotermiaSection({ title, data, onChange, marcas, modelosPorMarca, tip
                 → marca, modelo y nº de serie son SUYOS y se escriben a mano. Son
                 opcionales: si no se declaran, ni el CIFO ni el Anexo I los inventan. */}
             {esAcumulador && (
+                <div className="space-y-1">
+                    {/* Interacumulador EXISTENTE que se reutiliza (Fran, 30/11/2026,
+                        26RES060_253): el CIFO lo declara así y escribe «NO LEGIBLE» en
+                        lo que no se lea de su placa; y su nº de serie deja de pedirse
+                        para el Anexo I, porque no es un equipo que se instale. */}
+                    <Toggle
+                        label="Depósito existente (se reutiliza)"
+                        value={acumExistente}
+                        onChange={v => emit({ ...data, acumulador_existente: v })}
+                        readOnly={readOnly}
+                    />
+                    {acumExistente && (
+                        <p className="text-[11px] text-white/40 -mt-1 mb-2">
+                            El CIFO lo declara como «Interacumulador existente» y pone {NO_LEGIBLE} en la marca, el modelo o el nº de serie que se dejen en blanco. No se pide su serie para el Anexo I.
+                        </p>
+                    )}
+                </div>
+            )}
+            {esAcumulador && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <Field
                         label="Marca del depósito (opcional)"
                         value={acum.marca}
                         onChange={v => emitAcumulador({ marca: v })}
                         readOnly={readOnly}
-                        placeholder="Si no se conoce, en blanco"
+                        placeholder={acumExistente ? `Si no se lee, en blanco (${NO_LEGIBLE})` : 'Si no se conoce, en blanco'}
                     />
                     <Field
                         label="Modelo del depósito (opcional)"
                         value={acum.modelo}
                         onChange={v => emitAcumulador({ modelo: v })}
                         readOnly={readOnly}
-                        placeholder="Si no se conoce, en blanco"
+                        placeholder={acumExistente ? `Si no se lee, en blanco (${NO_LEGIBLE})` : 'Si no se conoce, en blanco'}
                     />
                 </div>
             )}
@@ -1259,7 +1279,9 @@ function AerotermiaSection({ title, data, onChange, marcas, modelosPorMarca, tip
                         ? emitAcumulador({ numero_serie: v.target.value })
                         : emit({ ...data, numero_serie: v.target.value }))}
                     readOnly={readOnly}
-                    placeholder={esAcumulador ? 'Del depósito. Si no lo tiene, en blanco' : (esTermo ? 'Si no se conoce, en blanco' : '')}
+                    placeholder={esAcumulador
+                        ? (acumExistente ? `Del depósito. Si no se lee, en blanco (${NO_LEGIBLE})` : 'Del depósito. Si no lo tiene, en blanco')
+                        : (esTermo ? 'Si no se conoce, en blanco' : '')}
                     className={`w-full bg-bkg-elevated border rounded-lg px-3 py-2 text-white text-sm focus:outline-none ${
                         readOnly ? 'border-white/5 text-white/40 cursor-not-allowed' : 'border-white/10 focus:border-brand/50'
                     }`}

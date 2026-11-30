@@ -89,6 +89,57 @@ clásico (`serialsHtml`). Verificado en seco con los datos reales: el 195 sale
 MISMA serie que en la aerotermia de calefacción (SH MASTER 12), que son dos
 máquinas distintas: es un dato mal copiado, y el Anexo I lo imprime tal cual.
 
+### El interacumulador EXISTENTE sin placa: «NO LEGIBLE», no una raya (30/11/2026)
+
+26RES060_253: aerotermia THERMOR AUREA COMPACT R290 9-13 que pasa a calentar el
+depósito ARISTON que ya había (con su resistencia y su serpentín). En el nodo de
+ACS: tipo «Acumulador», `metodo_scop: 'independiente'`, SCOP_dhw 3,28, marca
+ARISTON y nada más, porque el depósito no tiene placa legible. Con eso, la app:
+
+- imprimía en el CIFO «Acumulador ACS · ARISTON · — · No aplica», que se lee como
+  un dato que falta;
+- daba en el consejo de factura «Suministro e instalación de interacumulador …
+  modelo [MODELO], nº de serie [Nº DE SERIE]», que ni se suministra ni tiene esos
+  datos;
+- y **bloqueaba el Anexo I** pidiendo «el nº de serie de la unidad interior (ACS)»
+  (`seriesPendientesAnexoI`, `DocumentacionModule`, `EnviarAnexosModal`), una serie
+  que esa obra no va a tener nunca.
+
+Fran: «Cuando sea un termo existente del que no tengamos placa, indicaremos en el
+CIFO para ACS interacumulador existente (o algo así), y no legible en aquellos
+puntos que falten. Hazlo de tal forma que pase la auditoría».
+
+**REGLA — el depósito existente se MARCA, y lo que no se lee es «NO LEGIBLE».**
+Instalación → ACS → Acumulador → «Depósito existente (se reutiliza)» guarda
+`aerotermia_acs.acumulador_existente = true` (`acumuladorExistente()` en
+[aerotermiaUnits.js](implementation/frontend/src/features/expedientes/logic/aerotermiaUnits.js),
+con su espejo CJS). Con la marca:
+
+| Dónde | Qué dice |
+|---|---|
+| CIFO y certificado RES080 (`datosAcumuladorDocumento`) | Tipo «Interacumulador existente»; marca, modelo y nº de serie, lo leído o **NO LEGIBLE** |
+| Consejo de factura | «Conexión del interacumulador de ACS existente (marca ARISTON, modelo no legible, nº de serie no legible), que se reutiliza y pasa a calentarlo la bomba de calor.» Se conecta, no se suministra |
+| Anexo I | **Sin línea** del depósito: lista las series de lo que se instala, y un acumulador sin serie escrita no saca línea (regla del 18/10 de arriba). Si la placa se lee y se escribe la serie, sale |
+| Validaciones (`unidadesSinSerie`) | Su serie **no se pide**: ni en el Anexo I (las tres copias), ni en la memoria RITE, ni en los avisos del CIFO |
+
+«NO LEGIBLE» es el texto que ya llevan las calderas retiradas sin placa, y
+`seriesEquipos.js` lo reconoce como «sin serie» (no salta el aviso de serie
+repetida). **No se guarda en el expediente**: los campos se quedan en blanco y el
+texto lo pone el documento, así que si mañana se lee la placa basta con
+escribirla. El cálculo no cambia (el SCOP_dhw sigue saliendo del COP de la bomba).
+Un acumulador NUEVO sin marcar sigue como antes: «Acumulador ACS», raya y «No
+aplica», y su serie se sigue pidiendo.
+
+La auditoría (`skills/auditar-expediente`) lo da por bueno: NO LEGIBLE en un
+depósito existente marcado no es incidencia. Sí lo es un depósito NUEVO (comprado,
+en la factura) marcado como existente para no pedirle la placa.
+
+```bash
+node implementation/backend/scripts/test_serie_acs_flag.mjs      # CIFO, Anexo I y validaciones
+node implementation/backend/scripts/test_consejo_factura.js      # la línea de la factura
+node implementation/backend/scripts/check_cifo_paginas.mjs       # cabe en su hoja
+```
+
 ### `estado_cifo` ya no avisa de una ficha que el CIFO SÍ lleva (18/10/2026)
 
 `estado_cifo` (MCP → `GET /cifo/estado` → `getEstadoCifo` en

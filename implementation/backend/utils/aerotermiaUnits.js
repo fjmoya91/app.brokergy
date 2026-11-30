@@ -31,6 +31,9 @@ function countUnidades(aero) {
  * obligatorio en el CIFO, el Anexo I y la memoria RITE para CADA equipo.
  */
 function unidadesSinSerie(aero) {
+    // Un INTERACUMULADOR EXISTENTE no se compra ni se factura: lo que no se lee
+    // en su placa va «NO LEGIBLE» (Fran, 30/11/2026, 26RES060_253).
+    if (acumuladorExistente(aero)) return [];
     return getUnidades(aero)
         .map((u, i) => ({ n: i + 1, serie: String(u.numero_serie || u.n_serie_ext || '').trim() }))
         .filter(x => !x.serie)
@@ -67,6 +70,19 @@ function esTermoElectrico(aero) {
 /** Acumulador de ACS: depósito calentado por la BdC de calefacción. */
 function esAcumuladorAcs(aero) {
     return tipoEquipoNuevo(aero) === 'acumulador';
+}
+
+/** Lo que se escribe en un dato de placa que no se puede leer. */
+const NO_LEGIBLE = 'NO LEGIBLE';
+
+/**
+ * ¿El acumulador de ACS es un depósito EXISTENTE que se reutiliza? Espejo de
+ * `acumuladorExistente` en la fuente ESM (`aerotermia_acs.acumulador_existente`).
+ */
+function acumuladorExistente(aero) {
+    if (!aero || !esAcumuladorAcs(aero)) return false;
+    const v = aero.acumulador_existente;
+    return v === true || ['TRUE', 'SI', 'SÍ'].includes(String(v == null ? '' : v).trim().toUpperCase());
 }
 
 /** ¿El equipo necesita ficha técnica/EPREL para justificar un SCOP? Solo la BdC. */
@@ -128,4 +144,4 @@ function acsSerieDeclarada(inst) {
         .some(u => !!String((u && (u.numero_serie || u.n_serie_ext)) || '').trim());
 }
 
-module.exports = { getUnidades, countUnidades, unidadesSinSerie, seriesPlanas, tipoEquipoNuevo, esTermoElectrico, esAcumuladorAcs, justificaScop, acsComputaAhorro, mismaMaquina, acsEsOtraMaquina, acsSerieDeclarada };
+module.exports = { getUnidades, countUnidades, unidadesSinSerie, seriesPlanas, tipoEquipoNuevo, esTermoElectrico, esAcumuladorAcs, acumuladorExistente, NO_LEGIBLE, justificaScop, acsComputaAhorro, mismaMaquina, acsEsOtraMaquina, acsSerieDeclarada };

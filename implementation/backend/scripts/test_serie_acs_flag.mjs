@@ -146,5 +146,39 @@ ok(lineasAnexo(termo) === 'Ud. exterior: IN2601309004-053', `termo eléctrico: s
 const sinAcs = { ...aparte, cambio_acs: false };
 ok(lineasAnexo(sinAcs) === 'Ud. exterior: IN2601309004-053', `sin actuar sobre el ACS: solo la exterior (${lineasAnexo(sinAcs)})`);
 
+// ── 30/11/2026 · INTERACUMULADOR EXISTENTE sin placa legible (26RES060_253) ──
+// Fran: «indicaremos en el CIFO para ACS interacumulador existente, y no legible en
+// aquellos puntos que falten». El nodo tal cual está en la BD (tipo en MAYÚSCULAS).
+console.log('\n── Interacumulador EXISTENTE (26RES060_253) ──');
+const unitsCjs = (await import('module')).createRequire(import.meta.url)('../utils/aerotermiaUnits.js');
+const existente = { ...base, cambio_acs: true,
+    aerotermia_cal: { aerotermia_db_id: 599, marca: 'THERMOR', modelo: 'AUREA COMPACT R290 9-13', numero_serie: 'TH253EXT', scop: 4.1 },
+    aerotermia_acs: { tipo_equipo_nuevo: 'ACUMULADOR', es_acumulador: true, acumulador_existente: true,
+        metodo_scop: 'independiente', scop: 3.28, marca: 'ARISTON', modelo: '', numero_serie: '', litros: null } };
+const dExist = cifo.deriveCifoData({ expediente: expediente(existente, '26RES060_253'), results: { savingsKwh: 1000 } });
+ok(dExist.acsNuTipo === 'Interacumulador existente', `CIFO · tipo: ${dExist.acsNuTipo}`);
+ok(dExist.acsNuMarca === 'ARISTON', `CIFO · marca leída: ${dExist.acsNuMarca}`);
+ok(dExist.acsNuMod === 'NO LEGIBLE' && dExist.acsNuSerieEx === 'NO LEGIBLE',
+   `CIFO · modelo y serie: ${dExist.acsNuMod} / ${dExist.acsNuSerieEx} (nunca «—» ni «No aplica»)`);
+ok(lineasAnexo(existente, '26RES060_253') === 'Ud. exterior: TH253EXT',
+   `Anexo I: el depósito existente no es un equipo que se instale, no saca línea (${lineasAnexo(existente, '26RES060_253')})`);
+ok(units.unidadesSinSerie(existente.aerotermia_acs).length === 0 && unitsCjs.unidadesSinSerie(existente.aerotermia_acs).length === 0,
+   'su serie no se PIDE para el Anexo I (los dos espejos): antes bloqueaba el envío');
+ok(unitsCjs.acsEsOtraMaquina(existente), 'sigue siendo otra máquina: lo que cambia es que no tiene serie que pedir');
+// Sin la marca, el mismo depósito: TODO «NO LEGIBLE».
+const existenteVacio = { ...existente, aerotermia_acs: { ...existente.aerotermia_acs, marca: '' } };
+const dVacio = cifo.deriveCifoData({ expediente: expediente(existenteVacio, '26RES060_253'), results: { savingsKwh: 1000 } });
+ok(dVacio.acsNuMarca === 'NO LEGIBLE' && dVacio.acsNuUds === 1, `sin ningún dato: marca ${dVacio.acsNuMarca}, 1 equipo`);
+// Con la placa leída, se imprime lo leído.
+const existenteLeido = { ...existente, aerotermia_acs: { ...existente.aerotermia_acs, modelo: 'BSB 150', numero_serie: 'AR123' } };
+const dLeido = cifo.deriveCifoData({ expediente: expediente(existenteLeido, '26RES060_253'), results: { savingsKwh: 1000 } });
+ok(dLeido.acsNuMod === 'BSB 150' && dLeido.acsNuSerieEx === 'AR123', `con la placa leída: ${dLeido.acsNuMod} / ${dLeido.acsNuSerieEx}`);
+// Un acumulador NUEVO no cambia: raya y «No aplica», y su serie se sigue pidiendo.
+const dNuevo = cifo.deriveCifoData({ expediente: expediente(acumSinPlaca), results: { savingsKwh: 1000 } });
+ok(dNuevo.acsNuTipo === 'Acumulador ACS' && dNuevo.acsNuSerieEx === 'No aplica', `acumulador NUEVO sin serie: ${dNuevo.acsNuTipo} / ${dNuevo.acsNuSerieEx}`);
+ok(unitsCjs.unidadesSinSerie(acumSinPlaca.aerotermia_acs).length === 1, 'y al acumulador NUEVO se le sigue pidiendo la serie');
+// La marca de «existente» en un nodo que ya no es acumulador no cuenta.
+ok(!units.acumuladorExistente({ tipo_equipo_nuevo: 'bdc', acumulador_existente: true }), 'en una bomba de calor la marca no cuenta');
+
 console.log(`\n${fallos ? `❌ ${fallos} FALLO(S)` : '✅ Todo correcto'}\n`);
 process.exit(fallos ? 1 : 0);

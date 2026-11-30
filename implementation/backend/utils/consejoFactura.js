@@ -22,7 +22,7 @@
 // ============================================================================
 
 const { detectPrograma, esSustitucionCaldera, esHibridacion, esTerciario } = require('./fichas');
-const { getUnidades, acsEsOtraMaquina, esTermoElectrico, esAcumuladorAcs } = require('./aerotermiaUnits');
+const { getUnidades, acsEsOtraMaquina, esTermoElectrico, esAcumuladorAcs, acumuladorExistente } = require('./aerotermiaUnits');
 const { fechaRegistroCee } = require('./ceeFechas');
 
 const FRONTEND = () => process.env.FRONTEND_URL || 'https://app.brokergy.es';
@@ -138,7 +138,18 @@ function construirConsejoFactura({ exp, op = {}, cliente = null, instalador = nu
 
     const lineas = [principal];
     // El ACS con OTRA máquina (no un conjunto): su propia línea, con su placa.
-    const unidadesAcs = acs && acsEsOtraMaquina(inst) ? getUnidades(inst.aerotermia_acs) : [];
+    // Un interacumulador EXISTENTE no se suministra: se CONECTA. Y lo que no se lee
+    // en su placa se dice «no legible», como en el CIFO, en vez de dejar un
+    // [MODELO] que el instalador tendría que inventarse (Fran, 30/11/2026,
+    // 26RES060_253). Va aunque el nodo no tenga ningún dato escrito.
+    const acsExistente = acs && !inst.misma_aerotermia_acs && acumuladorExistente(inst.aerotermia_acs);
+    if (acsExistente) {
+        const a = inst.aerotermia_acs || {};
+        const litros = fmtKw(a.litros);
+        const dato = (v) => limpio(v) || 'no legible';
+        lineas.push(`Conexión del interacumulador de ACS existente${litros ? ` de ${litros} litros` : ''} (marca ${dato(a.marca)}, modelo ${dato(a.modelo)}, nº de serie ${dato(a.numero_serie || a.n_serie_ext)}), que se reutiliza y pasa a calentarlo la bomba de calor.`);
+    }
+    const unidadesAcs = acs && !acsExistente && acsEsOtraMaquina(inst) ? getUnidades(inst.aerotermia_acs) : [];
     for (const u of unidadesAcs) {
         const marca = limpio(u.marca) || '[MARCA]';
         const modelo = limpio(u.modelo) || '[MODELO]';

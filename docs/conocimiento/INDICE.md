@@ -18,7 +18,7 @@
 | `consultas` | _(sin regla de nivel 2: lo que vale siempre está en CLAUDE.md)_ | — | 11 |
 | `cuadro-mando` | Cuadro de mando de dirección — EBITDA, caja, salud, previsión y negocio de toda la empresa | `.claude/rules/cuadro-mando.md` · 6,5 KB | 2 |
 | `documentacion-fotos` | Documentación y fotos — DocsManager, alcance, subida en tanda, buzón, ventanas, fotos del WhatsApp, Anexo Fotográfico | `.claude/rules/documentacion-fotos.md` · 20,2 KB | 25 |
-| `documentos` | Documentos oficiales — CIFO, fichas e impresos, Anexo I, Convenio de Cesión, hitos, rechazo y re-firma | `.claude/rules/documentos.md` · 53,0 KB | 14 |
+| `documentos` | Documentos oficiales — CIFO, fichas e impresos, Anexo I, Convenio de Cesión, hitos, rechazo y re-firma | `.claude/rules/documentos.md` · 54,0 KB | 14 |
 | `envolvente-ce3x` | Envolvente y CE3X — plano, motor y geometría, cerramientos y transmitancias, croquis, administrativos del .cex, PVGIS | `.claude/rules/envolvente-ce3x.md` · 115,4 KB | 44 |
 | `expedientes` | Expedientes — ciclo de vida, listado y columnas, rechazo, carpetas de Drive por estado | `.claude/rules/expedientes.md` · 16,6 KB | 5 |
 | `facturacion` | Facturación — presupuestos con partidas, catálogo de artículos y facturas propias | `.claude/rules/facturacion.md` · 19,8 KB | 6 |
@@ -337,6 +337,7 @@
 - **244** → `.claude/rules/oportunidades.md` — Varios INSTALADORES pueden pedir la MISMA obra: la oportunidad sigue siendo UNA y el bono CAE es el MISMO pa…
 - **245** → `.claude/rules/rite-app.md` — La memoria RITE SUELTA de la app RITE (rite.brokergy.es, `{AAAA}RIT_{n}`) pasa por las MISMAS funciones que …
 - **246** → `.claude/rules/claude-automatizacion.md` — El EQUIPO DE AGENTES: cuatro papeles, un dueño por fase, y el dueño lo decide el CÓDIGO
+- **247** → `.claude/rules/documentos.md` — Un interacumulador EXISTENTE sin placa se MARCA y va «NO LEGIBLE», no con raya ni pidiendo su serie
 - **247** → `.claude/rules/envolvente-ce3x.md` — La VISTA SENCILLA de la envolvente es OTRO PINTADO de la misma ventana, para RETOCAR un certificado ya hecho
 - **248** → `.claude/rules/envolvente-ce3x.md` — Regenerar el `.cex` no lo PISA: cada uno es una VERSIÓN numerada y se dice qué cambió
 
