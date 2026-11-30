@@ -669,13 +669,16 @@ Antes de escribir el plan, recorre esta lista. Son cosas que el usuario ha tenid
    aún no se firme: entonces sin `fechas`). `aplicar` solo las usa si el expediente no tiene ya las
    suyas (mandan las del expediente), y sin ellas CE3X 3.x no escribe el XML (punto 12). Dilo en una
    línea en `decisiones` y en el informe.
-   ⛔ **EXCEPCIÓN — la obra ya FACTURADA** (Fran, 06/11/2026): si el expediente ya tiene una factura
-   de la obra (o inicio de actuación del CIFO, o pruebas del RITE), «hoy» NO vale: el CEE inicial
-   tiene que ir firmado y visitado ANTES de la primera de esas fechas y dentro del mes de registro.
-   Antes de escribir el plan, mira si hay factura (`node scripts/cee_inicial.js fechas <nº> --firma
-   <hoy>` en seco lo dice, con la ventana de fechas posibles y una propuesta) y **pregúntale a Fran
-   qué fecha pone**, enseñándole esas líneas; si no hay ninguna fecha posible, díselo y que decida
-   él. Ver [comun/cee-inicial-obra-facturada.md](comun/cee-inicial-obra-facturada.md).
+   ⛔ **EXCEPCIÓN — la obra ya FACTURADA** (Fran, 06/11 y 30/11/2026, «esto es muy importante»): lo
+   ÚNICO que delimita es la **factura DEFINITIVA**. Ni las fotos de la instalación ya montada («por
+   tener las fotos no pasa nada») ni una factura de anticipo o de acopio de material cuentan. Si el
+   expediente ya tiene la factura definitiva, «hoy» NO vale: el CEE inicial tiene que ir firmado y
+   visitado ANTES de ella. La normativa deja firmarlo hasta un mes antes de presentarlo, así que **la
+   fecha se echa hacia atrás, como mucho 30 días**. Antes de escribir el plan, mira las facturas.
+   `node scripts/cee_inicial.js fechas <nº> --firma <hoy>` en seco da la ventana y una propuesta. Pon
+   firma y visita dentro de la ventana, el mismo día, y **NOTIFÍCASELO a Fran con ⚠**: a qué fecha se
+   ha echado, por qué factura, y hasta cuándo hay que presentarlo. Si no hay ninguna fecha posible (la
+   factura es de hace más de un mes), para y díselo. Ver [comun/cee-inicial-obra-facturada.md](comun/cee-inicial-obra-facturada.md).
 18. **La MEDIDA DE MEJORA es TODO lo que trae el PRESUPUESTO** (Fran, 26RES060_225: «como medida de
    mejora debe ser lo que aparezca en el presupuesto»). Léelo SIEMPRE (los dos sitios del punto 1) y
    comprueba, partida a partida, que la Instalación del expediente tiene CADA equipo antes de
@@ -852,8 +855,8 @@ node scripts/firmar_cee.js 26RES060_231 --escribir   # firma y sube «{nº} – 
 - Comprueba que el PDF queda firmado, ÍNTEGRO y por Fran. Si no, no sube nada.
 - **No firma un CEE cuyo XML no valida** (el PDF llevaría «certificado incompleto»): para y lo dice.
   Ver [comun/cee-incompleto.md](comun/cee-incompleto.md).
-- **⛔ No firma un CEE inicial con la obra ya FACTURADA si va fechado el día de la primera factura o
-  después, o hace más de un mes** (Fran, 06/11/2026): para con «⛔ OBRA YA FACTURADA» y la ventana de
+- **⛔ No firma un CEE inicial con la obra ya FACTURADA (factura DEFINITIVA; las fotos y los
+  anticipos no cuentan) si va fechado el día de esa factura o después, o hace más de un mes** (Fran, 06/11 y 30/11/2026): para con «⛔ OBRA YA FACTURADA» y la ventana de
   fechas con que se puede firmar hoy (es lo que protege la deducción del IRPF del cliente, DA 50ª LIRPF). Se le pregunta a Fran; con su «sí» a una fecha, `cee_inicial.js
   fechas <nº> --firma … --escribir` → `calificar --escribir` → `listo --escribir` → firmar. Las fechas
   del expediente mandan sobre las del plan, así que cambiar el plan no basta. `--factura-revisada`

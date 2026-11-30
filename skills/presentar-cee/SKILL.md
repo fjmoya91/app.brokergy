@@ -24,9 +24,14 @@ del usuario, con su certificado.
 - **Lo encargado a otra persona no se presenta sin preguntar**: si lo presentan los dos, se paga
   la tasa dos veces. `pendientes` dice si queda un encargo antiguo sin cerrar.
 - **⛔ Con la obra ya FACTURADA, el CEE inicial no se presenta sin comprobar la fecha** (Fran,
-  06/11/2026): tiene que ir firmado y visitado ANTES de la primera factura y con el mes de registro
-  abierto. Si no, `preparar` da NO LISTO con la ventana de fechas posibles y **se le pregunta a Fran**;
-  nunca se re-fecha por cuenta propia. Es, sobre todo, por el IRPF del cliente: la deducción de la DA 50ª LIRPF pide el CEE inicial expedido antes del inicio de las obras (Fran, 15/11/2026). Ver [comun/cee-inicial-obra-facturada.md](comun/cee-inicial-obra-facturada.md).
+  06/11/2026; el 30/11: «esto es muy importante»). Tiene que ir firmado y visitado ANTES de la factura
+  DEFINITIVA (las fotos de la obra y las facturas de anticipo no cuentan) y con el mes de registro
+  abierto. **Al pedir que se
+  presente, el AVISO sale siempre que haya una factura de por medio**: ✓ si va antes, y si no, ⛔ con
+  «hay que modificar la fecha y volver a firmarlo». `preparar` da NO LISTO con la ventana de fechas
+  posibles y **se le pregunta a Fran**. Un CEE ya firmado nunca se re-fecha por cuenta propia.
+  Si `preparar` no dice nada de la factura (versión sin la comprobación), míralo tú: las facturas
+  del expediente frente a la firma y la visita del `.xml`. Es, sobre todo, por el IRPF del cliente: la deducción de la DA 50ª LIRPF pide el CEE inicial expedido antes del inicio de las obras (Fran, 15/11/2026). Ver [comun/cee-inicial-obra-facturada.md](comun/cee-inicial-obra-facturada.md).
 - **Local = producción**: `devuelto --escribir` sube a Drive y marca REGISTRADO de verdad.
 - **⛔ UN CEE SE PRESENTA UNA SOLA VEZ: lo pagado y lo enviado se SELLA en la app EN EL MOMENTO**
   (Fran, 15/11/2026). El 13/11 el 26RES060_206 final se registró (4587339/2026) pero la sede devolvió el

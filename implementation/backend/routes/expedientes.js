@@ -5617,21 +5617,28 @@ router.get('/:id/memoria-rite/check', enforceAuth, async (req, res) => {
 // generador solo aplica el factor de la zona. Se escribe con la RPC de MERGE y la
 // clave está en CLAVES_PROTEGIDAS: el autoguardado de la ficha no la toca.
 const MAX_LOCALES_RITE = 25; // filas de la tabla de la plantilla oficial de la JCCM
+// Emisor de UNA planta cuando no es el de la instalación (cascada con suelo radiante
+// abajo y conductos arriba, 26RES080_57). Espejo de EMISORES_PLANTA en localesRite.js.
+const EMISORES_PLANTA_RITE = ['suelo_radiante', 'radiadores_convencionales', 'radiadores_baja_temp', 'splits', 'conductos'];
 router.put('/:id/memoria-rite/locales', staffOnly, async (req, res) => {
     try {
         const body = req.body || {};
         const plantas = Array.isArray(body.plantas) ? body.plantas : null;
         if (!plantas) return res.status(400).json({ error: 'Faltan las plantas' });
-        const limpias = plantas.map(p => ({
-            planta: String(p?.planta ?? '0').slice(0, 4),
-            locales: (Array.isArray(p?.locales) ? p.locales : []).map(l => ({
-                tipo: String(l?.tipo || '').toLowerCase().slice(0, 20),
-                nombre: String(l?.nombre || '').toUpperCase().slice(0, 40),
-                orientacion: String(l?.orientacion || '-').toUpperCase().slice(0, 3),
-                m2: Math.max(0, Number(l?.m2) || 0),
-                manual: !!l?.manual,
-            })).filter(l => l.nombre),
-        }));
+        const limpias = plantas.map(p => {
+            const emisor = String(p?.emisor || '').trim().toLowerCase();
+            return {
+                planta: String(p?.planta ?? '0').slice(0, 4),
+                ...(EMISORES_PLANTA_RITE.includes(emisor) ? { emisor } : {}),
+                locales: (Array.isArray(p?.locales) ? p.locales : []).map(l => ({
+                    tipo: String(l?.tipo || '').toLowerCase().slice(0, 20),
+                    nombre: String(l?.nombre || '').toUpperCase().slice(0, 40),
+                    orientacion: String(l?.orientacion || '-').toUpperCase().slice(0, 3),
+                    m2: Math.max(0, Number(l?.m2) || 0),
+                    manual: !!l?.manual,
+                })).filter(l => l.nombre),
+            };
+        });
         const n = limpias.reduce((s, p) => s + p.locales.length, 0);
         if (!n) return res.status(400).json({ error: 'No hay ninguna estancia' });
         if (n > MAX_LOCALES_RITE) {
@@ -8344,7 +8351,12 @@ function respuestaViaFm({ exp, op }) {
             ficheros: d.slot ? n : undefined,
             ...(d.genera ? {
                 firma: viaFm.GENERADOS_FM[d.genera]?.firma || null,
-                borrador: b?.drive_at ? { at: b.drive_at, por: b.por || null, signed_at: b.signed_at || null } : null,
+                borrador: b?.drive_at ? {
+                    at: b.drive_at, por: b.por || null, signed_at: b.signed_at || null,
+                    // Oferta de mantenimiento: si el cliente elige en su enlace, y qué eligió.
+                    elige: viaFm.variantesVigentes(b) != null,
+                    decision_cliente: b.decision_cliente || null,
+                } : null,
             } : {}),
         };
     });
@@ -8427,6 +8439,12 @@ router.post('/:id/via-fm/documento/:genera', staffOnly, async (req, res) => {
         const { esNumeroFm } = require('../utils/fichas');
         const meta = viaFm.GENERADOS_FM[req.params.genera];
         if (!meta) return res.status(404).json({ error: 'Documento de la vía FM desconocido' });
+        // La oferta de mantenimiento sin decidir se guarda además MARCADA de las dos
+        // formas (`variante`), para que el cliente elija en su enlace (30/11/2026).
+        const variante = req.body?.variante == null ? null : String(req.body.variante);
+        if (variante && !(req.params.genera === 'oferta_mantenimiento' && viaFm.DECISIONES_MANTENIMIENTO.includes(variante))) {
+            return res.status(400).json({ error: 'Variante no válida' });
+        }
         const html = req.body?.html;
         // Solo la maqueta de logic/documentosFm.js (hojas `.fm-page`): no es un
         // conversor de HTML a PDF de propósito general.
@@ -8449,7 +8467,7 @@ router.post('/:id/via-fm/documento/:genera', staffOnly, async (req, res) => {
         const { documentoAPdf } = require('../services/pdfService');
         const pdf = await documentoAPdf({ html });
         const sub = await driveService.getOrCreateSubfolder(driveFolderId, '6. ANEXOS CAE');
-        const nombre = `${exp.numero_expediente} - ${meta.fichero}.pdf`;
+        const nombre = `${exp.numero_expediente} - ${meta.fichero}${variante ? ` - ${variante === 'acepta' ? 'ACEPTO' : 'NO ACEPTO'}` : ''}.pdf`;
         try {
             for (const prevId of (await driveService.findFilesByName(sub, nombre)) || []) {
                 await driveService.archiveExistingToOld(sub, prevId, nombre);
@@ -8459,11 +8477,18 @@ router.post('/:id/via-fm/documento/:genera', staffOnly, async (req, res) => {
         if (!saved?.link) throw new Error('No se pudo guardar el PDF en Drive');
 
         const previo = (exp.fm_docs || {})[req.params.genera] || {};
-        const entrada = {
-            ...previo,
-            drive_link: saved.link, drive_id: saved.id || null,
-            drive_at: new Date().toISOString(), por: req.user?.email || null,
-        };
+        const ahora = new Date().toISOString();
+        // La versión marcada va en `variantes` y no toca `drive_at` (de él cuelga si
+        // lo firmado vale). La de papel, al regenerarse, borra las marcadas viejas y
+        // lo que eligió el cliente: el panel las vuelve a pedir justo después.
+        const entrada = variante
+            ? { ...previo, variantes: { ...(previo.variantes || {}), [variante]: { drive_link: saved.link, drive_id: saved.id || null, drive_at: ahora } } }
+            : {
+                ...previo,
+                drive_link: saved.link, drive_id: saved.id || null,
+                drive_at: ahora, por: req.user?.email || null,
+                variantes: null, decision_cliente: null,
+            };
         const { error: e2 } = await supabase.rpc('merge_expediente_doc_json', {
             p_expediente_id: exp.id, p_field: 'fm_docs', p_value: { [req.params.genera]: entrada },
         });

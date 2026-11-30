@@ -36,3 +36,28 @@ generador de calefacción. Esto ya era así y no se ha cambiado.
 
 Tras tocarlo: se genera la memoria de una cascada y la de una sola máquina, y se comparan los `w:sz` de
 cada campo con los de la plantilla (en una sola máquina no debe cambiar ninguno). Después se mira el PDF.
+
+## Cada planta con SU emisor, y la potencia con dos decimales (2026-11-30)
+
+Caso: 26RES080_57. Cascada de una Aquarea de 9 kW para el suelo radiante de la planta baja (60 %) y un
+PACi de conductos de 12,1 kW para la planta alta (40 %). La memoria salía con dos fallos:
+
+- La tabla de cargas ponía «SUELO RADIANTE» también en los dormitorios y baños de arriba. El emisor era
+  el `tipo_emisor` de la instalación para todas las filas.
+- La potencia frigorífica salía como «20.299999999999997»: la suma en coma flotante de las dos unidades,
+  escrita tal cual por `_num` (`rite-generator/lib/mapeo.py`).
+
+**REGLA — una planta puede llevar su emisor en `documentacion.rite_locales.plantas[].emisor`; sin él,
+lleva el de la instalación.** La lista está cerrada: `suelo_radiante`, `radiadores_convencionales`,
+`radiadores_baja_temp`, `splits` o `conductos`. Está en `EMISORES_PLANTA` (`localesRite.js`), y su espejo
+`EMISORES_PLANTA_RITE` está en la ruta `PUT /memoria-rite/locales`. `paraGuardar` y `estadoInicial` lo
+conservan, para que guardar el popup no lo borre. `cargas_desde_locales` lo escribe en su fila. La etiqueta
+sale de `etiqueta_emisor` (`cargas_termicas.py`), que ahora también usa `supabase_client`. Las casillas de
+la memoria que dependen del emisor (distribución, esquema) siguen la de la instalación. El popup todavía
+**no** tiene un selector: hoy se pone desde la API o en la BD. En el 57 se puso con la RPC de merge.
+
+**REGLA — un número decimal se escribe en la memoria con dos decimales como mucho.** Así, 20,3 sale
+«20.3» y no con 15 cifras.
+
+Hasta que se despliegue el contenedor del rite-generator, la memoria generada desde producción sigue
+saliendo con los dos fallos.

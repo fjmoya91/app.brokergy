@@ -4,7 +4,8 @@
 // (C1113: cuánto cuesta la gestión, decidido el 25/11/2026). Una decisión de Fran entra AQUÍ, en una
 // línea, con la fecha y el caso: la leen los dos cerebros (el rápido no la marca «de Fran» y el
 // investigador la contesta). Lo que aún no está decidido NO entra. Las cinco primeras las decidió Fran
-// el 27/11/2026, y la de las llamadas el 30/11 (docs/conocimiento/whatsapp/el-contestador-contesta-como-fran.md).
+// el 27/11/2026, y la de las llamadas y la de empezar la obra el 30/11
+// (docs/conocimiento/whatsapp/el-contestador-contesta-como-fran.md).
 // Las de normativa, IRPF y trámites van en docs/conocimiento/consultas/, no aquí: esto es lo de la
 // casa (precios nuestros, cómo trabajamos).
 //
@@ -43,6 +44,11 @@ const DECIDIDO = [
         respuesta: 'contéstale corto, con tus palabras, que te llame cuando quiera y que si no se lo puedes coger le devuelves tú la llamada (sin fórmula fija y sin decir cuándo); si además pregunta algo que se puede contestar, contéstalo también',
         matiz: 'en "aviso": «quiere hablar por teléfono», para que Fran sepa que le van a llamar o que tiene una llamada que devolver',
         desde: '2026-11-30', caso: 'C1393, C1400 · Fran: «que me llame y, si no le puedo atender, le devuelvo la llamada»',
+    },
+    {
+        tema: 'si puede empezar ya la obra',
+        respuesta: 'sí, puede empezar; lo que marca el momento es la factura: hasta que no le avisemos de que el certificado energético inicial está presentado, que no le emitan la factura definitiva; una de anticipo (o de acopio de material) sí se puede. Con el certificado inicial ya REGISTRADO: sí, ya puede empezar y facturar',
+        desde: '2026-11-30', caso: 'Fran, 30/11/2026: «la obra la pueden empezar, pero lo que delimita es la factura»; «las facturas de anticipo sí se permiten, lo que no la definitiva»',
     },
 ];
 

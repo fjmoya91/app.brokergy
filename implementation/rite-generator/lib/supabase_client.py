@@ -16,7 +16,7 @@ try:
 except ImportError:  # permite usar normalizar() sin psycopg (modo from-json)
     psycopg = None
 
-from lib.cargas_termicas import estimar_cargas, cargas_desde_locales
+from lib.cargas_termicas import estimar_cargas, cargas_desde_locales, etiqueta_emisor
 
 
 def _conn():
@@ -163,12 +163,7 @@ def normalizar(raw: dict, fecha_firma: str = None, fecha_pruebas: str = None) ->
     es_suelo = "suelo" in (emisor_raw or "")
     # Etiqueta del emisor (lo marcado en la app) para la tabla de cargas térmicas.
     # Las unidades terminales aire-aire (RES080) tienen etiqueta propia.
-    _EMISOR_LABELS = {
-        "suelo_radiante": "SUELO RADIANTE",
-        "splits": "SPLITS",
-        "conductos": "CONDUCTOS",
-    }
-    emisor = _EMISOR_LABELS.get((emisor_raw or "").strip().lower(), "RADIADORES")
+    emisor = etiqueta_emisor(emisor_raw)
     # Emisores que dan FRÍO: el suelo radiante refresca en verano y las unidades
     # aire-aire climatizan por definición. Con radiadores no hay modo frío en la
     # instalación aunque el equipo sea reversible.

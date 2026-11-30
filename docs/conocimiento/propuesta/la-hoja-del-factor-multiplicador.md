@@ -132,6 +132,43 @@ en el ÚLTIMO mensaje, aparte**, por el mismo camino que los avisos de biomasa y
 decide si sale; la vista previa lo enseña debajo del mensaje («aparte, el último»). Con la hoja en el PDF,
 el mensaje remite a ella («Te lo explicamos en la página 2 de la propuesta»).
 
+## Sin ACS, la propuesta lo avisa (30/11/2026)
+
+Reunión con el verificador (Marwen, 30/11/2026): **sin ACS no hay FM**. Fran: «cuando le enviamos la
+propuesta, decirle, ojo, que si se pone un aerotermo o con la misma bomba de calor se suministra ACS, la
+ayuda podría ser mayor. Esto es importante».
+
+**REGLA — si el presupuesto no lleva el ACS y el FM subiría con él** (`acsFaltaParaFm`: el FM procede y
+`estadoFc().acs` es 'supuesto' o 'sin_scop'), la propuesta lo dice SIEMPRE:
+- con «Factor M.» encendido ya lo dicen la hoja 2 (sus dos cifras, sin y con ACS) y el mensaje aparte;
+- apagado, una nota en la portada (`NOTA_ACS_SIN_FM`) y una línea en el último mensaje
+  (`lineaAcsSinFm`, «*Ojo con el agua caliente.*», tú o vosotros según el destinatario, sin emojis).
+  **Sin cifras y sin nombrar el FM ni su fecha**: apagado es «como si no existiese» (11/11/2026).
+
+Solo el equipo interno (`fcVisible`), como todo lo del FM.
+
+## La letra pequeña del IRPF, en TODAS las propuestas (30/11/2026)
+
+Fran, 30/11/2026: «la propuesta ya sí que debería llevar alguna letra pequeña diciendo de que está sujeto
+al incremento del bien patrimonial […] y sería tanto. A no ser que activemos […] el toggle, y ahí que se
+muestre como siempre».
+
+**REGLA — el «Bono Energético CAE (Ingreso Bruto)» lleva un asterisco y, en las notas de la portada,
+«(*)» con el texto de `notaIrpfBono`** ([logic/notaIrpfBono.js](implementation/frontend/src/features/calculator/logic/notaIrpfBono.js)):
+- **toggle del IRPF apagado** (lo normal): es un incremento patrimonial que tributa en el IRPF de quien
+  lo cobra (ganancia patrimonial, base del ahorro; DGT V2137-25) y «el impuesto estimado sería de unos
+  X €» — con DOS opciones, una cifra por opción —, con los tramos (19 % hasta 6.000 €, 21 % de 6.000 a
+  50.000 €) y «según la situación fiscal de cada contribuyente». La cifra es la de siempre
+  (`calcularIrpfGananciaPatrimonial`, sobre el bono bruto);
+- **toggle encendido** (`aplicarIrpfCae`): la fila del IRPF sale en la tabla, como siempre, y la nota
+  solo dice que el impuesto estimado ya figura en ella.
+
+No sale para una EMPRESA (no tributa en el IRPF), en el terciario ni con un bono de 0. Comprobado:
+3.200 € → 608 €; 8.000 € → 1.560 €; 9.000 € → 1.770 €.
+
+Va aparte del consentimiento del IRPF de la vía FM (punto 12, «Sus firmas» de la hoja 2 y el Convenio):
+este es para TODAS las propuestas, por la vigente o por la FM.
+
 ## Consumidor vulnerable: × 1,5 en la oportunidad (09/11/2026)
 
 Fran: «que la oportunidad, si tiene lo del factor de vulnerabilidad, que lo calcule y que lo muestre». Las

@@ -790,8 +790,8 @@ ok(C.modo() === (process.env.CONTESTADOR_MODO === 'real' ? 'real' : 'copia'), 'm
         ok(sinS.includes('«Por tu parte no falta nada» SOLO si es verdad') && sinS.includes('pídelas TODAS en el mismo mensaje') && sinS.includes('Sin coletillas') && sinS.includes('por si no está entre las que has mandado'),
             'el prompt: «no falta nada» solo si es verdad, las fotos de una vez, sin coletillas y sin pedir «por si no está»');
         ok(sinS.includes('LO QUE FRAN YA HA CORREGIDO') && sinS.includes('esperando a que los auditores') && sinS.includes('la casa COMO ESTÁ')
-            && sinS.includes('SOLO si el dossier dice que el certificado inicial está REGISTRADO'),
-            'el prompt lleva la voz de Fran: la FM sin afirmar, el CEE inicial es la casa de antes, «ya podéis empezar» solo registrado');
+            && sinS.includes('que no te emitan la factura definitiva') && sinS.includes('anticipo') && !sinS.includes('SOLO si el dossier dice que el certificado inicial está REGISTRADO'),
+            'el prompt lleva la voz de Fran: la FM sin afirmar, el CEE inicial es la casa de antes, «puedes empezar, pero sin la factura definitiva» hasta registrarlo (30/11/2026)');
         // «…, lo estoy revisando» dentro de una respuesta (barrido 22/11: tres de doce).
         ok(cerebro.sinLoReviso('Tengo el justificante de la cuenta, lo estoy revisando.') === 'Tengo el justificante de la cuenta.'
             && cerebro.sinLoReviso('La ficha de terceros es lo que necesitábamos del banco; lo reviso y te confirmo. También tengo la foto.') === 'La ficha de terceros es lo que necesitábamos del banco. También tengo la foto.'

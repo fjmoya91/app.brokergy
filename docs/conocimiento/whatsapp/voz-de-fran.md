@@ -89,7 +89,11 @@ borrador ya no valía. Dos ejemplos del patrón:
 **Lecciones para el agente:**
 1. **El molde que vale**: disculpa de una línea, acuse de lo que mandó en lenguaje de casa, y lo que le
    falta (máximo dos cosas y un enlace) o «por tu parte no falta nada; ahora seguimos nosotros».
-2. **«Ya podéis empezar» solo con el CEE inicial REGISTRADO**, comprobado en el momento.
+2. **«¿Puedo empezar?»: sí; lo que delimita es la FACTURA** (Fran, 30/11/2026). Con el CEE inicial sin
+   registrar (se comprueba en el momento): «Sí, puedes empezar, pero hasta que no te avisemos de que el
+   certificado energético está presentado, que no te emitan la factura definitiva» (la de anticipo sí).
+   Ya registrado: «Sí, ya
+   podéis empezar». (Hasta el 30/11 se decía que solo con el CEE registrado.)
 3. **Justo antes de mandar se vuelve a leer el chat.** Si el cliente ha escrito algo después, el borrador
    se rehace.
 4. **Lo que conteste el cliente se vuelve a mirar.** Javier (26RES093_13, una hibridación) contestó «luego

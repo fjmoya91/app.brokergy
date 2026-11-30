@@ -15,6 +15,36 @@ con la primera factura. Un inicial firmado HOY de una obra facturada la semana p
 > `pendientes` y `firmar_cee.js` siguen parando y enseñando la ventana, y la auditoría deja una línea
 > «⚠ IRPF» en el informe, aunque el expediente sea APTO.
 
+> **30/11/2026, Fran: «esto es muy importante».** Lo amplía en tres cosas:
+> 1. **Lo ÚNICO que delimita es la factura DEFINITIVA** (corregido el mismo 30/11). En un primer
+>    momento se entendió que las fotos de la instalación ya montada contaban como una factura. Fran lo
+>    corrigió: «por tener las fotos no pasa nada… lo que delimita es la factura. Si hay una factura no se puede hacer nada». La obra se puede empezar; las
+>    fotos no paran nada.
+> 2. **Al GENERAR un CEE inicial que aún no está firmado, la fecha se echa hacia atrás**, como mucho 30
+>    días (la normativa deja firmarlo hasta un mes antes de presentarlo), para que la visita y la firma
+>    queden antes de la factura definitiva. **Se le NOTIFICA a Fran** con una línea ⚠: la fecha
+>    puesta, la factura que lo obliga y hasta cuándo hay que presentarlo. Esto cambia lo de
+>    «decide él» solo para el CEE aún sin firmar. Uno ya firmado sigue sin re-fecharse sin su «sí».
+> 3. **Al PRESENTAR, el aviso sale siempre que haya una factura de por medio**: ✓ si la firma va antes;
+>    si no, ⛔ y «hay que modificar la fecha y volver a firmarlo».
+>
+> 4. **La de ANTICIPO no cuenta** (Fran, 30/11/2026: «las facturas de anticipo sí se permiten, lo que no
+>    la definitiva»). La factura que obliga a que el CEE vaya antes es la DEFINITIVA. Una de anticipo, o de
+>    acopio de material, que es como se factura un anticipo, puede ir antes del CEE. Esto cambia lo que
+>    sigue: «incluidas las de MATERIAL o ANTICIPO». Cuando se rescate el código, `fechasDeObra` tiene que
+>    dejar fuera las que tienen `motivo_no_inicio`.
+>
+> Y en el contestador: a «¿puedo empezar ya?» se contesta que sí, pero que no le emitan la factura
+> definitiva hasta que le avisemos de que el certificado está presentado (la de anticipo sí;
+> `decididoCasa.js`). Es la misma regla
+> vista desde el otro lado: si la factura no llega antes que el CEE, no hay nada que re-fechar.
+>
+> ⚠️ **Medido el 30/11/2026: el código de esta regla NO está en `main`.** `utils/ceeFechas.js`
+> (`fechasDeObra`, `firmaCeeFrenteAObra`), `cee_inicial.js fechas`, la parada de `preparar`/`firmar_cee.js`,
+> el punto `fecha_obra` de `revisionCee.js` y `test_cee_fecha_factura.js` solo existen SIN COMMIT en el
+> checkout principal del PC, desde el 06/11. En el PC funcionan; en el VPS (el asistente, la revisión
+> del CEE del técnico) no. Hasta rescatarlo, las skills dicen cómo comprobarlo a mano.
+
 **REGLA — con una factura de la obra ya emitida, el CEE inicial no se FIRMA ni se PRESENTA sin
 comprobar que va firmado y visitado ANTES de ella y con el mes de registro aún abierto.** Es decir, la
 firma tiene que caer entre «hoy − 30 días» (el plazo de un mes para registrarlo desde la firma, RD
@@ -32,6 +62,11 @@ MATERIAL o ANTICIPO (`motivo_no_inicio`: son facturas emitidas y `facturaInciden
 la firma igual; si Fran la da por buena, lo dice él), el **inicio de actuación tecleado en el CIFO**
 (`fecha_inicio_cifo_manual`) y la **fecha de pruebas del Certificado RITE**
 (`fecha_pruebas_cert_instalacion`). Sin ninguna, no hay nada que comprobar.
+
+> **Corregido el 30/11/2026 (Fran):** la fecha que manda es SOLO la de la primera factura DEFINITIVA.
+> Ni las de anticipo o acopio de material, ni las fotos de la obra. El inicio del CIFO y las pruebas del
+> RITE tampoco, porque lo que delimita es la factura. Cuando se rescate el código, `fechasDeObra` se
+> queda con las facturas sin `motivo_no_inicio`.
 
 **REGLA — la visita también**: anterior a la fecha de obra y no posterior a la firma. Sin visita
 declarada no se da por bueno.

@@ -38,7 +38,7 @@ paths:
 
 - `docs/conocimiento/expedientes/carpetas-de-drive-por-estado.md` — Carpetas de Drive por estado (2026-07-24) · 2,7 KB
 - `docs/conocimiento/expedientes/el-listado-de-expedientes-las-columnas-se-eligen.md` — El listado de expedientes: las columnas se ELIGEN (2026-09-15) · 13,4 KB
-- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 35,5 KB
+- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 39,4 KB
 - `docs/conocimiento/expedientes/modulo-lifecycle-de-expedientes.md` — Módulo Lifecycle de Expedientes (2026-05-20) · 6,7 KB
 - `docs/conocimiento/expedientes/pasar-a-doc-completa-se-valida-todo.md` — Pasar a DOC. COMPLETA es haberlo VALIDADO TODO (2026-11-05) · 3,4 KB
 
@@ -76,12 +76,14 @@ la BD sigue en DOC. COMPLETA.**
   - **REGLA — los otros cuatro se GENERAN desde el panel y NO se envían.**
   - **REGLA — cada uno firma donde ya firma.**
   - **REGLA — volver a generar un documento firmado pide otra firma.**
+  - **REGLA — la oferta de mantenimiento sin decidir la ELIGE el cliente en su enlace**
   - **REGLA — en un `26RES060FM_N` el CIFO lleva una hoja propia, «Certificado de inercia hidráulica de la
 instalación», y el 3.c no se pide como papel aparte.**
   - **REGLA — los litros los DECLARA el instalador y se teclean en Instalación; el específico se CALCULA.**
   - **REGLA — en un FM el CIFO imprime la ficha FM entera y la cifra FM, nunca la vigente.**
   - **REGLA — la cifra es UNA: `res060fc.cae`, la de `calculateRes060FM`**
   - **REGLA — sin la cifra FM no se genera, y se imprime 0, nunca la vigente.**
+  - **REGLA — interacumulador → SCOP_dhw por el COP; aerotermo → su SCOP**
   - **REGLA — un Convenio firmado ANTES de pasar a la vía no lleva la cláusula.**
   - **REGLA — el Convenio de un FM declara una ficha PRINCIPAL (la FM) y una SUBSIDIARIA (la general), y
 autoriza desde la firma a pasar de una a otra sin novarlo.**

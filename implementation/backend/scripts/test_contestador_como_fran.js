@@ -115,4 +115,62 @@ prueba('«que me llame» se contesta (Fran, 30/11) y Fran lo sabe por el aviso',
     assert.ok(/persona o un programa: ESCALAR/.test(prompt), 'lo de persona o programa sigue siendo de Fran');
 });
 
+prueba('con varias obras, lo que manda necesita respaldo: si no, ni se guarda ni se habla de una obra (C1428)', () => {
+    const Ronda = require('../services/rondaWhatsapp');
+    const obras = [
+        { tipo: 'expediente', codigo: '26RES060_231', oportunidad_id: 'o1', cliente: 'DAVID CARRILLO', municipio: 'VILLALGORDO', direccion: 'CALLE MAYOR 3' },
+        { tipo: 'expediente', codigo: '26RES060_263', oportunidad_id: 'o2', cliente: 'JULIA CANTOS PARRILLA', municipio: 'CASASIMARRO', direccion: 'CALLE FELIPE FARINOS 7' },
+        { tipo: 'expediente', codigo: '26RES060_266', oportunidad_id: 'o3', cliente: 'PEDRO RUIZ', municipio: 'IBANEZ', direccion: 'CALLE SOL 1' },
+        { tipo: 'oportunidad', codigo: '26RES060_OP500', oportunidad_id: 'o4', cliente: 'ANA GIL', municipio: 'TARAZONA', direccion: null },
+    ];
+    const filas = [{ obra: '26RES060_231', tipo: 'FOTO_OBRA', que: 'caldera vieja' }, { obra: '26RES060_231', tipo: 'FOTO_OBRA', que: 'unidad exterior de aerotermia' }];
+    // Lo de hoy: fotos de obra terminada; la única con el CEE inicial registrado es 263, no la del análisis.
+    const d = Ronda.obraConRespaldo({ filas, obras, textoSuyo: 'Caldera vieja La nueva de fuera Estás son del acs', registrados: new Set(['26RES060_263']) });
+    assert.ok(d && d.confirmar && d.candidatas[0].codigo === '26RES060_263', JSON.stringify(d));
+    assert.strictEqual(d.pregunta, '¿Son de la obra de Julia en Casasimarro?');
+    // Con dos registradas, se pregunta entre las dos.
+    const d2 = Ronda.obraConRespaldo({ filas, obras, textoSuyo: 'La nueva de fuera', registrados: new Set(['26RES060_263', '26RES060_266']) });
+    assert.strictEqual(d2.pregunta, '¿De qué obra son, la de Julia en Casasimarro o la de Pedro en Ibanez?');
+    // Si las nombra él (cliente o calle), vale la del análisis cuando casa…
+    assert.strictEqual(Ronda.obraConRespaldo({ filas: filas.map(f => ({ ...f, obra: '26RES060_263' })), obras, textoSuyo: 'las fotos son de Julia cantos parrilla', registrados: null }), null);
+    assert.strictEqual(Ronda.obraConRespaldo({ filas: filas.map(f => ({ ...f, obra: '26RES060_263' })), obras, textoSuyo: 'son de la calle felipe farinos', registrados: null }), null);
+    // …y si el análisis puso otra pero él la nombra, pasan a la que nombra.
+    assert.strictEqual(Ronda.obraConRespaldo({ filas, obras, textoSuyo: 'las fotos son de Julia cantos parrilla', registrados: null }).reasignar, '26RES060_263');
+    // Con UNA obra posible no hace falta nada.
+    assert.strictEqual(Ronda.obraConRespaldo({ filas, obras: [obras[0]], textoSuyo: 'fotos' }), null);
+    // Y la respuesta: solo la pregunta, sin hablar de facturar.
+    const r = R('Hola Sergio, recibidas las fotos de la obra de David. El certificado inicial no está registrado, así que no se puede facturar. Si eran de otra obra, dímelo.', { obraDudosa: d });
+    assert.strictEqual(r.mensaje, 'Hola Sergio, ¿son de la obra de Julia en Casasimarro?');
+    assert.strictEqual(R('Hola Sergio, ¿de qué obra son las fotos, la de Julia o la de Pedro?', { obraDudosa: d2 }).mensaje, 'Hola Sergio, ¿de qué obra son las fotos, la de Julia o la de Pedro?');
+});
+
+prueba('las NOTAS de Fran deciden la obra (Sergio con nota en 263: a 263 sin preguntar; sin nota: pregunta)', () => {
+    const N = require('../services/notasObra');
+    const Ronda = require('../services/rondaWhatsapp');
+    const ahora = Date.parse('2026-11-30T10:00:00Z');
+    const hist = (cod, ...ns) => ({ codigo: cod, hist: ns });
+    const notas = N.filtrar([
+        hist('26RES060_263', { id: '1_dictada', tipo: 'comentario', texto: 'Acabo de hablar con Sergio: manda las fotos de fin de obra de Julia', fecha: '2026-11-30T09:00:00Z', usuario: 'Fran (dictada al asistente)' }),
+        hist('26RES060_231', { id: '2_comment', tipo: 'comentario', texto: 'FALTA FOTO DE LA PLACA', fecha: '2026-11-30T08:00:00Z', usuario: 'ADMINISTRADOR' },
+            { id: '3_alta_whatsapp', tipo: 'comentario', texto: 'Recibidas fotos por WhatsApp', fecha: '2026-11-30T08:30:00Z', usuario: 'Sistema' },
+            { id: '4_propuesta_v1', tipo: 'comentario', texto: 'Propuesta enviada; hablado con el cliente', fecha: '2026-11-30T08:30:00Z', usuario: 'CLAUDE' }),
+    ], { desde: ahora - 5 * 86_400_000, ahora });
+    assert.deepStrictEqual(notas.map(n => n.codigo), ['26RES060_263', '26RES060_231'], 'ni la del sistema ni la de CLAUDE');
+    assert.strictEqual(N.obraDeLasNotas(notas), '26RES060_263', 'la nota de trabajo de 231 no decide');
+    assert.ok(/LO QUE FRAN YA HA HABLADO/.test(K.construirPrompt({ rol: 'instalador', personas: [], obras: [], texto: '' }, null, null, { lineas: [], slots: new Set() }, { notas }).prompt));
+    const obras = [
+        { tipo: 'expediente', codigo: '26RES060_231', oportunidad_id: 'o1', cliente: 'DAVID CARRILLO', municipio: 'VILLALGORDO' },
+        { tipo: 'expediente', codigo: '26RES060_263', oportunidad_id: 'o2', cliente: 'JULIA CANTOS PARRILLA', municipio: 'CASASIMARRO' },
+        { tipo: 'expediente', codigo: '26RES060_266', oportunidad_id: 'o3', cliente: 'PEDRO RUIZ', municipio: 'IBANEZ' },
+    ];
+    const filas = [{ obra: '26RES060_231', tipo: 'FOTO_OBRA', que: 'caldera vieja' }];
+    const conNota = Ronda.obraConRespaldo({ filas, obras, textoSuyo: 'Caldera vieja', registrados: new Set(['26RES060_263', '26RES060_266']), deLasNotas: N.obraDeLasNotas(notas) });
+    assert.strictEqual(conNota.reasignar, '26RES060_263');
+    const sinNota = Ronda.obraConRespaldo({ filas, obras, textoSuyo: 'Caldera vieja', registrados: new Set(['26RES060_263', '26RES060_266']) });
+    assert.ok(sinNota.pregunta && !sinNota.reasignar);
+    // Una nota de hace dos días ya no decide la obra (sí va al prompt como contexto).
+    const vieja = N.filtrar([hist('26RES060_263', { id: '5_dictada', tipo: 'comentario', texto: 'hablado con Sergio', fecha: '2026-11-28T09:00:00Z', usuario: 'Fran (dictada al asistente)' })], { desde: ahora - 5 * 86_400_000, ahora });
+    assert.strictEqual(N.obraDeLasNotas(vieja), null);
+});
+
 console.log(`\n${ok} pruebas bien${process.exitCode ? ', con FALLOS' : ''}.`);

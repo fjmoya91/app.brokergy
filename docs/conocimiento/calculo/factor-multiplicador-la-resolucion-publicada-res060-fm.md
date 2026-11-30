@@ -43,7 +43,7 @@ renderizando la página (RES060_FM p. 8, RES080_FM p. 22, RES090_FM p. 25).
 | Presentación | 02/01/2027 – 01/01/2028 | **15/01/2027 – 31/12/2027** (comunidades de propietarios: hasta 28/02/2028) |
 | Actuaciones | Iniciadas desde 22/03/2026 hasta 30/11/2027 | Igual; el inicio se justifica con **factura posterior al 22/03/2026**. Facturas **antes del 01/12/2027** (CC. PP.: antes del 01/01/2028) |
 | Calderas | Gas, gasóleo, sólido, eléctrica | El Anexo II **quita las de combustible sólido**: solo gas (natural o GLP), gasóleo y eléctrica. **Todo sólido (carbón o biomasa) va siempre por la RES060 vigente**, por decisión de Fran: el Anexo II publicado no le da η. La eléctrica choca con el Primero b) («combustible fósil»): pendiente de consulta (FAQ 3) |
-| ACS | «o uno de los servicios cuando sean independientes» | Esa frase **desaparece**: la bomba ha de «satisfacer completamente la demanda de calefacción y el ACS». Lectura prudente: **sin ACS por la bomba no hay FM** (FAQ 1) |
+| ACS | «o uno de los servicios cuando sean independientes» | Esa frase **desaparece**: la bomba ha de «satisfacer completamente la demanda de calefacción y el ACS». **Sin ACS no hay FM**: confirmado por el verificador (Marwen, 30/11/2026); vale un aerotermo o la misma bomba |
 | RES080 | No había | **RES080_FM** (abajo) |
 
 **Lo que NO cambia** (cotejado con script): la tabla UNIFAMILIAR del Anexo IV (51 provincias × 7 tramos,
@@ -234,7 +234,7 @@ cifra principal de una propuesta sin ACS ya era la VIGENTE (no engañaba), pero 
 mensaje salía como «Con el factor multiplicador», con el ACS supuesto y una frase suelta de «habría que
 añadir el depósito». Ahora, con `acs` `supuesto` (o `sin_scop`) y el FM mayor:
 - **«Tal como viene el presupuesto, sin ACS: X €»** — la vigente, la cifra firme de la propuesta. Sin ACS
-  por la bomba no hay FM (lectura prudente del apartado 1, FAQ 1).
+  por la bomba no hay FM (apartado 1; confirmado por Marwen el 30/11/2026, abajo).
 - **«Añadiendo un aerotermo o acumulador de ACS: Y € (Z € más)»** — la FM con el ACS supuesto, y «más del
   doble» solo si Y ≥ 2·X. Recomendada.
 Dónde: la hoja 2 (titular «Con el ACS incluido, su bono puede llegar a…», tarjetas rotuladas, «Le
@@ -246,9 +246,21 @@ rótulos de [logic/fmPropuesta.js](../../../implementation/frontend/src/features
 Con ACS, una sola cifra como siempre. Y `via_fm` v5 las guarda para el contestador (abajo).
 **Lo que NO se promete** (memoria «aún no sabemos seguro cómo llegar al máximo», 26RES060_284): la cifra
 con ACS sigue siendo «estimada y sujeta a cupo» y se pide desde el 15/01/2027; la firme es la de sin ACS.
-Que un aerotermo de ACS APARTE (no la misma bomba) cuente para el FM no está cotejado con los
-verificadores: la Resolución habla de la bomba que da calefacción y ACS. Son las palabras de Fran; si un
-verificador dice otra cosa, se cambia el rótulo en `fmPropuesta.js`.
+**CRITERIO DEL VERIFICADOR (Marwen, reunión del 30/11/2026, contado por Fran): sin ACS NO hay FM.**
+«A fecha actual, toda actuación que no actúe sobre la ACS, es decir, una aerotermia que solo actúa sobre
+la calefacción y no sobre la ACS, no puede acceder a factor multiplicador.» Deja de ser una «lectura
+prudente»: es lo que admite el verificador. Valen las DOS formas de dar el ACS: **un aerotermo** o **la
+misma bomba de calor** (con su interacumulador). Lo que cambia con ello:
+- la propuesta sin ACS se lo dice al cliente aunque la hoja del FM esté apagada (nota de la portada,
+  `NOTA_ACS_SIN_FM`, y línea del mensaje, `lineaAcsSinFm`, en `fmPropuesta.js`): «si se instala un
+  aerotermo, o la misma bomba de calor da también el agua caliente, la ayuda podría ser mayor». Sin
+  nombrar el FM ni su fecha: solo sale con «Factor M.» apagado, que es «como si no existiese»;
+- en el CIFO de un FM, el SCOP_dhw de un **interacumulador** (la misma bomba calentando un depósito que no
+  viene en conjunto con ella) va **por el COP** (COP_nominal × FP × FC, Anexo I de la ficha); el de un
+  **aerotermo**, con su SCOP de fabricante, como siempre (ver «El CIFO de un FM» en
+  `expedientes/la-via-del-factor-multiplicador-en-el-expediente.md`).
+El rótulo de la tarjeta sigue siendo el corto («Con aerotermo o acumulador de ACS»: acumulador = la
+misma bomba con su depósito), porque la hoja 2 es de alto fijo.
 Medido el 24/11/2026 en local (26RES060_OP346, D3, la hoja de más requisitos): hoja 2 con **25 px** de
 margen hasta el pie (pisaba 19 con el rótulo largo en la tarjeta: por eso la tarjeta lleva el corto «Con
 aerotermo o acumulador de ACS» y la fecha va en la nota, sin chip); con ACS (26RES060_OP77), 41 px, como

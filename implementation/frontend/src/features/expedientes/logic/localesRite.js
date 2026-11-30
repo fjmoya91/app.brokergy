@@ -116,6 +116,7 @@ export function resolverLocales(estado, superficie) {
     const avisos = [];
     const plantas = (estado?.plantas || []).map(p => ({
         planta: String(p.planta ?? '0'),
+        ...emisorDe(p),
         locales: (p.locales || []).filter(l => tipoDe(l)).map(l => ({
             tipo: tipoDe(l).id,
             manual: !!l.manual,
@@ -168,12 +169,23 @@ export function resolverLocales(estado, superficie) {
     return { plantas, total: sup, asignado, avisos };
 }
 
+// EMISOR de UNA planta, cuando no es el de la instalación (2026-11-30, 26RES080_57:
+// suelo radiante abajo y conductos arriba, en cascada). Opcional: sin él la planta
+// lleva el `tipo_emisor` del expediente. Se conserva al abrir y al guardar el popup.
+// Espejo: EMISORES_PLANTA_RITE en routes/expedientes.js.
+export const EMISORES_PLANTA = ['suelo_radiante', 'radiadores_convencionales', 'radiadores_baja_temp', 'splits', 'conductos'];
+function emisorDe(p) {
+    const e = String(p?.emisor || '').trim().toLowerCase();
+    return EMISORES_PLANTA.includes(e) ? { emisor: e } : {};
+}
+
 // Lo que se guarda en `documentacion.rite_locales` (y lee el generador).
 export function paraGuardar(resuelto) {
     return {
         superficie: resuelto.total,
         plantas: resuelto.plantas.map(p => ({
             planta: p.planta,
+            ...emisorDe(p),
             locales: p.locales.map(l => ({
                 tipo: l.tipo, nombre: l.nombre, orientacion: l.orientacion,
                 m2: l.m2, manual: l.manual,
@@ -193,6 +205,7 @@ export function estadoInicial({ guardado, superficie, plantas }) {
         return {
             plantas: g.map(p => ({
                 planta: String(p.planta ?? '0'),
+                ...emisorDe(p),
                 locales: (p.locales || []).filter(l => tipoDe(l)).map(l => ({
                     tipo: tipoDe(l).id, manual: !!l.manual, m2: l.manual ? num(l.m2) : null,
                 })),

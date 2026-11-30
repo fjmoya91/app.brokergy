@@ -51,6 +51,7 @@ const IA = require('./rondaWhatsappIA');
 const cerebro = require('./contestadorCerebro');
 const Docs = require('./contestadorDocumentos');
 const Promesas = require('./contestadorPromesas');
+const Notas = require('./notasObra');
 
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && v !== '' && v != null ? n : d; };
 const CFG = {
@@ -358,8 +359,11 @@ async function decidir({ chatId = null, telefono = null, enVivo = false, fuente 
     const alClasificar = async ({ c: chat, adjuntos }) => { plan = await Docs.planear({ c: chat, adjuntos }); };
     // Al cerebro, además del dossier: cómo está lo del instalador (RITE, CIFO) y lo que ya le
     // pedimos antes, para que lo que le vuelva a pedir suene a lo de entonces.
+    // Las NOTAS recientes de todas sus obras (las de una persona: lo que Fran ha hablado con él). Deciden
+    // de qué obra es lo que manda si dice poco, y van en el prompt por delante del dossier (30/11/2026).
+    const notasObras = await Notas.deObras(c.obras, { dias: 5 });
     const redactar = async (ch, obra, dossier, llegado, cuentaR, opts) => {
-        const extra = {};
+        const extra = { notas: notasObras };
         if (obra?.expediente_id) {
             try {
                 extra.instalador = await Docs.situacionInstalador(obra);
@@ -415,7 +419,7 @@ async function decidir({ chatId = null, telefono = null, enVivo = false, fuente 
     await Ronda.procesarChat(c, { ms, personas }, {
         cont, cuenta, envios, desdeSeg, fuente,
         modelo: Ronda.CONFIG.modelo(), modeloBorrador: Ronda.CONFIG.modeloBorrador(), redactar, alClasificar,
-        siempreRedactar: true,
+        siempreRedactar: true, exigirRespaldo: true, obraDeLasNotas: Notas.obraDeLasNotas(notasObras),
     });
     const b = c.borrador;
     const detalle = {
@@ -1312,8 +1316,21 @@ async function notaDeFran(texto) {
     if (!o) return { ok: false, mensaje: 'No entiendo a qué chat va la nota: «nota 26RES060_281: …», «nota C812: …» o «nota 6xx xxx xxx: …».' };
     const tels = await telefonosDeNota(o.destino);
     const ref = o.destino.tipo === 'turno' ? `C${o.destino.valor}` : o.destino.valor;
-    if (!tels.length) return { ok: false, mensaje: `No encuentro ningún chat de ${ref}: no lo apunto. Prueba con «nota C… : …» o con su teléfono.` };
     const obra = o.destino.tipo === 'obra' ? o.destino.valor : null;
+    // Con un nº de obra, la nota va TAMBIÉN al historial de esa obra (como la de la app, «dictada al
+    // asistente»): la ve el equipo en el expediente y el contestador la lee en todas las obras del
+    // contacto (30/11/2026, Fran: «que el chat consulte en el expediente a ver si hay alguna nota»).
+    let enObra = null;
+    if (obra && limpiarHecho(o.texto)) {
+        try { enObra = await Notas.anotarDictada(obra, limpiarHecho(o.texto)); }
+        catch (e) { enObra = { ok: false, mensaje: e.message }; }
+    }
+    const trasObra = enObra ? (enObra.ok ? ` Y en las notas de ${enObra.codigo}.` : ` (En las notas de la obra no: ${enObra.mensaje}.)`) : '';
+    if (!tels.length) {
+        return enObra?.ok
+            ? { ok: true, telefonos: [], mensaje: `Apuntado en las notas de ${enObra.codigo} (no encuentro su chat: la memoria del chat no la toco).` }
+            : { ok: false, mensaje: `No encuentro ningún chat de ${ref}: no lo apunto. Prueba con «nota C… : …» o con su teléfono.` };
+    }
     let n = 0;
     for (const t of tels) {
         // eslint-disable-next-line no-await-in-loop
@@ -1322,10 +1339,10 @@ async function notaDeFran(texto) {
     }
     if (!n) {
         return limpiarHecho(o.texto)
-            ? { ok: true, telefonos: tels, mensaje: `Eso ya estaba apuntado en la memoria de ${ref}.` }
+            ? { ok: true, telefonos: tels, mensaje: `Eso ya estaba apuntado en la memoria de ${ref}.${trasObra}` }
             : { ok: false, mensaje: `La nota de ${ref} se queda vacía al quitarle los datos personales: no la apunto.` };
     }
-    return { ok: true, telefonos: tels, mensaje: `Apuntado en la memoria de ${ref}${tels.length > 1 ? ` (${tels.length} chats)` : ''}: lo tendrá en cuenta la próxima vez que escriba.` };
+    return { ok: true, telefonos: tels, mensaje: `Apuntado en la memoria de ${ref}${tels.length > 1 ? ` (${tels.length} chats)` : ''}: lo tendrá en cuenta la próxima vez que escriba.${trasObra}` };
 }
 
 // ─── El resumen de las 9:00 (dentro del repaso del asistente) ────────────────

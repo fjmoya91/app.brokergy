@@ -12,7 +12,8 @@ import { lecturaAPresupuesto, HUECOS_PRESUPUESTO, CAMPOS_PRESUPUESTO, huecoDe, h
 // procede ofrecerlo y redacta el párrafo. Fuente única — ver `logic/avisoFc.js`.
 import { estadoFc, lineaFactorCorreccion } from '../logic/avisoFc';
 // La hoja del FACTOR MULTIPLICADOR (hoja 2): las dos cifras, calendario, requisitos.
-import { fmPropuesta, textosHojaFm } from '../logic/fmPropuesta';
+import { fmPropuesta, textosHojaFm, acsFaltaParaFm, NOTA_ACS_SIN_FM, lineaAcsSinFm } from '../logic/fmPropuesta';
+import { notaIrpfBono } from '../logic/notaIrpfBono';
 // El consentimiento del IRPF de la vía del factor multiplicador (punto 12 de su
 // ficha): el MISMO texto que firma el cliente en el Convenio. Solo en los FM.
 import { NOTA_FM_PROPUESTA, lineaConsentimientoFm } from '../../expedientes/logic/viaFm.js';
@@ -2587,8 +2588,11 @@ info@brokergy.es · 623 926 179`;
         const tuteoFm = mode !== 'PARTNER' && mode !== 'INSTALADOR';
         const avisoFm = !!(fc && fcInfo);
         const rutaFm = cierto(inputs?.ruta_fm);
-        if (!avisoFm && !rutaFm) return null;
+        // Sin ACS y con «Factor M.» apagado: el aviso del ACS, sin cifras (30/11/2026).
+        const acsSolo = !avisoFm && fcVisible && acsFaltaParaFm(fcInfo);
+        if (!avisoFm && !rutaFm) return acsSolo ? lineaAcsSinFm({ tuteo: tuteoFm }) : null;
         const partes = [];
+        if (acsSolo) partes.push(lineaAcsSinFm({ tuteo: tuteoFm }));
         if (avisoFm) {
             partes.push(lineaFactorCorreccion({
                 actual: fcInfo.actual,
@@ -2605,7 +2609,7 @@ info@brokergy.es · 623 926 179`;
         }
         partes.push(lineaConsentimientoFm({ tuteo: tuteoFm, trasAviso: avisoFm }));
         return partes.join('\n\n');
-    }, [fcInfo, inputs, includeFc, hojaFm]);
+    }, [fcInfo, fcVisible, inputs, includeFc, hojaFm]);
 
     // El aviso de BIOMASA no va dentro del texto largo: sale como ÚLTIMO mensaje
     // (WhatsApp: burbuja aparte tras el enlace; email: al final del cuerpo), para
@@ -3033,6 +3037,17 @@ info@brokergy.es · 623 926 179`;
     // que es de alto fijo. También en las de solo reforma desde la RES080_FM (09/11/2026).
     // Con la hoja del FM ya lo dice «Sus firmas»: la nota sobra.
     const notaFm = cierto(inputs?.ruta_fm) && !hojaFm;
+    // Sin ACS y sin la hoja del FM: la nota del ACS (30/11/2026, logic/fmPropuesta.js).
+    const notaAcs = !hojaFm && fcVisible && acsFaltaParaFm(fcInfo);
+    // La letra pequeña del IRPF del bono, con su asterisco en la fila del bono
+    // (30/11/2026, logic/notaIrpfBono.js). Particulares residenciales.
+    const notaIrpf = notaIrpfBono({
+        opciones: isOnlyReforma ? [{ fin: f80 }]
+            : isBoth ? [{ fin: f, nombre: 'opción 1' }, { fin: f80, nombre: 'opción 2' }]
+                : [{ fin: f }],
+        terciario: String(inputs?.sector || '').trim().toLowerCase() === 'terciario',
+    });
+    const astIrpf = notaIrpf ? '*' : '';
     // La línea de la fila del bono de cada tabla de la portada, si esa opción sube por FM.
     const fmAero = hojaFm?.opciones.find((o) => o.clave === 'aero') || null;
     const fmReforma = hojaFm?.opciones.find((o) => o.clave === 'reforma') || null;
@@ -3887,7 +3902,7 @@ info@brokergy.es · 623 926 179`;
                                                         {!hideBudget && f.presupuestoFotovoltaica > 0 && (
                                                             <div className="prop-ftr"><span className="prop-fl">Instalación fotovoltaica {ivaSuffix(f)}</span><span className="prop-fv">{formatNumber(f.presupuestoFotovoltaica)} €</span></div>
                                                         )}
-                                                        <div className="prop-ftr"><span className="prop-fl">Bono Energético CAE <small>(Ingreso Bruto)</small> {ivaSuffixCae(f)}{ceeComparison && includeCeeComp && !inputs?.isReforma && (<><br /><small className="cee">Con tu CEE: {formatNumber(Math.round(ceeComparison.conCee.cae))} € · con un CEE nuevo BROKERGY: {formatNumber(Math.round(ceeComparison.ceeNuevo.cae))} € (tú eliges)</small></>)}{lineaHibrida && (<><br /><small className={lineaHibrida.tono === 'mas' ? 'mas' : 'menos'}>{lineaHibrida.texto}</small></>)}{fmAero && (<><br /><small className="mas">{hojaFm.txt.linea(fmAero)}</small></>)}</span><span className="prop-fv grn">{hideBudget ? '' : '– '}{formatNumber(f.caeBonus)} €</span></div>
+                                                        <div className="prop-ftr"><span className="prop-fl">Bono Energético CAE <small>(Ingreso Bruto){astIrpf}</small> {ivaSuffixCae(f)}{ceeComparison && includeCeeComp && !inputs?.isReforma && (<><br /><small className="cee">Con tu CEE: {formatNumber(Math.round(ceeComparison.conCee.cae))} € · con un CEE nuevo BROKERGY: {formatNumber(Math.round(ceeComparison.ceeNuevo.cae))} € (tú eliges)</small></>)}{lineaHibrida && (<><br /><small className={lineaHibrida.tono === 'mas' ? 'mas' : 'menos'}>{lineaHibrida.texto}</small></>)}{fmAero && (<><br /><small className="mas">{hojaFm.txt.linea(fmAero)}</small></>)}</span><span className="prop-fv grn">{hideBudget ? '' : '– '}{formatNumber(f.caeBonus)} €</span></div>
 
                                                         {f.irpfCaeAmount > 0 && (
                                                             <div className="prop-ftr">
@@ -3957,7 +3972,7 @@ info@brokergy.es · 623 926 179`;
                                                         {!hideBudget && f80.presupuestoFotovoltaica > 0 && (
                                                             <div className="prop-ftr"><span className="prop-fl">Instalación fotovoltaica {ivaSuffix(f80)}</span><span className="prop-fv">{formatNumber(f80.presupuestoFotovoltaica)} €</span></div>
                                                         )}
-                                                        <div className="prop-ftr"><span className="prop-fl">Bono Energético CAE <small>(Ingreso Bruto)</small> {ivaSuffixCae(f80)}{ceeComparison && includeCeeComp && inputs?.isReforma && (<><br /><small className="cee">Con tu CEE: {formatNumber(Math.round(ceeComparison.conCee.cae))} € · con un CEE nuevo BROKERGY: {formatNumber(Math.round(ceeComparison.ceeNuevo.cae))} € (tú eliges)</small></>)}{fmReforma && (<><br /><small className="mas">{hojaFm.txt.linea(fmReforma)}</small></>)}</span><span className="prop-fv grn">{hideBudget ? '' : '– '}{formatNumber(f80.caeBonus)} €</span></div>
+                                                        <div className="prop-ftr"><span className="prop-fl">Bono Energético CAE <small>(Ingreso Bruto){astIrpf}</small> {ivaSuffixCae(f80)}{ceeComparison && includeCeeComp && inputs?.isReforma && (<><br /><small className="cee">Con tu CEE: {formatNumber(Math.round(ceeComparison.conCee.cae))} € · con un CEE nuevo BROKERGY: {formatNumber(Math.round(ceeComparison.ceeNuevo.cae))} € (tú eliges)</small></>)}{fmReforma && (<><br /><small className="mas">{hojaFm.txt.linea(fmReforma)}</small></>)}</span><span className="prop-fv grn">{hideBudget ? '' : '– '}{formatNumber(f80.caeBonus)} €</span></div>
 
                                                         {f80.irpfCaeAmount > 0 && (
                                                             <div className="prop-ftr">
@@ -4082,9 +4097,11 @@ info@brokergy.es · 623 926 179`;
                                             // que empujaba las notas debajo del pie.
                                             showAnnualSavings ? 'El análisis de ahorro anual es un cálculo teórico basado en datos climáticos zonales. Los resultados reales dependerán de los hábitos de uso.' : null,
                                             notaFm ? NOTA_FM_PROPUESTA : null,
+                                            notaAcs ? NOTA_ACS_SIN_FM : null,
                                         ].filter(Boolean).map((txt, i) => (
                                             <p key={i}><b>Nota {i + 1}:</b> {txt}</p>
                                         ))}
+                                        {notaIrpf && <p><b>(*)</b> {notaIrpf.texto}</p>}
                                         <div className="prop-avl">Aviso: los cálculos son estimaciones teóricas. Los consumos reales pueden variar.</div>
                                     </div>
 

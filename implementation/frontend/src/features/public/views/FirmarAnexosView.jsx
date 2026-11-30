@@ -34,7 +34,7 @@ function infoDemo() {
         anexo_a: fm,
         fm_docs: fm && !datos && !preparando ? [
             { key: 'informado_fg', label: 'Documento informativo de la bomba de calor (F/G)', corto: 'Documento informativo', firmado: false },
-            { key: 'oferta_mantenimiento', label: 'Oferta de mantenimiento de 2 años', corto: 'Oferta de mantenimiento', firmado: false },
+            { key: 'oferta_mantenimiento', label: 'Oferta de mantenimiento de 2 años', corto: 'Oferta de mantenimiento', firmado: false, elige: true },
         ] : [],
         cliente: 'MARÍA GARCÍA LÓPEZ',
         datos_cliente: {
@@ -347,6 +347,8 @@ export function FirmarAnexosView({ expedienteId }) {
     // null | 'digital' (Autofirma) | 'manual' (el asistente: se firma con el dedo
     // aquí mismo) | 'subir' (lo de siempre: descargar, firmar en papel y subirlo).
     const [modo, setModo] = useState(null);
+    // Oferta de mantenimiento (vía FM): ACEPTO / NO ACEPTO, antes de firmar en digital.
+    const [mantDecision, setMantDecision] = useState(null);
     const [signQueue, setSignQueue] = useState([]);    // [{which,label,anchor}]
     const [signIndex, setSignIndex] = useState(0);
     const [signPdfB64, setSignPdfB64] = useState(null);
@@ -417,8 +419,21 @@ export function FirmarAnexosView({ expedienteId }) {
     const listaFirmar = (art = 'el') => nombresFirmar.map((n, i) => (
         <React.Fragment key={n}>{i === 0 ? '' : i === nombresFirmar.length - 1 ? ' y ' : ', '}{artDe(n, art)} <b>{n}</b></React.Fragment>
     ));
+    // OFERTA DE MANTENIMIENTO sin decidir (30/11/2026): el cliente marca si la acepta
+    // y firma —con certificado o con el dedo— la versión que lleva esa casilla. En
+    // papel baja la de las dos casillas en blanco y la marca a mano.
+    const fmElige = fmFirmar.find(d => d.elige) || null;
+    const faltaDecision = () => {
+        if (!fmElige || mantDecision) return false;
+        setPrepError('Antes de firmar, marca arriba si aceptas o no la oferta de mantenimiento.');
+        return true;
+    };
     // El asistente de firma a mano decide sus documentos por `*_disponible` y `fm_firmar`.
-    const infoFirma = info ? { ...info, anexo_i_disponible: firmarI, anexo_cesion_disponible: firmarC, fm_firmar: fmFirmar } : info;
+    const infoFirma = info ? {
+        ...info, anexo_i_disponible: firmarI, anexo_cesion_disponible: firmarC,
+        fm_firmar: fmFirmar.map(d => (d.elige ? { ...d, decision: mantDecision } : d)),
+        mantenimiento_decision: fmElige ? mantDecision : null,
+    } : info;
     const hayDescarga = firmarI || firmarC || fmFirmar.length > 0;
     const descargarUrl = (which) => `${API_URL}/anexos-upload/${expedienteId}/descargar/${which}`;
     // Anexos que hemos rechazado. `preparando` = todavía no está la versión
@@ -521,7 +536,7 @@ export function FirmarAnexosView({ expedienteId }) {
         try {
             const item = queue[idx];
             const previo = acumulado?.[item.which];
-            const b64 = previo || await fetchPdfBase64(`${API_URL}/anexos-upload/${expedienteId}/descargar/${item.which}`);
+            const b64 = previo || await fetchPdfBase64(`${API_URL}/anexos-upload/${expedienteId}/descargar/${item.which}${item.decision ? `?decision=${item.decision}` : ''}`);
             setSignPdfB64(b64);
             setSignIndex(idx);
             setSignOpen(true);
@@ -548,7 +563,8 @@ export function FirmarAnexosView({ expedienteId }) {
         }
         // Vía FM: los documentos que genera la app, una sola firma (el titular),
         // en el recuadro fijo de sus hojas (FIRMA_FM, logic/signBoxes.js).
-        for (const d of fmFirmar) q.push({ which: d.key, fm: d, label: d.corto, anchor: ['fdo.:^above', 'fdo.^above'], fixedBox: cajaFirmaFmPt(1) });
+        if (faltaDecision()) return;
+        for (const d of fmFirmar) q.push({ which: d.key, fm: d, label: d.corto, anchor: ['fdo.:^above', 'fdo.^above'], fixedBox: cajaFirmaFmPt(1), decision: d.elige ? mantDecision : null });
         if (!q.length) { setPrepError('No hay anexos disponibles para firmar todavía.'); return; }
         setSignedFiles({});
         setSignQueue(q);
@@ -576,6 +592,7 @@ export function FirmarAnexosView({ expedienteId }) {
             if (acc.cesion) { form.append('anexo_cesion', b64ToBlob(acc.cesion), `${info.numero_expediente} - Anexo Cesion_fdo.pdf`); form.append('cesion_firma', 'electronica'); }
             for (const it of signQueue) {
                 if (it.fm && acc[it.which]) form.append(`fm_${it.which}`, b64ToBlob(acc[it.which]), `${info.numero_expediente} - ${it.fm.corto}_fdo.pdf`);
+                if (it.decision && acc[it.which]) form.append('mantenimiento_decision', it.decision);
             }
             await axios.post(`${API_URL}/anexos-upload/${expedienteId}`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
             setDone(true);
@@ -732,11 +749,34 @@ export function FirmarAnexosView({ expedienteId }) {
                 ) : (
                     /* ── FASE 3: Firma de anexos — elegir modo ── */
                     <>
+                        {/* Oferta de mantenimiento (vía FM): la pregunta va ANTES de
+                            elegir cómo firmar, porque el documento que se firma con
+                            certificado o con el dedo ya lleva la casilla marcada. */}
+                        {modo === null && fmElige && (
+                            <div className="fa-card">
+                                <p className="fa-eyebrow">Oferta de mantenimiento</p>
+                                <p className="fa-txt">Tu instalador te ofrece el <b>mantenimiento de la bomba de calor durante 2 años</b>. Es voluntario: dinos si lo aceptas y el documento irá firmado con esa casilla marcada.</p>
+                                <div className="fa-elige-par" role="radiogroup" aria-label="Oferta de mantenimiento">
+                                    <button type="button" role="radio" aria-checked={mantDecision === 'acepta'}
+                                        className={`fa-elige${mantDecision === 'acepta' ? ' fa-elige-sel' : ''}`}
+                                        onClick={() => { setMantDecision('acepta'); setPrepError(null); }}>
+                                        Lo acepto<small>Contrato el mantenimiento</small>
+                                    </button>
+                                    <button type="button" role="radio" aria-checked={mantDecision === 'desiste'}
+                                        className={`fa-elige${mantDecision === 'desiste' ? ' fa-elige-sel' : ''}`}
+                                        onClick={() => { setMantDecision('desiste'); setPrepError(null); }}>
+                                        No lo acepto<small>No lo contrato</small>
+                                    </button>
+                                </div>
+                                <p className="fa-nota">Si firmas en papel, marcas tú la casilla en el documento.</p>
+                            </div>
+                        )}
+
                         {modo === null && (
                             <div className="fa-card">
                                 <p className="fa-eyebrow">¿Cómo quieres firmar?</p>
                                 <div className="fa-opcs">
-                                    <button className="fa-opc fa-opc-dest" onClick={() => { setModo('digital'); startDigital(); }} disabled={preparing}>
+                                    <button className="fa-opc fa-opc-dest" onClick={() => { if (faltaDecision()) return; setModo('digital'); startDigital(); }} disabled={preparing}>
                                         <span className="fa-ico-tile"><IcoEscudo /></span>
                                         <span className="fa-opc-cuerpo">
                                             <span className="fa-opc-label">Con certificado digital <span className="fa-chip">Lo más rápido</span></span>
@@ -748,7 +788,7 @@ export function FirmarAnexosView({ expedienteId }) {
                                         es la única que no pide ni certificado ni
                                         impresora, y para la mayoría es la que se acaba
                                         usando. */}
-                                    <button className="fa-opc" onClick={() => setModo('manual')}>
+                                    <button className="fa-opc" onClick={() => { if (faltaDecision()) return; setModo('manual'); }}>
                                         <span className="fa-ico-tile"><IcoMano /></span>
                                         <span className="fa-opc-cuerpo">
                                             <span className="fa-opc-label">Con el dedo, en la pantalla</span>
@@ -777,6 +817,9 @@ export function FirmarAnexosView({ expedienteId }) {
                                 <p className="fa-txt">
                                     {nFirmar === 1 ? <>Se abrirá tu <b>{nombresFirmar[0]}</b>.</> : <>Se abrirán {listaFirmar('tu')}, uno detrás de otro.</>} En cada uno te <b>marcamos con un destello dónde firmar</b>: pulsa <b>Firmar con Autofirma</b> y elige tu certificado. Necesitas tener Autofirma instalado.
                                 </p>
+                                {fmElige && mantDecision && (
+                                    <p className="fa-txt">La oferta de mantenimiento va marcada como <b>{mantDecision === 'acepta' ? 'ACEPTO' : 'NO ACEPTO'}</b>.</p>
+                                )}
                                 {prepError && <div className="fa-mt"><Aviso><p>{prepError}</p></Aviso></div>}
                                 {uploadError && <div className="fa-mt"><Aviso><p>{uploadError}</p></Aviso></div>}
                                 <div className="fa-btns2">

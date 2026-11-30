@@ -243,5 +243,10 @@ def construir_relleno(datos: dict, nombres_campos: list):
 def _num(v):
     if v in (None, ""):
         return ""
-    s = str(v)
+    # Un número se escribe con 2 decimales como mucho: la suma de las potencias de
+    # una cascada salía «20.299999999999997» (26RES080_57, 30/11/2026).
+    if isinstance(v, float):
+        s = f"{v:.2f}"
+    else:
+        s = str(v)
     return s.rstrip("0").rstrip(".") if "." in s else s

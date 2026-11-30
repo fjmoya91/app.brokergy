@@ -371,6 +371,80 @@ function elegirObraDelBorrador({ an = {}, obras = [], obrasTocadas = [], nuevas 
     return { codigo: deLaPregunta || deLaConv || porDefecto, esNueva };
 }
 
+// Lo que dice que la obra está TERMINADA (fotos de lo nuevo, ya instalado): «la nueva de fuera», «estas son del ACS».
+const DE_OBRA_TERMINADA = /\bnuev[oa]s?\b|instalad[oa]s?\b|\bterminad|\bacabad|\bya\s+(?:est[aá]|qued[oó])\b|\bacs\b|acumulador|dep[oó]sito|aerotermia|bomba\s+de\s+calor|unidad\s+(?:exterior|interior)|m[aá]quina\s+(?:de\s+)?(?:fuera|dentro)|\bde\s+fuera\b/i;
+const capitalW = (w) => (w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : '');
+
+/**
+ * ¿Lo que ha mandado tiene RESPALDO para la obra a la que se lo ha asignado el análisis? (30/11/2026,
+ * C1428: un instalador con 6 obras mandó 24 fotos con «Caldera vieja», «La nueva de fuera»; el análisis
+ * las puso en 26RES060_231, se guardaron 12 allí y se le dijo que esa obra no se podía facturar. Eran de
+ * otra, 26RES060_263, que era la única con el CEE inicial registrado.) Con UNA obra posible, vale. Con
+ * varias, la obra tiene que salir de lo que ÉL ha escrito (código, nº, cliente o calle) o, si no nombra
+ * ninguna, de la COHERENCIA: fotos de obra terminada solo pueden ser de un expediente con el CEE inicial
+ * registrado. Si así queda una, y es la del análisis, vale. Si no, nada se guarda y se pregunta. Pura.
+ * @param registrados Set de códigos de expediente con el CEE inicial REGISTRADO (o null si no se sabe).
+ * @returns null si hay respaldo; si no, { candidatas: [{codigo, cliente, municipio}], confirmar, pregunta, motivo }.
+ */
+function obraConRespaldo({ filas = [], obras = [], textoSuyo = '', registrados = null, deLasNotas = null }) {
+    const deObra = filas.filter(f => f.obra && f.obra !== 'NUEVA' && f.obra !== '—' && f.tipo !== 'NO_RELACIONADO');
+    if (!deObra.length) return null;
+    const candidatas = obras.filter(o => o.tipo !== 'cee' && o.oportunidad_id);
+    if (candidatas.length <= 1) return null;
+    const delAnalisis = [...new Set(deObra.map(f => f.obra))];
+    const t = _norm(textoSuyo);
+    const nombra = (o) => {
+        if (mencionaObra(textoSuyo, o)) return true;
+        const dir = _norm(o.direccion).split(/[^A-Z]+/).filter(w => w.length >= 4 && !/^(CALLE|AVENIDA|PLAZA|CAMINO|PASEO|TRAVESIA)$/.test(w));
+        return dir.length >= 1 && dir.filter(w => new RegExp(`\\b${w}\\b`).test(t)).length >= Math.min(2, dir.length);
+    };
+    let quedan = candidatas.filter(nombra);
+    let motivo = 'lo nombra él';
+    // Una nota de Fran de las últimas horas en UNA de sus obras («acabo de hablar con él, manda las fotos
+    // de Julia»): eso es lo que sabe la casa, vale como si lo hubiera escrito él.
+    if (!quedan.length && deLasNotas && candidatas.some(o => o.codigo === deLasNotas)) {
+        quedan = candidatas.filter(o => o.codigo === deLasNotas);
+        motivo = 'por una nota de Fran en el expediente';
+    }
+    if (!quedan.length) {
+        // Sin nombre: el pueblo, si solo casa con una.
+        const porPueblo = candidatas.filter(o => o.municipio && _norm(o.municipio).length >= 4 && new RegExp(`\\b${_norm(o.municipio)}\\b`).test(t));
+        if (porPueblo.length === 1) { quedan = porPueblo; motivo = 'por el pueblo'; }
+    }
+    if (!quedan.length) {
+        const terminada = DE_OBRA_TERMINADA.test(`${textoSuyo} ${deObra.map(f => f.que || '').join(' ')}`);
+        if (terminada && registrados) {
+            quedan = candidatas.filter(o => o.tipo === 'expediente' && registrados.has(o.codigo));
+            motivo = 'obra terminada: la única con el CEE inicial registrado';
+        } else { quedan = candidatas; motivo = 'no nombra ninguna obra'; }
+    }
+    if (quedan.length === 1 && delAnalisis.length === 1 && delAnalisis[0] === quedan[0].codigo) return null;
+    if (quedan.length >= 2 && motivo === 'lo nombra él' && delAnalisis.every(cod => quedan.some(o => o.codigo === cod))) return null;
+    // Lo dice él o una nota de Fran, y es UNA: es esa, aunque el análisis dijera otra.
+    if (quedan.length === 1 && (motivo === 'lo nombra él' || motivo === 'por el pueblo' || motivo === 'por una nota de Fran en el expediente')) {
+        return { reasignar: quedan[0].codigo, motivo, del_analisis: delAnalisis };
+    }
+    const lista = (quedan.length ? quedan : candidatas);
+    const corto = (o) => `la de ${capitalW(String(o.cliente || '').split(/\s+/)[0]) || o.codigo}${o.municipio ? ` en ${String(o.municipio).toLowerCase().replace(/(^|\s)\p{L}/gu, x => x.toUpperCase())}` : ''}`;
+    const confirmar = lista.length === 1;
+    const pregunta = confirmar ? `¿Son de ${corto(lista[0]).replace(/^la /, 'la obra ')}?`
+        : (lista.length <= 3 ? `¿De qué obra son, ${lista.map(corto).join(', ').replace(/, ([^,]*)$/, ' o $1')}?` : '¿De qué obra son? Dime el cliente o el pueblo.');
+    return {
+        candidatas: lista.map(o => ({ codigo: o.codigo, cliente: o.cliente || null, municipio: o.municipio || null })),
+        confirmar, pregunta, motivo, del_analisis: delAnalisis,
+    };
+}
+
+/** Los expedientes de la lista con el CEE inicial REGISTRADO (solo el subcampo: regla 22). */
+async function conCeeInicialRegistrado(obras) {
+    const exps = (obras || []).filter(o => o.tipo === 'expediente' && o.expediente_id);
+    if (!exps.length) return new Set();
+    const { data, error } = await supabase.from('expedientes').select('id, ini:seguimiento->>cee_inicial').in('id', exps.map(o => o.expediente_id));
+    if (error) throw new Error(error.message);
+    const reg = new Set((data || []).filter(x => String(x.ini || '').toUpperCase() === 'REGISTRADO').map(x => x.id));
+    return new Set(exps.filter(o => reg.has(o.expediente_id)).map(o => o.codigo));
+}
+
 async function procesarChat(c, a, ctx) {
     const { ms } = a;
     const { cont, cuenta, envios, desdeSeg, modelo, modeloBorrador } = ctx;
@@ -382,6 +456,26 @@ async function procesarChat(c, a, ctx) {
     const ch = { obras: c.obras, rol: c.rol, personas: a.personas, texto: IA.transcripcion(ms, numeros, envios), dias: CONFIG.diasContexto };
     const an = await IA.analizar(ch, partes, cuenta, { modelo });
     c.analisis = an;
+
+    // Con VARIAS obras posibles, la obra de lo recibido necesita RESPALDO (C1428, 30/11/2026): lo que él
+    // escribe, una nota de Fran o la coherencia. Si lo da una sola obra, lo recibido pasa a ella (antes de
+    // repartir los apartados); si no, no se guarda nada, no se habla de ninguna obra y se pregunta.
+    if (ctx.exigirRespaldo) {
+        const textoSuyo = ms.filter(m => !m.de_mi && m.t >= desdeSeg - 6 * 3600).map(m => `${m.texto || ''} ${m._fichero?.nombre || m.nombre || ''}`).join(' ');
+        const items = (an.adjuntos || []).map(x => ({ obra: x.obra, tipo: x.tipo, que: x.que_es }));
+        let registrados = null;
+        try { registrados = await conCeeInicialRegistrado(c.obras); } catch (e) { log(`CEE inicial registrado: ${e.message}`); }
+        const res = obraConRespaldo({ filas: items, obras: c.obras, textoSuyo, registrados, deLasNotas: ctx.obraDeLasNotas || null });
+        const deObra = (x) => x.obra && x.obra !== 'NUEVA' && x.obra !== '—' && x.tipo !== 'NO_RELACIONADO';
+        if (res?.reasignar) {
+            for (const x of an.adjuntos || []) if (deObra(x) && x.obra !== res.reasignar) { x.obra_analisis = x.obra; x.obra = res.reasignar; x.confianza = 'alta'; }
+            an.obra_de_la_conversacion = res.reasignar;
+            c.obraReasignada = res;
+        } else if (res) {
+            for (const x of an.adjuntos || []) if (deObra(x)) { x.obra_analisis = x.obra; x.obra = null; x.confianza = 'duda'; }
+            c.obraDudosa = res;
+        }
+    }
 
     const porN = new Map((an.adjuntos || []).map(x => [x.n, x]));
     const fotosPorObra = new Map();
@@ -469,13 +563,16 @@ async function procesarChat(c, a, ctx) {
             c.borrador = { accion: 'MANO', motivo: `certificador: ${an.por_que_espera || 'espera respuesta'} (a un técnico se le escribe como a un compañero; lo redactaría Claude)` };
         } else {
             const textoRafaga = ms.filter(m => !m.de_mi).map(m => `${m.texto || ''} ${m._fichero?.nombre || m.nombre || ''}`).join(' ');
-            const { codigo, esNueva } = elegirObraDelBorrador({ an, obras: c.obras, obrasTocadas: c.obrasTocadas, nuevas: c.nuevas || 0, textoRafaga });
+            const elegida = elegirObraDelBorrador({ an, obras: c.obras, obrasTocadas: c.obrasTocadas, nuevas: c.nuevas || 0, textoRafaga });
+            // Con la obra en duda no se contesta desde ninguna (ni su dossier ni sus avisos de facturar).
+            const codigo = c.obraDudosa ? '' : elegida.codigo;
+            const { esNueva } = elegida;
             const obra = c.obras.find(o => o.codigo === codigo) || null;
             const llegado = lineasLlegado(c.filas, codigo, c.sinLeer);
             const propuesta = IA.estadoPropuesta(obra);
             try {
                 const dossier = obra && (!propuesta || propuesta === 'ENVIADA') ? await dossierDe(obra) : null;
-                c.borrador = await redactar({ ...ch, obras: c.obras, obraNueva: esNueva && !obra }, obra, dossier, llegado, cuenta, { modelo: modeloBorrador });
+                c.borrador = await redactar({ ...ch, obras: c.obras, obraNueva: esNueva && !obra, obraDudosa: c.obraDudosa || null }, obra, dossier, llegado, cuenta, { modelo: modeloBorrador, ...(c.obraDudosa ? { obraDudosa: c.obraDudosa } : {}) });
                 c.obraBorrador = codigo || null;
             } catch (e) { c.borrador = { accion: 'MANO', motivo: `no se pudo redactar: ${e.message}` }; }
         }
@@ -782,7 +879,7 @@ module.exports = {
     // Piezas que comparte la ronda hecha por Claude Code (scripts/ronda_cc.js):
     cargarUniverso, obrasDeChat, rolDe, tituloDe, cargarEnviosApp, soloCortesia, componer, dossierDe,
     // Y el contestador (services/contestadorWhatsapp.js): un chat, con su propio cerebro.
-    procesarChat,
+    procesarChat, obraConRespaldo,
     // Para las pruebas:
     _rolDe: rolDe, _tituloDe: tituloDe, _componer: componer, _soloCortesia: soloCortesia,
     elegirObraDelBorrador, mencionaObra,

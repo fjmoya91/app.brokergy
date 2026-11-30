@@ -154,6 +154,32 @@ export const ROTULO_SIN_ACS = 'Tal como viene el presupuesto, sin ACS';
 export const ROTULO_CON_ACS = 'Añadiendo un aerotermo o acumulador de ACS';
 
 /**
+ * SIN ACS y con «Factor M.» APAGADO (Fran, 30/11/2026, tras la reunión con el
+ * verificador: «sin ACS no hay FM»): «cuando le enviamos la propuesta, decirle, ojo,
+ * que si se pone un aerotermo o con la misma bomba de calor se suministra ACS, la
+ * ayuda podría ser mayor. Esto es importante».
+ *
+ * REGLA — una propuesta cuyo presupuesto no lleva el ACS, y en la que el FM sí
+ * subiría con él (`estadoFc().acs` 'supuesto' o 'sin_scop'), lo AVISA siempre: con la
+ * hoja del FM encendida ya lo dicen sus dos cifras; apagada, una nota en la portada y
+ * una línea en el mensaje, SIN cifras (apagarla es no anunciar importes del FM).
+ *
+ * REGLA — el aviso NO nombra el factor multiplicador ni su fecha: solo sale con
+ * «Factor M.» apagado, y apagado es «como si no existiese el FM» (Fran, 11/11/2026).
+ * Dice lo que pidió Fran y nada más: con el ACS, la ayuda podría ser mayor.
+ */
+export const acsFaltaParaFm = (estado) => !!estado?.procede && (estado.acs === 'supuesto' || estado.acs === 'sin_scop');
+
+export const NOTA_ACS_SIN_FM = 'Su presupuesto no incluye el agua caliente sanitaria (ACS). Si se instala un aerotermo, o la misma bomba de calor da también el agua caliente, la ayuda podría ser mayor. Consúltenos.';
+
+/** La línea del mensaje de envío, en sus dos registros (sin emojis: va por WhatsApp). */
+export function lineaAcsSinFm({ tuteo = true } = {}) {
+    return tuteo
+        ? '*Ojo con el agua caliente.* Tu presupuesto no incluye el agua caliente sanitaria (ACS). Si se pone un aerotermo, o la misma bomba de calor da también el agua caliente, la ayuda podría ser mayor. Pídele a tu instalador el presupuesto con el ACS y te lo recalculamos.'
+        : '*Ojo con el agua caliente.* El presupuesto no incluye el agua caliente sanitaria (ACS). Si se pone un aerotermo, o la misma bomba de calor da también el agua caliente, la ayuda del cliente podría ser mayor. Pasadnos el presupuesto con el ACS y os lo recalculamos.';
+}
+
+/**
  * Los textos de la hoja, ya resueltos para ESTA propuesta. Al cliente se le habla
  * de usted, como en el resto del PDF.
  */

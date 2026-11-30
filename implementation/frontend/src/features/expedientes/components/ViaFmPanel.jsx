@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useModal } from '../../../context/ModalContext';
-import { GENERADORES_FM, avisosDocumentoFm } from '../logic/documentosFm';
+import { GENERADORES_FM, avisosDocumentoFm, buildOfertaMantenimientoHtml } from '../logic/documentosFm';
 import { cifrasViaFm, FM_PRESENTACION } from '../logic/convenioFm';
 import { prudenteViaFm, motivosPrudenteTxt } from '../../calculator/logic/viaFm';
 import { getClientCaeRate } from '../utils/docGenerators';
@@ -245,7 +245,17 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
             // Lo del panel, guardado antes: el documento y los datos tienen que decir lo mismo.
             clearTimeout(timer.current);
             await guardar(datosRef.current || {});
-            const { data } = await axios.post(`/api/expedientes/${expedienteId}/via-fm/documento/${d.genera}`, { html: maquetar(d) });
+            let { data } = await axios.post(`/api/expedientes/${expedienteId}/via-fm/documento/${d.genera}`, { html: maquetar(d) });
+            // Oferta de mantenimiento SIN decidir: además de la de papel (en blanco),
+            // las dos marcadas, para que el cliente elija en su enlace antes de firmar
+            // con certificado o con el dedo (30/11/2026). Van DESPUÉS: la de papel
+            // borra las versiones viejas al guardarse.
+            if (d.genera === 'oferta_mantenimiento' && !datosRef.current?.mantenimiento) {
+                for (const decision of ['acepta', 'desiste']) {
+                    const html = buildOfertaMantenimientoHtml(expediente, via?.contexto || {}, datosRef.current || {}, { decision });
+                    ({ data } = await axios.post(`/api/expedientes/${expedienteId}/via-fm/documento/${d.genera}`, { html, variante: decision }));
+                }
+            }
             if (data?.via) setVia(data.via);
             const donde = d.firma === 'instalador' ? 'El instalador lo verá en su enlace, junto al CIFO.' : 'El cliente lo verá en su enlace de firma.';
             showAlert(`Guardado en «6. ANEXOS CAE» como «${data.fichero}». ${donde} No se ha enviado nada.`, 'Documento generado', 'success');
@@ -453,7 +463,7 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
                     )}
                     {!reh && <><Opciones
                         label="Oferta de mantenimiento (punto 8)"
-                        hint="La casilla que sale marcada en el documento. Sin decidir, las dos van en blanco y el propietario la marca a mano (solo en papel)."
+                        hint="La casilla que sale marcada en el documento. Sin decidir (lo normal), el cliente la elige en su enlace antes de firmar con certificado o con el dedo; en papel, la marca a mano."
                         value={datos.mantenimiento || null}
                         onChange={(v) => cambiar({ mantenimiento: v })}
                         opciones={[{ v: 'acepta', l: 'LA ACEPTA' }, { v: 'desiste', l: 'DESISTE' }, { v: null, l: 'SIN DECIDIR' }]}
@@ -572,6 +582,8 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
                                             {d.borrador?.at && (
                                                 <p className="text-[11px] text-sky-300/80">
                                                     Generado el {fechaEs(d.borrador.at)}{d.borrador.signed_at ? ` · firmado el ${fechaEs(d.borrador.signed_at)}` : ''}. El borrador está en «6. ANEXOS CAE»; el firmado, en su apartado de Documentación.
+                                                    {d.borrador.elige && !d.borrador.decision_cliente ? ' El cliente marcará en su enlace si lo acepta (en papel, a mano).' : ''}
+                                                    {d.borrador.decision_cliente ? <b className="text-white/80"> El cliente ha marcado: {d.borrador.decision_cliente === 'acepta' ? 'ACEPTO' : 'NO ACEPTO'}.</b> : null}
                                                 </p>
                                             )}
                                             {via.activa && expediente && avisosDocumentoFm(d.genera, expediente, ctx, datos).map((a) => (
