@@ -462,6 +462,17 @@ aviso»:
    a Fran (`esLlamada` vale también para ese RESPONDER). Con `CONTESTADOR_LLAMADAS_EN_LISTA=true`, ese aviso
    espera a la lista «Te piden que les llames» de las 9:00 (C1393, C1400). Si pregunta si es una persona o un
    programa, sigue siendo de Fran.
+7. **«¿Puedo empezar ya?»** (Fran, 30/11/2026: «la obra la pueden empezar, pero lo que delimita es la
+   factura»). Se contesta que sí. Si el CEE inicial aún no está REGISTRADO, se añade: «pero hasta que no te
+   avisemos de que el certificado energético está presentado, que no te emitan la factura definitiva». Una
+   de ANTICIPO sí se puede (Fran, mismo día: «las facturas de anticipo sí se permiten, lo que no la
+   definitiva»), y una de acopio de material va como anticipo. Con el CEE inicial ya registrado: «sí, ya
+   podéis empezar».
+   Sustituye a la regla anterior («ya podéis empezar» solo con el CEE registrado), en el contestador
+   (`decididoCasa.js` y su prompt) y en el bot (`botPrompt.js`). **El porqué**: el CEE inicial tiene que ir
+   firmado y visitado ANTES de la primera factura (regla 199). Una factura emitida antes de presentarlo
+   obliga a re-fechar el certificado, si todavía hay ventana, y pone en riesgo la deducción del IRPF del
+   cliente.
 
 Tras tocarlo: `node implementation/backend/scripts/test_contestador_promesas.js` y `test_contestador_whatsapp.js`.
 

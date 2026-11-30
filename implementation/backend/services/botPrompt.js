@@ -390,9 +390,11 @@ function redactarDossier(ctx) {
         L.push('El CERTIFICADO ENERGÉTICO INICIAL YA ESTÁ REGISTRADO: la obra SE PUEDE '
             + 'ejecutar y SE PUEDE facturar.');
     } else {
-        L.push('El CERTIFICADO ENERGÉTICO INICIAL TODAVÍA NO ESTÁ REGISTRADO: la obra '
-            + 'NO se debe ejecutar ni facturar aún. Si pregunta por empezar la obra, '
-            + 'díselo con claridad y sin dar fechas.');
+        // Fran, 30/11/2026: la obra se puede empezar; lo que delimita es la FACTURA.
+        L.push('El CERTIFICADO ENERGÉTICO INICIAL TODAVÍA NO ESTÁ REGISTRADO: la obra SE PUEDE '
+            + 'empezar, pero NO se puede emitir la factura DEFINITIVA (una de anticipo o de acopio de material sí) '
+            + 'hasta que le avisemos de que el certificado está presentado. Si pregunta por empezar, '
+            + 'dile eso, con claridad y sin dar fechas.');
     }
 
     if (a.esperando_a) {

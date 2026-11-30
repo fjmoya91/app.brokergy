@@ -54,7 +54,7 @@ paths:
 - `docs/conocimiento/whatsapp/como-se-prueba-sin-gastar-mensajes.md` — Cómo se prueba SIN gastar mensajes · 0,7 KB
 - `docs/conocimiento/whatsapp/coste-medido.md` — Coste medido (2026-08-25) · 0,8 KB
 - `docs/conocimiento/whatsapp/el-agente-de-whatsapp-y-el-director-comercial.md` — El AGENTE de WhatsApp y el DIRECTOR comercial — diseño (PROPUESTA, 17/11/2026, sin construir) · 14,3 KB
-- `docs/conocimiento/whatsapp/el-contestador-contesta-como-fran.md` — El CONTESTADOR: contesta por WhatsApp como Fran a quien tiene algo vivo (2026-11-10) · 78,8 KB
+- `docs/conocimiento/whatsapp/el-contestador-contesta-como-fran.md` — El CONTESTADOR: contesta por WhatsApp como Fran a quien tiene algo vivo (2026-11-10) · 79,8 KB
 - `docs/conocimiento/whatsapp/el-seguimiento-que-no-se-quede-nada-pendiente.md` — El SEGUIMIENTO: que no se quede nada pendiente — propuestas y material del CEE inicial (2026-11-15) · 9,3 KB
 - `docs/conocimiento/whatsapp/escalado.md` — Escalado · 1,0 KB
 - `docs/conocimiento/whatsapp/etiquetas-de-whatsapp-desde-la-app-whatsapplabels-js-implementat.md` — Etiquetas de WhatsApp desde la app — [whatsappLabels.js](implementation/backend/services/whatsappLabels.js) · 1,7 KB
@@ -70,7 +70,7 @@ paths:
 - `docs/conocimiento/whatsapp/rutas-y-esquema.md` — Rutas y esquema · 1,0 KB
 - `docs/conocimiento/whatsapp/tras-un-despliegue-el-whatsapp-vuelve-solo.md` — Tras un despliegue el WhatsApp vuelve SOLO: el supervisor y sus plazos (2026-07-23 · 2026-10-19) · 2,0 KB
 - `docs/conocimiento/whatsapp/un-mensaje-con-el-reloj-no-esta-enviado.md` — Un mensaje con el RELOJ no está enviado (2026-09-08) · 9,8 KB
-- `docs/conocimiento/whatsapp/voz-de-fran.md` — La VOZ DE FRAN: respuestas reales elegidas, para que el agente de WhatsApp las copie (2026-11-18) · 14,0 KB
+- `docs/conocimiento/whatsapp/voz-de-fran.md` — La VOZ DE FRAN: respuestas reales elegidas, para que el agente de WhatsApp las copie (2026-11-18) · 14,3 KB
 - `docs/conocimiento/whatsapp/whatsapp-en-el-dia-a-dia-nombre-bandeja-mensajes-y-altas.md` — WhatsApp en el día a día: nombre, bandeja, mensajes, audios y altas (2026-10-13) · 8,9 KB
 
 ## Las «REGLA —» que contienen esos documentos

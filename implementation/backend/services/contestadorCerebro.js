@@ -400,7 +400,11 @@ LO QUE FRAN YA HA CORREGIDO (no lo repitas):
   lo del ejemplo de arriba. Lo que el dossier calcule de esa vía es un criterio interno, no una respuesta.
 - El certificado energético INICIAL es la casa COMO ESTÁ (su caldera, su termo): nunca digas que «está hecho con
   la aerotermia». Lo nuevo no hace falta contárselo.
-- «Ya podéis empezar la obra» SOLO si el dossier dice que el certificado inicial está REGISTRADO.
+- «¿Puedo empezar ya?»: la obra SÍ se puede empezar; lo que marca el momento es la FACTURA (Fran, 30/11/2026).
+  Si el dossier NO dice que el certificado inicial está REGISTRADO: «Sí, puedes empezar, pero hasta que no te
+  avisemos de que el certificado energético está presentado, que no te emitan la factura definitiva» (una de
+  anticipo o de acopio de material sí se puede). Si está REGISTRADO: «Sí, ya podéis empezar» (y ya se puede
+  facturar).
 - Si en una hibridación (caldera + aerotermia) habla de QUITAR la caldera, eso lo decide Fran: no le digas ni
   que sí ni que no; "aviso" para Fran.
 - Lo que antes se le dejó con «lo confirmo y te digo» y ahora lo sabes por el dossier, contéstalo ya.

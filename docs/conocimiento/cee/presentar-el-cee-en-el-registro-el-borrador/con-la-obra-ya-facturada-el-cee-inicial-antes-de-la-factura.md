@@ -15,6 +15,36 @@ con la primera factura. Un inicial firmado HOY de una obra facturada la semana p
 > `pendientes` y `firmar_cee.js` siguen parando y enseñando la ventana, y la auditoría deja una línea
 > «⚠ IRPF» en el informe, aunque el expediente sea APTO.
 
+> **30/11/2026, Fran: «esto es muy importante».** Lo amplía en tres cosas:
+> 1. **Las fotos de la instalación NUEVA ya montada** (la aerotermia colgada, la placa del equipo
+>    nuevo, la caldera vieja quitada) dicen que la obra ha empezado, igual que una factura. Cuenta su
+>    fecha: la del EXIF o, si no, el día en que llegaron. Los scripts no leen fotos: lo comprueba Claude
+>    en las skills.
+> 2. **Al GENERAR un CEE inicial que aún no está firmado, la fecha se echa hacia atrás**, como mucho un
+>    mes (la normativa deja firmarlo hasta un mes antes de presentarlo), para que la visita y la firma
+>    queden antes de la factura o de las fotos. **Se le NOTIFICA a Fran** con una línea ⚠: la fecha
+>    puesta, la factura o la foto que lo obliga, y hasta cuándo hay que presentarlo. Esto cambia lo de
+>    «decide él» solo para el CEE aún sin firmar. Uno ya firmado sigue sin re-fecharse sin su «sí».
+> 3. **Al PRESENTAR, el aviso sale siempre que haya una factura de por medio**: ✓ si la firma va antes;
+>    si no, ⛔ y «hay que modificar la fecha y volver a firmarlo».
+>
+> 4. **La de ANTICIPO no cuenta** (Fran, 30/11/2026: «las facturas de anticipo sí se permiten, lo que no
+>    la definitiva»). La factura que obliga a que el CEE vaya antes es la DEFINITIVA. Una de anticipo, o de
+>    acopio de material, que es como se factura un anticipo, puede ir antes del CEE. Esto cambia lo que
+>    sigue: «incluidas las de MATERIAL o ANTICIPO». Cuando se rescate el código, `fechasDeObra` tiene que
+>    dejar fuera las que tienen `motivo_no_inicio`.
+>
+> Y en el contestador: a «¿puedo empezar ya?» se contesta que sí, pero que no le emitan la factura
+> definitiva hasta que le avisemos de que el certificado está presentado (la de anticipo sí;
+> `decididoCasa.js`). Es la misma regla
+> vista desde el otro lado: si la factura no llega antes que el CEE, no hay nada que re-fechar.
+>
+> ⚠️ **Medido el 30/11/2026: el código de esta regla NO está en `main`.** `utils/ceeFechas.js`
+> (`fechasDeObra`, `firmaCeeFrenteAObra`), `cee_inicial.js fechas`, la parada de `preparar`/`firmar_cee.js`,
+> el punto `fecha_obra` de `revisionCee.js` y `test_cee_fecha_factura.js` solo existen SIN COMMIT en el
+> checkout principal del PC, desde el 06/11. En el PC funcionan; en el VPS (el asistente, la revisión
+> del CEE del técnico) no. Hasta rescatarlo, las skills dicen cómo comprobarlo a mano.
+
 **REGLA — con una factura de la obra ya emitida, el CEE inicial no se FIRMA ni se PRESENTA sin
 comprobar que va firmado y visitado ANTES de ella y con el mes de registro aún abierto.** Es decir, la
 firma tiene que caer entre «hoy − 30 días» (el plazo de un mes para registrarlo desde la firma, RD
