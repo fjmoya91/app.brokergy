@@ -237,8 +237,14 @@ export function seriesPlanas(aero, dash = '—') {
     return series.length ? series.join(' / ') : dash;
 }
 
-/** Unidades sin nº de serie (índice 1-based) — para validaciones y avisos. */
+/**
+ * Unidades sin nº de serie (índice 1-based) — para validaciones y avisos.
+ * Un INTERACUMULADOR EXISTENTE no cuenta: no se compra ni se factura, y lo que no
+ * se lee en su placa se declara «NO LEGIBLE» (`acumuladorExistente`). Pedirle la
+ * serie bloqueaba el Anexo I de una obra que no la va a tener nunca.
+ */
 export function unidadesSinSerie(aero) {
+    if (acumuladorExistente(aero)) return [];
     return getUnidades(aero)
         .map((u, i) => ({ n: i + 1, serie: String(u?.numero_serie || u?.n_serie_ext || '').trim() }))
         .filter(x => !x.serie)
@@ -308,6 +314,51 @@ export function datosAcumulador(aero) {
         marca: String(aero?.marca || '').trim(),
         modelo: String(aero?.modelo || '').trim(),
         serie: String(aero?.numero_serie || aero?.n_serie_ext || '').trim(),
+    };
+}
+
+/**
+ * Lo que se escribe en un dato de placa que no se puede leer. Es el mismo texto
+ * que ya llevan las calderas retiradas sin placa legible, y `seriesEquipos.js` lo
+ * reconoce como «sin serie» (no avisa de series repetidas entre expedientes).
+ */
+export const NO_LEGIBLE = 'NO LEGIBLE';
+
+/**
+ * ¿El acumulador de ACS es un depósito EXISTENTE que se reutiliza?
+ *
+ * Fran, 30/11/2026 (26RES060_253, depósito Ariston que se queda y pasa a
+ * calentarlo la aerotermia): «Cuando sea un termo existente del que no tengamos
+ * placa, indicaremos en el CIFO para ACS interacumulador existente, y no legible
+ * en aquellos puntos que falten». Se marca en Instalación → ACS → Acumulador
+ * (`aerotermia_acs.acumulador_existente`). No cambia el cálculo: el SCOP_dhw sigue
+ * saliendo del COP de la bomba (`metodo_scop: 'independiente'`).
+ */
+export function acumuladorExistente(aero) {
+    if (!aero || !esAcumuladorAcs(aero)) return false;
+    const v = aero.acumulador_existente;
+    return v === true || ['TRUE', 'SI', 'SÍ'].includes(String(v ?? '').trim().toUpperCase());
+}
+
+/**
+ * Marca / modelo / nº de serie del acumulador TAL COMO SE IMPRIMEN en los
+ * certificados (CIFO, RES080). Si es un interacumulador EXISTENTE, lo que falta es
+ * «NO LEGIBLE»: así lo pidió Fran (30/11/2026) para que el documento no tenga
+ * huecos ni rayas que el verificador lea como un dato olvidado. Si es nuevo, los
+ * datos tal cual (vacío = no se ha declarado, y cada documento pone su raya).
+ *
+ * La pantalla y el Anexo I usan `datosAcumulador`: la primera para no rellenar los
+ * campos con un texto que nadie ha escrito, y el segundo porque solo lista las
+ * series de los equipos que se instalan (regla del 18/10/2026: un acumulador sin
+ * serie escrita no saca línea).
+ */
+export function datosAcumuladorDocumento(aero) {
+    const d = datosAcumulador(aero);
+    if (!acumuladorExistente(aero)) return d;
+    return {
+        marca: d.marca || NO_LEGIBLE,
+        modelo: d.modelo || NO_LEGIBLE,
+        serie: d.serie || NO_LEGIBLE,
     };
 }
 
@@ -477,7 +528,7 @@ export function justificaScop(aero) {
 export function tipoEquipoNuevoLabel(aero, { sufijoBdc = '' } = {}) {
     const tipo = tipoEquipoNuevo(aero);
     if (tipo === EQUIPO_NUEVO.TERMO) return 'Termo eléctrico (efecto Joule)';
-    if (tipo === EQUIPO_NUEVO.ACUMULADOR) return 'Acumulador ACS';
+    if (tipo === EQUIPO_NUEVO.ACUMULADOR) return acumuladorExistente(aero) ? 'Interacumulador existente' : 'Acumulador ACS';
     return countUnidades(aero) > 1
         ? `Bombas de calor en cascada${sufijoBdc}`
         : `Bomba de calor${sufijoBdc}`;

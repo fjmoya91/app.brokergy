@@ -24,7 +24,7 @@ import { buildInstalacionAddress, domicilioEmpresa, empresaInstaladora, empresas
     notaDelegacionRite } from '../utils/docGenerators.js';
 import { calcCifo } from './calcCifo.js';
 import { hitosActuacion, hitosBoxHtml } from './hitosActuacion.js';
-import { formatMarcas, formatModelos, formatSeries, countUnidades, tipoEquipoNuevo, tipoEquipoNuevoLabel, esTermoElectrico, datosAcumulador, acsSerieDeclarada, EQUIPO_NUEVO } from './aerotermiaUnits.js';
+import { formatMarcas, formatModelos, formatSeries, countUnidades, tipoEquipoNuevo, tipoEquipoNuevoLabel, esTermoElectrico, datosAcumuladorDocumento, acsSerieDeclarada, EQUIPO_NUEVO } from './aerotermiaUnits.js';
 import { resolveDacs, ACS_METHOD } from './demandaAcs.js';
 import { ceeBaseDocumento, acsEnAlcance } from './ceeFases.js';
 import {
@@ -358,7 +358,9 @@ export function deriveCifoData({ expediente, results }) {
     // los del DEPÓSITO y se escriben a mano. Se imprimen si están; si no, el
     // certificado no los inventa (nº de serie → "No aplica", que es la casilla
     // oficial cuando el equipo no tiene serie propia). Ver aerotermiaUnits.js.
-    const acum = acsEsAcumulador ? datosAcumulador(acsAero) : null;
+    // Un interacumulador EXISTENTE sin placa legible lleva «NO LEGIBLE» en lo que
+    // falte, no una raya (Fran, 30/11/2026, 26RES060_253): `datosAcumuladorDocumento`.
+    const acum = acsEsAcumulador ? datosAcumuladorDocumento(acsAero) : null;
 
     const acsNuMarca = acum ? (acum.marca || '—')
         : tieneAcs ? (inst.misma_aerotermia_acs ? calNuMarca : formatMarcas(inst.aerotermia_acs)) : '—';
@@ -713,7 +715,9 @@ function derivaFm({ exp, fmRes, tieneAcs, temporadaCal, zoneStr, climaScopCal, e
     const instFm = exp.instalacion || {};
     const acsNodo = instFm.aerotermia_acs || {};
     const metodoAcsFm = acsNodo.metodo_scop || 'ficha';
-    const acsEsAcumulador = acsNodo.es_acumulador === true || acsNodo.tipo_equipo_nuevo === 'acumulador';
+    // `tipoEquipoNuevo` compara en minúsculas: en BD el valor es 'ACUMULADOR'
+    // (normalizeData), y el === contra el literal se lo saltaba.
+    const acsEsAcumulador = acsNodo.es_acumulador === true || tipoEquipoNuevo(acsNodo) === EQUIPO_NUEVO.ACUMULADOR;
     const acsMismaBomba = instFm.misma_aerotermia_acs === true
         || (!!acsNodo.aerotermia_db_id && acsNodo.aerotermia_db_id === instFm.aerotermia_cal?.aerotermia_db_id);
     if (tieneAcs && !acsEsAcumulador && acsMismaBomba && metodoAcsFm === 'ficha') {

@@ -24,7 +24,7 @@ import { calcCifo } from './calcCifo.js';
 import { hitosActuacion, hitosBoxHtml } from './hitosActuacion.js';
 import { EMITTER_OPTIONS, emitterScopContext, scopAcsAnexoViHtml, placaAnexoContenido, PLACA_ANEXO_TITULO, PLACA_ANEXO_LABEL, etaWhAnexoIv } from './cifoDoc.js';
 import { emisorLabelDocumento } from './emisores.js';
-import { formatMarcas, formatModelos, formatSeries, countUnidades, tipoEquipoNuevoLabel, esTermoElectrico, esAcumuladorAcs, datosAcumulador, acsSerieDeclarada } from './aerotermiaUnits.js';
+import { formatMarcas, formatModelos, formatSeries, countUnidades, tipoEquipoNuevoLabel, esTermoElectrico, esAcumuladorAcs, datosAcumuladorDocumento, acsSerieDeclarada } from './aerotermiaUnits.js';
 
 const DOC_WIDTH = '794px';
 
@@ -314,8 +314,9 @@ export function deriveRes080Data({ expediente, results, parseHuecosFromXml }) {
     const sameAero = !!inst.misma_aerotermia_acs;
     // Acumulador: marca, modelo y nº de serie son los del DEPÓSITO, escritos a mano
     // (no está en el catálogo de aerotermia). Si no se han declarado no se imprimen
-    // los del equipo de calefacción. Ver logic/aerotermiaUnits.js.
-    const acumAcs = !sameAero && esAcumuladorAcs(inst.aerotermia_acs) ? datosAcumulador(inst.aerotermia_acs) : null;
+    // los del equipo de calefacción. Ver logic/aerotermiaUnits.js. Si es un
+    // interacumulador EXISTENTE, lo que falta va «NO LEGIBLE» (30/11/2026).
+    const acumAcs = !sameAero && esAcumuladorAcs(inst.aerotermia_acs) ? datosAcumuladorDocumento(inst.aerotermia_acs) : null;
     const acsNuBrand = acumAcs ? (acumAcs.marca || '—') : sameAero ? calNuBrand : formatMarcas(inst.aerotermia_acs);
     const acsNuMod = acumAcs ? (acumAcs.modelo || '—') : sameAero ? calNuMod : formatModelos(inst.aerotermia_acs);
     const acsNuScop = sameAero ? calNuScop : (inst.aerotermia_acs?.scop || '—');

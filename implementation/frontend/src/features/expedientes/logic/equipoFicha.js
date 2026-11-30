@@ -19,7 +19,7 @@
 import { resolverCe3x, buildMedidaMejora } from './ce3xFinal.js';
 import { BOILER_EFFICIENCIES } from '../../calculator/logic/calculation.js';
 import {
-    getUnidades, modeloUnidad, tipoEquipoNuevo, datosAcumulador, EQUIPO_NUEVO,
+    getUnidades, modeloUnidad, tipoEquipoNuevo, datosAcumulador, acumuladorExistente, EQUIPO_NUEVO,
     acsMismoEquipo,
 } from './aerotermiaUnits.js';
 
@@ -231,7 +231,9 @@ export function buildEquipoFicha(exp, { modelos = {} } = {}) {
         } else if (tipo === EQUIPO_NUEVO.ACUMULADOR) {
             const a = datosAcumulador(acs) || {};
             campos = [
-                F('Tipo', 'Depósito de acumulación (lo calienta la bomba de calor)'),
+                F('Tipo', acumuladorExistente(acs)
+                    ? 'Interacumulador EXISTENTE que se reutiliza (lo calienta la bomba de calor)'
+                    : 'Depósito de acumulación (lo calienta la bomba de calor)'),
                 F('Marca', a.marca), F('Modelo', a.modelo),
                 F('Nº de serie', d.seriesAcs, { mono: true }),
                 d.scopAcs > 0 ? F('SCOP dhw', num2(d.scopAcs), { nota: `CE3X: ${pct(d.scopAcs)}` }) : F('SCOP dhw', null),

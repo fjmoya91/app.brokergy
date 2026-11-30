@@ -236,6 +236,16 @@ const casos = [
     ['RES060 · 4 en cascada', cascada(4)],
     ['RES060 · 5 en cascada', cascada(5)],
     ['RES060 · sin ACS', (() => { const e = cascada(3); e.instalacion.cambio_acs = false; return e; })()],
+    // Interacumulador EXISTENTE sin placa legible (26RES060_253, 30/11/2026): la fila
+    // «Tipo de equipo» pasa a «Interacumulador existente» y las de modelo y serie a
+    // «NO LEGIBLE», más largas que la raya. Con la cascada de 5 en calefacción.
+    ['RES060 · interacumulador existente sin placa · 5 en cascada · 2 empresas', (() => {
+        const e = conDelegacion(cascada(5), { largos: true });
+        e.instalacion.misma_aerotermia_acs = false;
+        e.instalacion.aerotermia_acs = { tipo_equipo_nuevo: 'ACUMULADOR', es_acumulador: true, acumulador_existente: true,
+            metodo_scop: 'independiente', scop: 3.28, marca: 'ARISTON', modelo: '', numero_serie: '' };
+        return e;
+    })()],
     // Los dos modos de D_ACS que llevan DOS tablas en el Anexo I (`acsDemandHeavy`).
     // Sin ellos, la hoja del Anexo I solo se medía con el párrafo corto del modo
     // 'xml' y nadie sabía cuánta holgura le queda a la que de verdad va cargada.

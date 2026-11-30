@@ -201,6 +201,23 @@ prueba('INTERACUMULADOR calentado por la bomba: dentro de la actuación, «calef
     assert.deepStrictEqual(c.aparte, []);
 });
 
+prueba('INTERACUMULADOR EXISTENTE sin placa legible: se CONECTA (no se suministra) y lo que falta, «no legible» (26RES060_253)', () => {
+    // En BD el tipo va en MAYÚSCULAS (normalizeData): se prueba así a propósito.
+    const c = cf.construirConsejoFactura({ exp: expSustitucion({
+        cambio_acs: true, misma_aerotermia_acs: false,
+        aerotermia_acs: { tipo_equipo_nuevo: 'ACUMULADOR', es_acumulador: true, acumulador_existente: true, marca: 'ARISTON', modelo: '', numero_serie: '', litros: null },
+    }), ...base });
+    assert.match(c.lineas[0], /para calefacción y ACS/);
+    assert.strictEqual(c.lineas[1], 'Conexión del interacumulador de ACS existente (marca ARISTON, modelo no legible, nº de serie no legible), que se reutiliza y pasa a calentarlo la bomba de calor.');
+    assert.ok(!cf.textoConcepto(c).includes('['), 'sin huecos que rellenar');
+    // Sin ningún dato escrito, la línea sale igual (antes no salía: el nodo no tenía «unidades»).
+    const vacio = cf.construirConsejoFactura({ exp: expSustitucion({
+        cambio_acs: true, misma_aerotermia_acs: false,
+        aerotermia_acs: { tipo_equipo_nuevo: 'acumulador', acumulador_existente: true, litros: 150 },
+    }), ...base });
+    assert.strictEqual(vacio.lineas[1], 'Conexión del interacumulador de ACS existente de 150 litros (marca no legible, modelo no legible, nº de serie no legible), que se reutiliza y pasa a calentarlo la bomba de calor.');
+});
+
 prueba('TERMO eléctrico nuevo con el ACS fuera: no entra en el concepto, va APARTE con su importe', () => {
     const c = cf.construirConsejoFactura({ exp: expSustitucion({
         cambio_acs: false,
