@@ -80,10 +80,14 @@ function inicioMes(ahora = new Date()) {
 async function cupo(cuentaId) {
     const maxDia = numEnv('CERTAPP_ASISTENTE_MAX_DIA', 20);
     const topeMes = numEnv('CERTAPP_ASISTENTE_TOPE_USD_MES', 30);
+    // En la misma tabla se apunta el asistente de la ENVOLVENTE (modelo
+    // «envolvente:…» / «envolvente-voz:…», services/asistenteEnvolventeTopes.js),
+    // que lleva sus propios topes: aquí no cuenta.
     const [hoy, mes] = await Promise.all([
         supabase.from('certapp_asistente_uso').select('id', { count: 'exact', head: true })
-            .eq('cuenta_id', cuentaId).gte('created_at', inicioDiaMadrid()),
-        supabase.from('certapp_asistente_uso').select('coste_usd').gte('created_at', inicioMes()).limit(100000),
+            .eq('cuenta_id', cuentaId).not('modelo', 'like', 'envolvente%').gte('created_at', inicioDiaMadrid()),
+        supabase.from('certapp_asistente_uso').select('coste_usd')
+            .not('modelo', 'like', 'envolvente%').gte('created_at', inicioMes()).limit(100000),
     ]);
     if (hoy.error) throw errorBd(hoy.error, 'cupo del asistente (día)');
     if (mes.error) throw errorBd(mes.error, 'cupo del asistente (mes)');

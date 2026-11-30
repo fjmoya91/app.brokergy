@@ -342,9 +342,38 @@ body {
   animation: incidenciaLeve 2.4s ease-in-out infinite;
 }
 
+/* Lo que acaba de cambiar el asistente en la envolvente (plano y 3D): un halo
+   fino que entra, se queda un momento y se desvanece en los 12 s del resaltado. */
+@keyframes haloCambio {
+  0% { opacity: 0; }
+  6% { opacity: 1; }
+  45% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.halo-cambio {
+  animation: haloCambio 12s ease-out forwards;
+}
+
+/* La etiqueta de una zona que no cabe en ella (vista sencilla de la envolvente):
+   escondida, y a la vista al pasar el ratón por la zona. */
+.zona-al-pasar .rotulo-al-pasar {
+  opacity: 0;
+  transition: opacity 0.15s ease-out;
+  pointer-events: none;
+}
+
+.zona-al-pasar:hover .rotulo-al-pasar {
+  opacity: 1;
+}
+
 /* Quien haya pedido menos movimiento no tiene por qué aguantar un parpadeo
    permanente: se queda el color fijo, que es lo que de verdad informa. */
 @media (prefers-reduced-motion: reduce) {
+
+  .halo-cambio {
+    animation: none;
+  }
 
   .animate-incidencia-neon,
   .animate-incidencia-leve {

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
+import { Camera, Sparkles, TriangleAlert, X } from 'lucide-react';
 import { VisorCerramiento } from './VisorCerramiento';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -193,7 +194,7 @@ export function FotosCerramiento({
                                 className="rounded-md border border-brand/40 bg-brand/15 px-2 py-1
                                            text-[11px] font-bold text-brand hover:bg-brand/25
                                            disabled:opacity-40">
-                            {ocupado === 'leyendo' ? 'Leyendo…' : '✨ Leer la foto'}
+                            {ocupado === 'leyendo' ? 'Leyendo…' : <span className="inline-flex items-center gap-1"><Sparkles size={12} aria-hidden="true" />Leer la foto</span>}
                         </button>
                     )}
                 </div>
@@ -213,14 +214,15 @@ export function FotosCerramiento({
                                     className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center
                                                justify-center rounded-full border border-white/20
                                                bg-black text-[11px] text-white/70 group-hover:flex
-                                               hover:text-red-400">
-                                ✕
+                                               hover:text-red-400"
+                                    aria-label="Quitar la foto">
+                                <X size={12} aria-hidden="true" />
                             </button>
                             {f.lectura && (
                                 <span title={`Leída el ${new Date(f.lectura.at).toLocaleDateString('es-ES')}`}
                                       className="absolute bottom-0.5 left-0.5 rounded bg-black/70 px-1
                                                  text-[9px] font-bold text-brand">
-                                    ✨
+                                    <Sparkles size={11} aria-hidden="true" />
                                 </span>
                             )}
                         </div>
@@ -242,7 +244,8 @@ export function FotosCerramiento({
                 hueco negro sería peor. */}
             {rotas.map(f => (
                 <p key={f.drive_id} className="mt-1.5 text-[11px] text-amber-300/80">
-                    ⚠ «{f.nombre}» ya no está en Drive.{' '}
+                    <TriangleAlert size={12} aria-hidden="true" className="mr-1 inline align-[-2px]" />
+                    «{f.nombre}» ya no está en Drive.{' '}
                     <button onClick={() => quitar(f.drive_id)} className="underline">quitarla</button>
                 </p>
             ))}
@@ -316,7 +319,8 @@ function Selector({ cands, aviso, puestas, expedienteId, onAdoptar, onSubir, onC
             <button type="button" onClick={onSubir}
                     className="mt-2.5 w-full rounded-md border border-white/10 bg-white/[0.04]
                                px-2 py-1.5 text-[11px] font-bold hover:border-white/25">
-                📷 Subir una foto mía
+                <Camera size={13} aria-hidden="true" className="mr-1 inline align-[-2px]" />
+                Subir una foto mía
             </button>
         </div>
     );

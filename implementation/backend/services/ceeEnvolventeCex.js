@@ -1273,12 +1273,137 @@ function nombreDelCex(expediente, fase = 'inicial') {
     return `${num} - ${sufijoCex(expediente, fase)}.cex`;
 }
 
+// ─── Las VERSIONES del `.cex` (2026-11-30, lo pidió Fran) ────────────────────
+//
+// REGLA — cada escritura del `.cex` de una fase es la versión N+1: el VIGENTE
+// conserva su nombre y su carpeta; el ANTERIOR va a OLD como «… - vN - AAAA-MM-DD
+// HHhMM.cex» (ASCII y sin puntos de más: regla 105). Lo que ya hubiera en OLD
+// («_OLD», «_OLD2»…) cuenta como versiones anteriores SIN detalle y no se renombra.
+// El historial vive en `cee.cex_versiones[fase]` (por la RPC de clave, como el
+// sello; tope `VERSIONES_MAX`) y en `OLD/HISTORIAL DE VERSIONES.txt`. Un fallo
+// de todo esto NUNCA tumba la escritura: se escribe igual y se dice.
+// (docs/conocimiento/envolvente-ce3x/las-versiones-del-certificado.md)
+
+const VERSIONES_JS = path.join(
+    __dirname, '../../frontend/src/features/cee-envolvente/logic/versionesCex.js');
+const _versiones = { sello: null, promesa: null };
+function loadVersiones() { return loadEsm(VERSIONES_JS, _versiones); }
+
+const CAMPO_VERSIONES = 'cex_versiones';
+const HISTORIAL_TXT = 'HISTORIAL DE VERSIONES.txt';
+const escRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** `cee.cex_versiones` (`{ inicial: [...], final: [...] }`), leído de la BD. */
+async function leerVersiones(ctx) {
+    const e = ctx?.expediente;
+    if (!e?.id) return {};
+    const m = ORIGENES[negocioDe(e)];
+    const { data, error } = await supabase.from(m.tabla)
+        .select(`v:${m.rutaCee}->${CAMPO_VERSIONES}`).eq('id', e.id).maybeSingle();
+    if (error) throw new Error(error.message);
+    return data?.v || {};
+}
+
+/** Lo que ya hay en OLD de ESTE fichero: la versión más alta y los «_OLD» de antes. */
+async function loQueHayEnOld(carpeta, nombre, V) {
+    const old = await driveService.findSubfolderByName(carpeta, 'OLD');
+    if (!old) return { old: null, maxV: 0, legado: 0 };
+    const i = nombre.lastIndexOf('.');
+    const base = i > 0 ? nombre.slice(0, i) : nombre;
+    const ext = i > 0 ? nombre.slice(i) : '';
+    const reLegado = new RegExp(`^${escRe(base)}_OLD\\d*${escRe(ext)}$`, 'i');
+    let maxV = 0, legado = 0;
+    for (const f of (await driveService.listFiles(old)) || []) {
+        const nm = String(f?.name || '');
+        if (!nm.startsWith(base)) continue;
+        const v = V.versionDeNombre(nm);
+        if (v) maxV = Math.max(maxV, v);
+        else if (reLegado.test(nm)) legado++;
+    }
+    return { old, maxV, legado };
+}
+
+/**
+ * Qué número lleva el `.cex` que está ahora en la carpeta (`previo`) y cuál el
+ * que se va a escribir. El sello y la lista mandan; sin ellos, lo que hay en OLD.
+ */
+async function numerarVersion(ctx, carpeta, fase, nombre, previo, V) {
+    const conBd = !!ctx?.expediente?.id;
+    const lista = conBd ? ((await leerVersiones(ctx))[fase] || []) : [];
+    const sello = conBd ? ((await leerSello(ctx).catch(() => ({})))?.[fase] || null) : null;
+    const { maxV, legado } = await loQueHayEnOld(carpeta, nombre, V);
+    const ult = lista.length ? lista[lista.length - 1] : null;
+    const conocida = Math.max(ult?.n || 0, maxV, sello?.version || 0);
+    if (!previo) return { n: Math.max(conocida, legado) + 1, anterior: null, previas_sin_detalle: legado };
+    let n = null, at = null;
+    if (sello?.drive_id === previo && sello.version) { n = sello.version; at = sello.at; }
+    else if (ult?.drive_id_vigente === previo) { n = ult.n; at = ult.at; }
+    else n = conocida ? conocida + 1 : legado + 1;
+    if (!at) {
+        const meta = await driveService.getFileMetadata(previo, 'id, modifiedTime').catch(() => null);
+        at = meta?.modifiedTime || null;
+    }
+    return { n: n + 1, anterior: { n, at, drive_id: previo }, previas_sin_detalle: legado };
+}
+
+/** Lleva el `.cex` anterior a OLD con su versión y su fecha en el nombre. Mismo id de Drive. */
+async function archivarVersion(carpeta, fileId, nombreArch) {
+    const old = await driveService.getOrCreateSubfolder(carpeta, 'OLD');
+    if (!old) throw new Error('no se ha podido abrir la carpeta OLD');
+    let candidato = nombreArch;
+    for (let k = 2; k < 30 && await driveService.findFileByName(old, candidato); k++) {
+        candidato = nombreArch.replace(/(\.[A-Za-z0-9]+)?$/, (ext) => ` (${k})${ext}`);
+    }
+    if (await driveService.renameFolder(fileId, candidato) === false) throw new Error('Drive no lo ha renombrado');
+    if (await driveService.moveFolder(fileId, old) === false) throw new Error('Drive no lo ha movido a OLD');
+    return { nombre: candidato, old };
+}
+
+/** Reescribe `OLD/HISTORIAL DE VERSIONES.txt`: primero el nuevo, después a la papelera los de antes. */
+async function escribirHistorial(ctx, carpeta, fase, lista, previasSinDetalle = 0) {
+    const V = await loadVersiones();
+    const old = await driveService.getOrCreateSubfolder(carpeta, 'OLD');
+    if (!old) throw new Error('no se ha podido abrir la carpeta OLD');
+    const antes = (await driveService.findFilesByName(old, HISTORIAL_TXT)) || [];
+    const texto = V.textoHistorial(lista, {
+        fase, obra: ctx?.expediente?.numero_expediente || null, previasSinDetalle });
+    const nuevo = await driveService.saveFileToFolder(old, HISTORIAL_TXT, 'text/plain',
+        Buffer.from(`﻿${texto}`, 'utf8'), { throwOnError: true });
+    for (const id of antes) if (id && id !== nuevo?.id) await driveService.deleteFile(id);
+    return nuevo?.id || null;
+}
+
+/**
+ * Anota en `cee.cex_versiones[fase]` la versión recién escrita (y, en la
+ * anterior, dónde ha quedado archivada). Sin `expediente.id` no hay dónde.
+ */
+async function registrarVersion(ctx, fase, entrada, anterior, V) {
+    if (!ctx?.expediente?.id) return null;
+    const todas = await leerVersiones(ctx);
+    let lista = Array.isArray(todas[fase]) ? [...todas[fase]] : [];
+    if (anterior?.n) {
+        const i = lista.findIndex(x => x?.n === anterior.n);
+        const arch = { nombre_archivado: anterior.nombre || null, drive_id_archivado: anterior.drive_id || null };
+        if (i >= 0) lista[i] = { ...lista[i], ...arch };
+        else lista.push({ n: anterior.n, at: anterior.at || null, sin_detalle: true, ...arch });
+    }
+    lista = lista.filter(x => x?.n !== entrada.n);
+    lista.push(entrada);
+    lista = V.recortarVersiones(lista, V.VERSIONES_MAX);
+    await setCeeField(ctx.expediente, CAMPO_VERSIONES, { ...todas, [fase]: lista });
+    return lista;
+}
+
 /**
  * Deja el `.cex` en `1. CEE / CEE INICIAL`. Si ya había uno con ese nombre, el
  * anterior se archiva en OLD: un `.cex` es el trabajo de alguien y regenerar no
- * puede hacerlo desaparecer.
+ * puede hacerlo desaparecer. Desde el 30/11/2026 con su número de VERSIÓN.
+ *
+ * `seSella`: quien llama va a sellar después (`sellar` con `version`), y es el
+ * sello el que completa la entrada (huella, quién, qué cambió) y reescribe el
+ * historial. Sin sello (el final copiando, desde la medida…), lo escribe aquí.
  */
-async function guardarEnDrive(ctx, buffer, fase = 'inicial') {
+async function guardarEnDrive(ctx, buffer, fase = 'inicial', { seSella = false } = {}) {
     const { expediente, driveFolderId } = ctx;
     if (!driveFolderId) return { ok: false, error: 'el expediente no tiene carpeta de Drive' };
     const f = faseDe(fase);
@@ -1295,11 +1420,49 @@ async function guardarEnDrive(ctx, buffer, fase = 'inicial') {
 
         const previo = await driveService.findFileByName(carpeta, nombre);
         let archivado = null;
-        if (previo) archivado = await driveService.archiveExistingToOld(carpeta, previo, nombre);
+        //: La VERSIÓN: nada de esto puede parar la escritura del certificado.
+        const avisosVersion = [];
+        let V = null, version = null;
+        try {
+            V = await loadVersiones();
+            version = await numerarVersion(ctx, carpeta, fase, nombre, previo, V);
+        } catch (e) {
+            avisosVersion.push(`No se ha podido numerar la versión (${e.message}): el anterior se archiva como siempre.`);
+        }
+        if (previo && version?.anterior) {
+            try {
+                const a = await archivarVersion(carpeta, previo,
+                    V.nombreArchivado(nombre, version.anterior.n, version.anterior.at));
+                archivado = a.nombre;
+                version.anterior.nombre = a.nombre;
+            } catch (e) {
+                avisosVersion.push(`La versión ${version.anterior.n} no se ha podido archivar con su número (${e.message}): va a OLD con «_OLD».`);
+            }
+        }
+        if (previo && !archivado) {
+            archivado = await driveService.archiveExistingToOld(carpeta, previo, nombre);
+            if (version?.anterior) version.anterior.nombre = archivado;
+        }
 
         const guardado = await driveService.saveFileToFolder(
             carpeta, nombre, 'application/octet-stream', buffer, { throwOnError: true });
         if (!guardado?.id) throw new Error('Drive no ha devuelto el fichero');
+
+        if (version) {
+            try {
+                const lista = await registrarVersion(ctx, fase, {
+                    n: version.n, at: new Date().toISOString(), md5: md5(buffer),
+                    nombre, drive_id_vigente: guardado.id,
+                }, version.anterior, V);
+                if (!seSella) {
+                    await escribirHistorial(ctx, carpeta, fase,
+                        lista || [{ n: version.n, at: new Date().toISOString() }],
+                        version.previas_sin_detalle);
+                }
+            } catch (e) {
+                avisosVersion.push(`El historial de versiones no se ha podido anotar (${e.message}).`);
+            }
+        }
 
         // El de la MISMA fase con OTRO número también se archiva: es el que se
         // generó cuando aún era una oportunidad (`26RES060_OP235 - CEE
@@ -1315,7 +1478,14 @@ async function guardarEnDrive(ctx, buffer, fase = 'inicial') {
                  carpeta: dondeCae,
                  carpeta_link: carpetaLink
                      || `https://drive.google.com/drive/folders/${carpeta}`,
-                 archivado, archivados_otros: otros, bytes: buffer.length };
+                 archivado, archivados_otros: otros, bytes: buffer.length,
+                 ...(version ? { version: {
+                     n: version.n, previas_sin_detalle: version.previas_sin_detalle,
+                     anterior: version.anterior ? { n: version.anterior.n, nombre: version.anterior.nombre || null,
+                                                    drive_id: version.anterior.drive_id, at: version.anterior.at || null } : null,
+                     carpeta_id: carpeta,
+                 } } : {}),
+                 ...(avisosVersion.length ? { avisos_version: avisosVersion } : {}) };
     } catch (e) {
         return { ok: false, error: e.message };
     }
@@ -1869,14 +2039,55 @@ async function sellar(ctx, fase, datos = {}) {
         por_calificar: !!datos.por_calificar,
         ...(datos.motivo ? { motivo: datos.motivo } : {}),
     };
+    //: La VERSIÓN y la FOTO compacta de lo que lleva (`logic/versionesCex.js`).
+    //: El PC califica la MISMA versión: hereda número y foto del sello anterior.
+    const antes = previo?.[fase] || null;
+    const nVersion = datos.version?.n || (sello.por === 'pc' ? antes?.version : null) || null;
+    const foto = datos.foto || (sello.por === 'pc' && antes?.drive_id ? antes.foto : null) || null;
+    if (nVersion) sello.version = nVersion;
+    if (foto) sello.foto = foto;
     await setCeeField(ctx.expediente, CAMPO_SELLO, { ...(previo || {}), [fase]: sello });
+
+    //: Lo que cambia respecto a la versión anterior, en la lista y en el .txt.
+    //: Un fallo aquí se DICE, nunca tumba el sello (el `.cex` ya está escrito).
+    let version = null;
+    if (datos.version?.n) {
+        version = { n: datos.version.n, anterior_n: datos.version.anterior?.n || null, cambios: null };
+        try {
+            const V = await loadVersiones();
+            const comp = foto && antes?.foto ? V.cambiosEntre(antes.foto, foto) : null;
+            version.cambios = comp ? comp.lineas : null;
+            const todas = await leerVersiones(ctx);
+            const lista = Array.isArray(todas[fase]) ? [...todas[fase]] : [];
+            const i = lista.findIndex(x => x?.n === datos.version.n);
+            const extra = {
+                huella: sello.huella, md5: sello.md5, quien: datos.quien || null,
+                quien_tipo: datos.quien_tipo || sello.por || null,
+                cambios: version.cambios,
+            };
+            if (i >= 0) lista[i] = { ...lista[i], ...extra };
+            else lista.push({ n: datos.version.n, at: sello.at, nombre: sello.nombre, drive_id_vigente: sello.drive_id, ...extra });
+            const recortada = V.recortarVersiones(lista, V.VERSIONES_MAX);
+            await setCeeField(ctx.expediente, CAMPO_VERSIONES, { ...todas, [fase]: recortada });
+            if (datos.version.carpeta_id) {
+                await escribirHistorial(ctx, datos.version.carpeta_id, fase, recortada,
+                                        datos.version.previas_sin_detalle || 0);
+            }
+        } catch (e) {
+            version.aviso = `El historial de versiones no se ha podido completar (${e.message}).`;
+        }
+    }
+    const conVersion = (s) => (version ? { ...s, version_info: version } : s);
     //: En una obra de la app, OTRA receta anula el visto bueno de BROKERGY
     //: (certapp/vistoBueno.js). La del PC no: califica la misma.
     if (esExt(ctx.expediente) && fase === 'inicial' && sello.por !== 'pc') {
-        const anulado = await require('./certapp/vistoBueno').anularSiOtraReceta(ctx.expediente.id, sello.huella);
-        if (anulado) return { ...sello, visto_bueno_anulado: true };
+        const motivo = version
+            ? `El certificado se ha vuelto a generar con otros datos (versión ${version.n})` : undefined;
+        const anulado = await require('./certapp/vistoBueno').anularSiOtraReceta(
+            ctx.expediente.id, sello.huella, motivo ? { motivo } : undefined);
+        if (anulado) return conVersion({ ...sello, visto_bueno_anulado: true });
     }
-    return sello;
+    return conVersion(sello);
 }
 
 /**
@@ -1888,7 +2099,10 @@ async function sellar(ctx, fase, datos = {}) {
 async function estadoDelCex(ctx, fase = 'inicial') {
     const todos = await leerSello(ctx).catch(() => ({}));
     const sello = todos?.[fase] || null;
-    if (!sello) return { sello: null };
+    //: El historial de versiones de la fase (la ruta le quita a quien no es
+    //: ADMIN los ids de Drive, y a un externo los nombres del equipo).
+    const versiones = ((await leerVersiones(ctx).catch(() => ({})))?.[fase]) || [];
+    if (!sello) return { sello: null, versiones };
     let tocado = false;
     let falta = false;
     try {
@@ -1900,7 +2114,7 @@ async function estadoDelCex(ctx, fase = 'inicial') {
             tocado = !!meta?.md5Checksum && meta.md5Checksum !== sello.md5;
         }
     } catch { /* sin Drive no se afirma nada */ }
-    return { sello, tocado, falta };
+    return { sello, tocado, falta, versiones };
 }
 
 /** La COLA del PC: lo que la ventana dejó por calificar con CE3X. */
@@ -1944,6 +2158,11 @@ module.exports = {
     estadoDelCex,
     porCalificar,
     CAMPO_SELLO,
+    CAMPO_VERSIONES,
+    HISTORIAL_TXT,
+    leerVersiones,
+    loadVersiones,
+    escribirHistorial,
     declaracionesEdificio,
     leerCertificador,
     pvgisParaAutoconsumo,

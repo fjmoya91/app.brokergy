@@ -186,12 +186,23 @@ function textoListoEquipo(obra, cuenta) {
     const c = obra.cee?.cee_inicial || {};
     const letras = [c.epnrLetra && `consumo ${c.epnrLetra}`, c.emisionesLetra && `emisiones ${c.emisionesLetra}`].filter(Boolean).join(' · ');
     const quien = [cuenta?.nombre, cuenta?.apellidos].filter(Boolean).join(' ') || cuenta?.email || null;
+    // La VERSIÓN del certificado y lo que cambió respecto a la anterior
+    // (`cee.cex_versiones`, 30/11/2026): una regeneración no se lee como la primera.
+    const versiones = Array.isArray(obra.cee?.cex_versiones?.inicial) ? obra.cee.cex_versiones.inicial : [];
+    const ult = versiones.length ? versiones[versiones.length - 1] : null;
+    const cambios = Array.isArray(ult?.cambios) ? ult.cambios : null;
+    const lineasVersion = ult?.n > 1 ? [
+        `• *Versión:* ${ult.n}${cambios ? (cambios.length ? ` — cambia respecto a la ${ult.n - 1}:` : ` — sin cambios respecto a la ${ult.n - 1}`) : ''}`,
+        ...(cambios || []).slice(0, 4).map(t => `   – ${t}`),
+        ...(cambios && cambios.length > 4 ? [`   – …y ${cambios.length - 4} más`] : []),
+    ] : [];
     return [
         `✅ *CEE listo para revisar · ${obra.numero_expediente}*`,
         '',
         ...(cliente ? [`• *Cliente:* ${cliente}`] : []),
         ...(quien ? [`• *Certificador:* ${quien}`] : []),
         ...(letras ? [`• *Calificación:* ${letras}`] : []),
+        ...lineasVersion,
         '',
         `👉 Revísalo y pulsa «Entregar» (PDF, .cex y carpeta): ${require('./ia').enlaceAdmin(obra)}`,
         `📐 Envolvente: ${enlaceEnvolvente(obra)}`,

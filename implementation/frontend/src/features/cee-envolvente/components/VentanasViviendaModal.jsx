@@ -4,6 +4,7 @@ import {
     rotuloMarco, rotuloVidrio,
 } from '../logic/ventanasVivienda';
 import { nombreHueco } from '../logic/usePlanoEnvolvente';
+import { Glifo } from './Glifo';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Lo primero que se pregunta al abrir la envolvente de un expediente nuevo —y
@@ -124,7 +125,7 @@ export function VentanasViviendaModal({ ventanas, muros, nombreDe, esFuera, defe
                 <p className="mt-1.5 text-[12px] leading-relaxed text-white/55">
                     De esto salen la transmitancia de cada hueco y, si hay persianas, su
                     puente térmico de cajón. Se contesta una vez para toda la vivienda; lo que
-                    sea distinto se cambia luego en su hueco (el lápiz ✎) o desde aquí,
+                    sea distinto se cambia luego en su hueco (el lápiz <Glifo g="✎" size={12} />) o desde aquí,
                     marcando solo algunas.
                 </p>
 
@@ -222,7 +223,7 @@ export function VentanasViviendaModal({ ventanas, muros, nombreDe, esFuera, defe
                             </Pastilla>
                             <Pastilla activa={cambia === true} onClick={() => setCambia(true)}
                                       title="Se escriben como «V1 - CAMBIA»">
-                                Sí, se cambian → CAMBIA
+                                Sí, se cambian <Glifo g="→" size={12} /> CAMBIA
                             </Pastilla>
                             <Pastilla activa={cambia === false} onClick={() => setCambia(false)}
                                       title="Quitar la marca: se escriben con su nombre a secas">

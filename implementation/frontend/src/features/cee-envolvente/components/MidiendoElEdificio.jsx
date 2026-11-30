@@ -29,7 +29,16 @@ const FASES = [
     { a: 18000, texto: 'Midiendo y orientando cada cerramiento…' },
 ];
 
-export function MidiendoElEdificio({ expediente }) {
+//: Las mismas fases, dichas para quien certifica (vista sencilla): sin «modelo»
+//: ni «clasificando cerramientos».
+const FASES_SENCILLA = [
+    { a: 0, texto: 'Buscando la parcela en el Catastro…' },
+    { a: 5000, texto: 'Montando el edificio, planta a planta…' },
+    { a: 11000, texto: 'Viendo qué paredes dan a la calle y cuáles al vecino…' },
+    { a: 18000, texto: 'Midiendo y orientando cada pared…' },
+];
+
+export function MidiendoElEdificio({ expediente, sencilla = false }) {
     const [fase, setFase] = useState(0);
 
     useEffect(() => {
@@ -37,6 +46,29 @@ export function MidiendoElEdificio({ expediente }) {
             (f, i) => setTimeout(() => setFase(i + 1), f.a));
         return () => relojes.forEach(clearTimeout);
     }, []);
+
+    //: En la VISTA SENCILLA no es un popup sobre una pantalla vacía: es lo que
+    //: ocupa el sitio del plano, con la barra de arriba a la vista (la obra, el
+    //: botón de volver). Mismo dibujo; letra de 12 px como mínimo.
+    if (sencilla) {
+        return (
+            <div className="flex h-full min-h-[420px] items-center justify-center p-6" role="status"
+                 aria-live="polite">
+                <style>{CSS}</style>
+                <div className="w-full max-w-md rounded-2xl border border-white/10 bg-bkg-surface p-6 shadow-lg">
+                    <Dibujo />
+                    <p className="mt-5 text-center text-[15px] font-semibold text-white/90">
+                        {FASES_SENCILLA[fase].texto}
+                    </p>
+                    <p className="mt-3 border-t border-white/[0.07] pt-3 text-center text-[13px]
+                                  leading-relaxed text-white/55">
+                        Preparamos el plano de la casa con los datos del Catastro. Tarda entre
+                        veinte segundos y un minuto: no cierres esta pestaña.
+                    </p>
+                </div>
+            </div>
+        );
+    }
 
     // Portaleado a `body`: un `position: fixed` se ancla al ancestro más cercano
     // con `backdrop-filter`, y la cabecera de esta ventana lo lleva (regla 29.b).

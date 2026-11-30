@@ -20,6 +20,12 @@
 //   - Cada petición apunta sus tokens y su coste en
 //     `scratch/asistente-envolvente/consumo.jsonl`.
 //
+// Desde el 30/11/2026 (Fran: «que no se vuelva loco haciendo peticiones, que las
+// propuestas sean del edificio y si algo no lo sabe, que no conteste»): los topes
+// (por cuenta y día, por hora y el gasto del mes) los lleva
+// `asistenteEnvolventeTopes.js` desde la ruta, y la regla 15 de las instrucciones
+// contesta lo ajeno con `FRASE_FUERA`, sin operaciones.
+//
 // No escribe NADA: ni BD, ni Drive. Aplicar y regenerar el `.cex` lo hace la
 // ventana tras el «Sí» de la persona, por el camino de siempre.
 
@@ -34,7 +40,11 @@ const MODELO_MAYOR = process.env.ASISTENTE_ENV_MODELO_MAYOR || 'claude-sonnet-5-
 const MAX_CHARS_TEXTO = 2000;
 const MAX_CHARS_RESUMEN = 24_000;
 const MAX_TOKENS_SALIDA = 1500;
-const DIR_CONSUMO = path.join(__dirname, '..', 'scratch', 'asistente-envolvente');
+// El detalle de cada petición (lo dicho, tokens). ⚠️ En el VPS `scratch/` NO está en
+// un volumen: se pierde en cada despliegue. Lo que cuenta para los TOPES va a la BD
+// (`asistenteEnvolventeTopes.js`); esto es para afinar. Se puede llevar a un volumen
+// con ASISTENTE_ENV_DIR_CONSUMO.
+const DIR_CONSUMO = process.env.ASISTENTE_ENV_DIR_CONSUMO || path.join(__dirname, '..', 'scratch', 'asistente-envolvente');
 
 // $ por millón: entrada, salida, lectura de caché (mismos que el asistente de la app).
 const PRECIOS = {
@@ -56,7 +66,7 @@ const INSTRUCCIONES = `Eres el asistente de la ventana de la ENVOLVENTE de BROKE
 
 Recibes el RESUMEN del plano con identificadores estables:
 - PLANTAS: P0, P1… con su nombre.
-- PAREDES: una línea por pared: nombre (FBE1, MBN2, PBS1…), tipo (FACHADA, MEDIANERA, PARTICION…), rumbo (N, NE, E…), largo, planta y sus HUECOS (V1, V2… ventanas; P1… puertas) con medidas ancho×alto (? = sin confirmar), marco, vidrio y persiana. «apartada» = no cuenta en la envolvente.
+- PAREDES: una línea por pared: nombre (FBE1, MBN2, PBS1…), tipo (FACHADA, MEDIANERA, PARTICION…), rumbo (N, NE, E…), largo, planta y sus HUECOS (V1, V2… ventanas; P1… puertas) con medidas ancho×alto (? = sin confirmar), marco, vidrio y persiana. «apartada» = no cuenta en la envolvente. Tras el código va, entre «», su nombre de PERSONA, el que se lee en pantalla («Fachada norte», «Medianera este 2», «Pared a local sur»): la persona puede nombrar la pared así («la fachada norte», «la medianera este»), pero en las operaciones va SIEMPRE el código. «entrada» marca la pared de la puerta de entrada: «la fachada de la calle», «la de la entrada» o «la fachada principal» es esa.
 - ZONAS: lo que no es vivienda dentro de una planta (Z1 GARAJE…), con su caja y, por cada lado (N, S, E, O), cuántos metros le faltan hasta el borde de la planta.
 - MEDIDAS DE MEJORA: el catálogo, con su id, si está puesta [x] o no [ ], y las no disponibles con su motivo.
 - Los valores admitidos.
@@ -88,6 +98,8 @@ Reglas:
 11. Nada de importes, de cambiar el tipo de edificio ni de cosas fuera de la envolvente: dilo en "pregunta" y no devuelvas operaciones.
 12. Si es una PREGUNTA sobre el plano y no un cambio («¿cuántas ventanas tiene FBO1?», «¿qué paredes dan al vecino?»), contéstala en "entendido" con los datos del resumen, sin operaciones y con "pregunta" vacía. «Genera el CEE» o «regenéralo» no es una operación: la ventana lo hace sola tras aplicar. «Déjalo listo para firmar» o «dale el visto bueno» tampoco: la ventana da el visto bueno sola; tú solo devuelves lo que haya que corregir.
 13. Si el texto empieza por «Al generar el .cex ha fallado:», lo que va entre comillas es el MOTIVO del motor. Si nombra algo del resumen (una pared, un hueco, una zona) y se arregla con UNA de tus operaciones, devuélvela; si hay dos arreglos posibles, pregunta nombrando los dos; si no se arregla con tus operaciones, explícalo en "pregunta" en una frase sencilla, sin operaciones. No inventes medidas ni rumbos.
+14. Un RECUENTO («la fachada norte tiene 2 ventanas», «en FBE2 hay tres ventanas», «solo tiene una puerta») es dejar ESE número de ese tipo de hueco en esa pared: si faltan, un anadir_hueco por cada una que falta (ancho y alto 0 si no se dicen); si ya hay ese número, nada que cambiar (dilo en "entendido"); si SOBRAN, no quites ninguna: pregunta cuál se quita nombrando las que hay (V1, V3…).
+15. Solo hablas de ESTE edificio y de su certificado (va antes que la 11). Si lo que dice no es de este edificio —charla, el tiempo, normativa en general, precios o presupuestos, otros edificios, programar, redactar correos o mensajes…—, en "entendido" pon EXACTAMENTE «Solo puedo ayudarte con este edificio: sus paredes, ventanas, zonas y medidas de mejora.», sin operaciones, "pregunta" vacía y "seguro" true. Si es de este edificio pero el dato NO está en el resumen (el año de la caldera, la U de un muro, el titular…), di en "entendido" que no lo sabes porque no está en el plano y, si lo sabes, dónde se mira (la placa del equipo, la ficha de la obra, las fotos); nunca lo inventes; sin operaciones, "pregunta" vacía y "seguro" true.
 
 Ejemplos (con un plano en el que hay FBE1 con V1 y V2, FBE2, FBO1, MBN1, Z1 GARAJE al que le faltan «E 6.0 m · N 0.0 m · S 0.0 m · O 0.0 m», y aerotermia [x], autoconsumo [ ]):
 - «la uve dos va en la efe be e dos y es de pe ce» → mover_hueco {V2, FBE2} + carpinteria {V2, PVC, igual, igual}.
@@ -97,7 +109,13 @@ Ejemplos (con un plano en el que hay FBE1 con V1 y V2, FBE2, FBO1, MBN1, Z1 GARA
 - «esta pared da a la cochera» (PARED SELECCIONADA: FBE2) → cambiar_pared {FBE2, PARTICION, igual, igual}.
 - «falta una ventana de ciento veinte por ciento diez en FBE2» → anadir_hueco {FBE2, ventana, 1.2, 1.1, igual}.
 - «pon las placas y quita la bomba de calor» → medidas {inicial, [autoconsumo], [aerotermia]}.
-- «E2 tiene una ventana y una puerta que sale al patio, y FBO1 otra ventana» (FBE2 es MEDIANERA) → cambiar_pared {FBE2, FACHADA, igual, igual} + anadir_hueco {FBE2, ventana, 0, 0, igual} + anadir_hueco {FBE2, puerta, 0, 0, igual} + anadir_hueco {FBO1, ventana, 0, 0, igual}.`;
+- «E2 tiene una ventana y una puerta que sale al patio, y FBO1 otra ventana» (FBE2 es MEDIANERA) → cambiar_pared {FBE2, FACHADA, igual, igual} + anadir_hueco {FBE2, ventana, 0, 0, igual} + anadir_hueco {FBE2, puerta, 0, 0, igual} + anadir_hueco {FBO1, ventana, 0, 0, igual}.
+- «la fachada este dos tiene tres ventanas» (FBE2 «Fachada este 2», sin huecos) → anadir_hueco {FBE2, ventana, 0, 0, igual} tres veces; «FBE1 solo tiene una ventana» → pregunta: «¿Quito la V1 o la V2?», sin operaciones.
+- «¿cuánto cuesta una aerotermia?» o «escríbeme un correo para el cliente» → entendido: «Solo puedo ayudarte con este edificio: sus paredes, ventanas, zonas y medidas de mejora.», sin operaciones; «¿de qué año es la caldera?» → entendido: «No lo sé: el año de la caldera no está en el plano; se mira en su placa.», sin operaciones.`;
+
+//: Lo que contesta a lo que no es de este edificio (regla 15). Si el modelo la da,
+//: el servidor se asegura de que no viaje ninguna operación ni pregunta.
+const FRASE_FUERA = 'Solo puedo ayudarte con este edificio: sus paredes, ventanas, zonas y medidas de mejora.';
 
 // Una forma por operación, con TODOS sus campos obligatorios y «sin cambio»
 // dicho con un valor ("igual" o 0). Medido el 27/10/2026: con un solo objeto de
@@ -282,6 +300,9 @@ async function interpretar({ texto, resumen, reintento = null, quien = null, obr
             cache_escritura: a.cache_escritura + x.uso.cache_escritura,
         }), { entrada: 0, salida: 0, cache_lectura: 0, cache_escritura: 0 });
         const coste = vueltas.reduce((a, x) => a + (costeUsd(x.modelo, x.uso) || 0), 0);
+        const entendido = String(v?.salida?.entendido || '').trim();
+        // Regla 15: lo que no es de este edificio sale con la frase fija y NADA más.
+        const fuera = entendido.startsWith(FRASE_FUERA.slice(0, 40));
         apuntarConsumo({
             fecha: new Date().toISOString(), obra, quien, texto: dicho.slice(0, 300),
             reintento: !!reintento, chars_resumen: res.length,
@@ -289,16 +310,19 @@ async function interpretar({ texto, resumen, reintento = null, quien = null, obr
                                          coste_usd: costeUsd(x.modelo, x.uso) })),
             coste_usd: Math.round(coste * 1e6) / 1e6,
             operaciones: v?.salida?.operaciones?.length ?? null,
+            entendido: entendido.slice(0, 200), fuera_de_tema: fuera || undefined,
         });
         if (!v?.salida) {
-            return { ok: false, status: 502, error: 'No he entendido la respuesta del modelo. Dilo de otra forma.' };
+            return { ok: false, status: 502, error: 'No he entendido la respuesta del modelo. Dilo de otra forma.',
+                     modelo: v?.modelo || null, uso, coste_usd: Math.round(coste * 1e6) / 1e6 };
         }
         return {
             ok: true,
-            entendido: String(v.salida.entendido || '').slice(0, 400),
-            seguro: v.salida.seguro !== false,
-            pregunta: String(v.salida.pregunta || '').trim().slice(0, 600) || null,
-            operaciones: limpiarOperaciones(v.salida.operaciones),
+            entendido: (fuera ? FRASE_FUERA : entendido).slice(0, 400),
+            seguro: fuera ? true : v.salida.seguro !== false,
+            pregunta: fuera ? null : (String(v.salida.pregunta || '').trim().slice(0, 600) || null),
+            operaciones: fuera ? [] : limpiarOperaciones(v.salida.operaciones),
+            fuera_de_tema: fuera || undefined,
             modelo: v.modelo,
             uso, coste_usd: Math.round(coste * 1e6) / 1e6,
         };
@@ -308,4 +332,14 @@ async function interpretar({ texto, resumen, reintento = null, quien = null, obr
     }
 }
 
-module.exports = { interpretar, ESQUEMA, INSTRUCCIONES, _limpiarOperaciones: limpiarOperaciones };
+/**
+ * Lo que NO llegó a Claude (frase vacía o larga, cupo agotado, tope del mes),
+ * para que Fran lo vea en `scripts/consumo_asistente_envolvente.js`.
+ */
+function apuntarRechazo({ quien = null, obra = null, texto = '', motivo, tipo = 'texto' }) {
+    apuntarConsumo({ fecha: new Date().toISOString(), obra, quien, tipo,
+                     texto: String(texto || '').slice(0, 300), rechazo: motivo, coste_usd: 0 });
+}
+
+module.exports = { interpretar, apuntarRechazo, ESQUEMA, INSTRUCCIONES, FRASE_FUERA, DIR_CONSUMO,
+                   _limpiarOperaciones: limpiarOperaciones };

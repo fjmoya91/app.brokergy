@@ -571,10 +571,12 @@ router.put('/:id', internalOnly, async (req, res) => {
             // Y lo que escribe la ventana de la envolvente desde OTRA pestaña: el
             // trabajo, sus fotos e imágenes y qué construcciones cuentan. La copia
             // de la ficha es la de cuando se abrió y borraría lo puesto después.
-            // Y el SELLO del `.cex` (`cex_sello`), que escriben la ventana y la skill.
+            // Y el SELLO del `.cex` (`cex_sello`), que escriben la ventana y la skill,
+            // con su HISTORIAL de versiones (`cex_versiones`, 2026-11-30).
             for (const k of ['agente_ia', 'presentacion', 'envolvente_revision',
                              'envolvente', 'envolvente_fotos', 'envolvente_imagenes',
-                             'construcciones_elegidas', 'construcciones_elegidas_detalle', 'cex_sello']) {
+                             'construcciones_elegidas', 'construcciones_elegidas_detalle', 'cex_sello',
+                             'cex_versiones']) {
                 if (row.cee && k in row.cee) patch.cee[k] = row.cee[k];
                 else delete patch.cee[k];
             }

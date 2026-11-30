@@ -43,7 +43,10 @@ comercial: **«CEE by BROKERGY»** (decidido con Fran el 24/10/2026; en el códi
    `CERTAPP_ENTREGA_AUTO=true`): obra LISTO y aviso al certificador por email y WhatsApp (la obra y la envolvente).
 7. **Validar y firmar**: con el PDF tal cual (lo firma en la app con AutoFirma: firmar es validar), o cambiando cosas en la
    envolvente (se vuelve a generar). Si lo termina en su CE3X, sube el XML o el PDF definitivos. **Lo que se cambie a mano en
-   el `.cex` con CE3X no vuelve a la envolvente**: se le dice.
+   el `.cex` con CE3X no vuelve a la envolvente**: se le dice. **Desde el 30/11/2026 el certificador entra a la VISTA
+   SENCILLA de la envolvente** (plano grande, asistente abajo, «Actualizar certificado» y una guía de tres pasos la
+   primera vez), con «⋯ → Vista avanzada (más herramientas)» como vía de escape; ver
+   [la-vista-sencilla-para-retocar.md](docs/conocimiento/envolvente-ce3x/la-vista-sencilla-para-retocar.md).
 
 Vistas: **CERTIFICADOR** (panel, obras, perfil, `/incidencias`, `/gastos`), **CLIENTE** (`/s/:codigo` → `/subir/:obraId?token=`: el
 propietario sube fotos sin cuenta) y **ADMIN** (`/admin`, ADMIN de BROKERGY: lista de espera,

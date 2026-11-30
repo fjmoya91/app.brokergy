@@ -2094,10 +2094,12 @@ ${refsFrame.size} fotograma(s) del vídeo: con --escribir se suben a `
                 }
             }
         }
-        const gd = await cex.guardarEnDrive(ctx, fichero, 'inicial');
+        const gd = await cex.guardarEnDrive(ctx, fichero, 'inicial', { seSella: true });
         if (!gd.ok) throw new Error(`El .cex no ha llegado a Drive: ${gd.error}`);
         console.log(`✓ ${gd.nombre} → ${gd.carpeta}\n  ${gd.link}\n  carpeta: ${gd.carpeta_link}`);
+        if (gd.version) console.log(`  versión ${gd.version.n}`);
         if (gd.archivado) console.log(`  (el anterior se ha archivado en OLD como «${gd.archivado}»)`);
+        for (const a of gd.avisos_version || []) avisos.push(a);
         // El CROQUIS de lo escrito, junto al .cex: para revisar el borrador sin
         // abrir CE3X (y con lo POR CONFIRMAR en ámbar).
         const cq = await hacerCroquis(ctx, { geo, trabajo, cexBytes: fichero, avisos: [...avisos, ...avMotor], decisiones,
@@ -2162,14 +2164,28 @@ ${refsFrame.size} fotograma(s) del vídeo: con --escribir se suben a `
             } catch (e) { avisos.push(`XML del inicial NO cargado en la app: ${e.message} (node scripts/cee_inicial.js cargar ${ctx.expediente.numero_expediente} --escribir)`); }
         }
         try {
+            //: La FOTO de lo que lleva, para decir qué cambia en la siguiente versión.
+            let foto = null;
+            try {
+                foto = (await cex.loadVersiones()).fotoDelTrabajo({
+                    ficha, geometria: geo?.geometria || geo, zonas: geo?.zonas_fuera || null });
+            } catch (e) { avisos.push(`Sin foto de la versión (no se podrá decir qué cambió): ${e.message}`); }
             const sello = await cex.sellar(ctx, 'inicial', {
                 huella, bytes: selloBytes, driveId: selloId, nombre: gd.nombre,
                 por: plan._calificar ? 'pc' : 'skill', autor: 'skill generar-cee-inicial',
                 medidas: [...(ficha.medidas || []), ...(ajustes.medidas_libres || [])],
                 calificacion, por_calificar: !calificacion,
+                version: gd.version || null, foto, quien: 'Claude (skill generar-cee-inicial)',
+                quien_tipo: 'skill',
                 ...(!calificacion ? { motivo: 'Sin calificar con CE3X (--sin-pdf o CE3X no ha respondido).' } : {}),
             });
             console.log(`✓ Sello del .cex: receta ${sello.huella} · ${sello.por_calificar ? 'POR CALIFICAR en el PC' : 'calificado'}`);
+            const vi = sello.version_info;
+            if (vi) {
+                console.log(`✓ Versión ${vi.n}${vi.anterior_n ? ` (la ${vi.anterior_n}, en OLD)` : ''}`
+                    + (Array.isArray(vi.cambios) ? `: ${vi.cambios.length ? vi.cambios.join(' · ') : 'sin cambios'}` : ''));
+                if (vi.aviso) avisos.push(vi.aviso);
+            }
         } catch (e) { avisos.push(`No se ha podido sellar el .cex: ${e.message}`); }
         if (previsto) await guardarPrevistoYFinal(ctx, previsto, res080, avisos);
         // El AGENTE IA termina: la fase queda «pendiente de revisión» y se avisa

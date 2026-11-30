@@ -1,0 +1,1418 @@
+{
+ "_nota": "Geometría de ejemplo para el banco del visor 3D. Sin datos personales.",
+ "lienzo": {
+  "ancho": 25.72,
+  "alto": 20.61
+ },
+ "georef": null,
+ "altura_planta": 2.8,
+ "plantas": [
+  {
+   "id": "PB",
+   "nombre": "PLANTA BAJA",
+   "nivel": 0,
+   "habitable": true,
+   "horizontales": [
+    {
+     "id": "SUB1",
+     "tipo": "SUELO",
+     "subtipo": "TERRENO",
+     "poligonos": [
+      [
+       [
+        [
+         8.02,
+         7.44
+        ],
+        [
+         6.36,
+         13.18
+        ],
+        [
+         2.14,
+         11.62
+        ],
+        [
+         3.57,
+         6.76
+        ],
+        [
+         3.81,
+         5.84
+        ],
+        [
+         7.08,
+         7.08
+        ],
+        [
+         8.02,
+         7.44
+        ]
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "SUB2",
+     "tipo": "SUELO",
+     "subtipo": "TERRENO",
+     "poligonos": [
+      [
+       [
+        [
+         17.15,
+         11.01
+        ],
+        [
+         16.05,
+         9.34
+        ],
+        [
+         16.95,
+         7.01
+        ],
+        [
+         17.49,
+         5.6
+        ],
+        [
+         23.57,
+         7.91
+        ],
+        [
+         23.42,
+         8.49
+        ],
+        [
+         23.35,
+         8.76
+        ],
+        [
+         22.29,
+         12.95
+        ],
+        [
+         17.15,
+         11.01
+        ]
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "CUB1",
+     "tipo": "CUBIERTA",
+     "subtipo": "AIRE_EXTERIOR",
+     "poligonos": [
+      [
+       [
+        [
+         2.14,
+         11.62
+        ],
+        [
+         3.57,
+         6.76
+        ],
+        [
+         3.81,
+         5.84
+        ],
+        [
+         7.08,
+         7.08
+        ],
+        [
+         8.02,
+         7.44
+        ],
+        [
+         6.36,
+         13.18
+        ],
+        [
+         2.14,
+         11.62
+        ]
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "PHB1",
+     "tipo": "PARTICION_INTERIOR_HORIZONTAL",
+     "subtipo": "ENTRE_PLANTAS",
+     "poligonos": [
+      [
+       [
+        [
+         16.95,
+         7.01
+        ],
+        [
+         17.49,
+         5.6
+        ],
+        [
+         23.57,
+         7.91
+        ],
+        [
+         23.42,
+         8.49
+        ],
+        [
+         23.35,
+         8.76
+        ],
+        [
+         22.29,
+         12.95
+        ],
+        [
+         17.15,
+         11.01
+        ],
+        [
+         16.05,
+         9.34
+        ],
+        [
+         16.95,
+         7.01
+        ]
+       ]
+      ]
+     ]
+    }
+   ],
+   "muros": [
+    {
+     "id": "FBE1",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 0,
+     "orientacion": "E",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 5.2,
+     "superficie": 14.56,
+     "alto": 2.8,
+     "svg": [
+      [
+       22.29,
+       12.95
+      ],
+      [
+       23.57,
+       7.91
+      ]
+     ],
+     "huecos": [
+      {
+       "nombre": "P1",
+       "tipo": "puerta",
+       "ancho": 0.9,
+       "alto": 2.05,
+       "estado": "dudoso",
+       "cambia": false
+      },
+      {
+       "nombre": "V1",
+       "tipo": "ventana",
+       "ancho": 1,
+       "alto": 1.2,
+       "estado": "dudoso",
+       "cambia": false
+      }
+     ]
+    },
+    {
+     "id": "FBN1",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_LIBRE_PARCELA",
+     "nivel": 0,
+     "orientacion": "N",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 3.5,
+     "superficie": 9.79,
+     "alto": 2.8,
+     "svg": [
+      [
+       7.08,
+       7.08
+      ],
+      [
+       3.81,
+       5.84
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "FBN2",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 0,
+     "orientacion": "N",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 6.5,
+     "superficie": 18.21,
+     "alto": 2.8,
+     "svg": [
+      [
+       23.57,
+       7.91
+      ],
+      [
+       17.49,
+       5.6
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "FBO1",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 0,
+     "orientacion": "O",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 0.95,
+     "superficie": 2.66,
+     "alto": 2.8,
+     "svg": [
+      [
+       3.81,
+       5.84
+      ],
+      [
+       3.57,
+       6.76
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "FBO2",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 0,
+     "orientacion": "O",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 5.07,
+     "superficie": 14.18,
+     "alto": 2.8,
+     "svg": [
+      [
+       3.57,
+       6.76
+      ],
+      [
+       2.14,
+       11.62
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "FBS1",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 0,
+     "orientacion": "S",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 4.5,
+     "superficie": 12.6,
+     "alto": 2.8,
+     "svg": [
+      [
+       2.14,
+       11.62
+      ],
+      [
+       6.36,
+       13.18
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "PVBE1",
+     "tipo": "PARTICION_INTERIOR_VERTICAL",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_NO_HABITABLE",
+     "nivel": 0,
+     "orientacion": "—",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 5.98,
+     "superficie": 16.73,
+     "alto": 2.8,
+     "svg": [
+      [
+       6.36,
+       13.18
+      ],
+      [
+       8.02,
+       7.44
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "PVBN1",
+     "tipo": "PARTICION_INTERIOR_VERTICAL",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_NO_HABITABLE",
+     "nivel": 0,
+     "orientacion": "—",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 1.01,
+     "superficie": 2.82,
+     "alto": 2.8,
+     "svg": [
+      [
+       8.02,
+       7.44
+      ],
+      [
+       7.08,
+       7.08
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "PVBO1",
+     "tipo": "PARTICION_INTERIOR_VERTICAL",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_NO_HABITABLE",
+     "nivel": 0,
+     "orientacion": "—",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 4.01,
+     "superficie": 11.22,
+     "alto": 2.8,
+     "svg": [
+      [
+       17.49,
+       5.6
+      ],
+      [
+       16.05,
+       9.34
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "PVBS1",
+     "tipo": "PARTICION_INTERIOR_VERTICAL",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_NO_HABITABLE",
+     "nivel": 0,
+     "orientacion": "—",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 5.49,
+     "superficie": 15.38,
+     "alto": 2.8,
+     "svg": [
+      [
+       17.15,
+       11.01
+      ],
+      [
+       22.29,
+       12.95
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "PVBSO1",
+     "tipo": "PARTICION_INTERIOR_VERTICAL",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_NO_HABITABLE",
+     "nivel": 0,
+     "orientacion": "—",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 2,
+     "superficie": 5.6,
+     "alto": 2.8,
+     "svg": [
+      [
+       16.05,
+       9.34
+      ],
+      [
+       17.15,
+       11.01
+      ]
+     ],
+     "huecos": []
+    }
+   ]
+  },
+  {
+   "id": "P1",
+   "nombre": "PLANTA 1",
+   "nivel": 1,
+   "habitable": true,
+   "horizontales": [
+    {
+     "id": "PH11",
+     "tipo": "PARTICION_INTERIOR_HORIZONTAL",
+     "subtipo": "ESPACIO_NO_HABITABLE_INFERIOR",
+     "poligonos": [
+      [
+       [
+        [
+         8.02,
+         7.44
+        ],
+        [
+         7.08,
+         7.08
+        ],
+        [
+         7.49,
+         5.53
+        ],
+        [
+         8.37,
+         2.14
+        ],
+        [
+         12.82,
+         3.83
+        ],
+        [
+         12.28,
+         5.23
+        ],
+        [
+         16.95,
+         7.01
+        ],
+        [
+         16.05,
+         9.34
+        ],
+        [
+         17.15,
+         11.01
+        ],
+        [
+         22.29,
+         12.95
+        ],
+        [
+         20.95,
+         18.32
+        ],
+        [
+         20.58,
+         18.46
+        ],
+        [
+         6.36,
+         13.18
+        ],
+        [
+         8.02,
+         7.44
+        ]
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "PH12",
+     "tipo": "PARTICION_INTERIOR_HORIZONTAL",
+     "subtipo": "ENTRE_PLANTAS",
+     "poligonos": [
+      [
+       [
+        [
+         23.57,
+         7.91
+        ],
+        [
+         23.42,
+         8.49
+        ],
+        [
+         23.35,
+         8.76
+        ],
+        [
+         22.29,
+         12.95
+        ],
+        [
+         17.15,
+         11.01
+        ],
+        [
+         16.05,
+         9.34
+        ],
+        [
+         16.95,
+         7.01
+        ],
+        [
+         17.49,
+         5.6
+        ],
+        [
+         23.57,
+         7.91
+        ]
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "SU11",
+     "tipo": "SUELO",
+     "subtipo": "AIRE_EXTERIOR",
+     "poligonos": [
+      [
+       [
+        [
+         3.81,
+         5.84
+        ],
+        [
+         4.21,
+         4.28
+        ],
+        [
+         7.49,
+         5.53
+        ],
+        [
+         7.08,
+         7.08
+        ],
+        [
+         7.08,
+         7.08
+        ],
+        [
+         3.81,
+         5.84
+        ]
+       ]
+      ]
+     ]
+    },
+    {
+     "id": "CU11",
+     "tipo": "CUBIERTA",
+     "subtipo": "AIRE_EXTERIOR",
+     "poligonos": [
+      [
+       [
+        [
+         6.36,
+         13.18
+        ],
+        [
+         8.02,
+         7.44
+        ],
+        [
+         7.08,
+         7.08
+        ],
+        [
+         3.81,
+         5.84
+        ],
+        [
+         4.21,
+         4.28
+        ],
+        [
+         7.49,
+         5.53
+        ],
+        [
+         8.37,
+         2.14
+        ],
+        [
+         12.82,
+         3.83
+        ],
+        [
+         12.28,
+         5.23
+        ],
+        [
+         16.95,
+         7.01
+        ],
+        [
+         17.49,
+         5.6
+        ],
+        [
+         23.57,
+         7.91
+        ],
+        [
+         23.42,
+         8.49
+        ],
+        [
+         23.35,
+         8.76
+        ],
+        [
+         22.29,
+         12.95
+        ],
+        [
+         20.95,
+         18.32
+        ],
+        [
+         20.58,
+         18.46
+        ],
+        [
+         6.36,
+         13.18
+        ]
+       ]
+      ]
+     ]
+    }
+   ],
+   "muros": [
+    {
+     "id": "F1E1",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 1,
+     "orientacion": "E",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 9.86,
+     "superficie": 27.6,
+     "alto": 2.8,
+     "svg": [
+      [
+       20.95,
+       18.32
+      ],
+      [
+       23.35,
+       8.76
+      ]
+     ],
+     "huecos": [
+      {
+       "nombre": "V6",
+       "tipo": "ventana",
+       "ancho": 1.4,
+       "alto": 2.1,
+       "estado": "dudoso",
+       "cambia": false
+      }
+     ]
+    },
+    {
+     "id": "F1E2",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 1,
+     "orientacion": "E",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 0.88,
+     "superficie": 2.46,
+     "alto": 2.8,
+     "svg": [
+      [
+       23.35,
+       8.76
+      ],
+      [
+       23.57,
+       7.91
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "F1N1",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 1,
+     "orientacion": "N",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 6.5,
+     "superficie": 18.21,
+     "alto": 2.8,
+     "svg": [
+      [
+       23.57,
+       7.91
+      ],
+      [
+       17.49,
+       5.6
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "F1N2",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "SOBRE_CUBIERTA_COLINDANTE",
+     "nivel": 1,
+     "orientacion": "N",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 4.76,
+     "superficie": 13.33,
+     "alto": 2.8,
+     "svg": [
+      [
+       12.82,
+       3.83
+      ],
+      [
+       8.37,
+       2.14
+      ]
+     ],
+     "huecos": [
+      {
+       "nombre": "V9",
+       "tipo": "ventana",
+       "ancho": 1.4,
+       "alto": 1.2,
+       "estado": "dudoso",
+       "cambia": false
+      }
+     ]
+    },
+    {
+     "id": "F1N3",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_LIBRE_PARCELA",
+     "nivel": 1,
+     "orientacion": "N",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 3.51,
+     "superficie": 9.83,
+     "alto": 2.8,
+     "svg": [
+      [
+       7.49,
+       5.53
+      ],
+      [
+       4.21,
+       4.28
+      ]
+     ],
+     "huecos": [
+      {
+       "nombre": "V8",
+       "tipo": "ventana",
+       "ancho": 0.6,
+       "alto": 1,
+       "estado": "dudoso",
+       "cambia": false
+      }
+     ]
+    },
+    {
+     "id": "F1O1",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_LIBRE_PARCELA",
+     "nivel": 1,
+     "orientacion": "O",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 3.5,
+     "superficie": 9.81,
+     "alto": 2.8,
+     "svg": [
+      [
+       8.37,
+       2.14
+      ],
+      [
+       7.49,
+       5.53
+      ]
+     ],
+     "huecos": [
+      {
+       "nombre": "V7",
+       "tipo": "ventana",
+       "ancho": 0.8,
+       "alto": 1,
+       "estado": "dudoso",
+       "cambia": false
+      }
+     ]
+    },
+    {
+     "id": "F1O2",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 1,
+     "orientacion": "O",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 1.61,
+     "superficie": 4.51,
+     "alto": 2.8,
+     "svg": [
+      [
+       4.21,
+       4.28
+      ],
+      [
+       3.81,
+       5.84
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "F1O3",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "SOBRE_CUBIERTA_INFERIOR",
+     "nivel": 1,
+     "orientacion": "O",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 5.98,
+     "superficie": 16.73,
+     "alto": 2.8,
+     "svg": [
+      [
+       8.02,
+       7.44
+      ],
+      [
+       6.36,
+       13.18
+      ]
+     ],
+     "huecos": [
+      {
+       "nombre": "V10",
+       "tipo": "ventana",
+       "ancho": 1.2,
+       "alto": 1.1,
+       "estado": "dudoso",
+       "cambia": false
+      }
+     ]
+    },
+    {
+     "id": "F1S1",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 1,
+     "orientacion": "S",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 15.17,
+     "superficie": 42.47,
+     "alto": 2.8,
+     "svg": [
+      [
+       6.36,
+       13.18
+      ],
+      [
+       20.58,
+       18.46
+      ]
+     ],
+     "huecos": [
+      {
+       "nombre": "V2",
+       "tipo": "ventana",
+       "ancho": 1.2,
+       "alto": 2.1,
+       "estado": "dudoso",
+       "cambia": false
+      },
+      {
+       "nombre": "V3",
+       "tipo": "ventana",
+       "ancho": 1.2,
+       "alto": 2.1,
+       "estado": "dudoso",
+       "cambia": false
+      },
+      {
+       "nombre": "V4",
+       "tipo": "ventana",
+       "ancho": 1.2,
+       "alto": 2.1,
+       "estado": "dudoso",
+       "cambia": false
+      },
+      {
+       "nombre": "V5",
+       "tipo": "ventana",
+       "ancho": 1.2,
+       "alto": 2.1,
+       "estado": "dudoso",
+       "cambia": false
+      }
+     ]
+    },
+    {
+     "id": "F1S2",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "CALLE",
+     "nivel": 1,
+     "orientacion": "S",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 0.4,
+     "superficie": 1.11,
+     "alto": 2.8,
+     "svg": [
+      [
+       20.58,
+       18.46
+      ],
+      [
+       20.95,
+       18.32
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "F1S3",
+     "tipo": "FACHADA",
+     "tipo_manual": null,
+     "subtipo": "SOBRE_CUBIERTA_INFERIOR",
+     "nivel": 1,
+     "orientacion": "S",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 4.5,
+     "superficie": 12.61,
+     "alto": 2.8,
+     "svg": [
+      [
+       3.81,
+       5.84
+      ],
+      [
+       8.02,
+       7.44
+      ]
+     ],
+     "huecos": [
+      {
+       "nombre": "P2",
+       "tipo": "puerta",
+       "ancho": 0.8,
+       "alto": 2.05,
+       "estado": "dudoso",
+       "cambia": false
+      }
+     ]
+    },
+    {
+     "id": "PV1E1",
+     "tipo": "PARTICION_INTERIOR_VERTICAL",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_NO_HABITABLE",
+     "nivel": 1,
+     "orientacion": "—",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 1.5,
+     "superficie": 4.2,
+     "alto": 2.8,
+     "svg": [
+      [
+       12.28,
+       5.23
+      ],
+      [
+       12.82,
+       3.83
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "PV1N1",
+     "tipo": "PARTICION_INTERIOR_VERTICAL",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_NO_HABITABLE",
+     "nivel": 1,
+     "orientacion": "—",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 5,
+     "superficie": 13.99,
+     "alto": 2.8,
+     "svg": [
+      [
+       16.95,
+       7.01
+      ],
+      [
+       12.28,
+       5.23
+      ]
+     ],
+     "huecos": []
+    },
+    {
+     "id": "PV1O1",
+     "tipo": "PARTICION_INTERIOR_VERTICAL",
+     "tipo_manual": null,
+     "subtipo": "ESPACIO_NO_HABITABLE",
+     "nivel": 1,
+     "orientacion": "—",
+     "rumbo": null,
+     "fuera": false,
+     "excluida": false,
+     "como_particion": false,
+     "revisada": false,
+     "largo": 1.51,
+     "superficie": 4.23,
+     "alto": 2.8,
+     "svg": [
+      [
+       17.49,
+       5.6
+      ],
+      [
+       16.95,
+       7.01
+      ]
+     ],
+     "huecos": []
+    }
+   ]
+  }
+ ],
+ "cubiertasDePlanta": {
+  "PB": [
+   {
+    "id": "CUB1",
+    "superficie": 26.84
+   }
+  ],
+  "P1": [
+   {
+    "id": "CU11",
+    "superficie": 171.51
+   }
+  ]
+ },
+ "lucernarios": {},
+ "zonasFuera": [
+  {
+   "uso": "GARAJE",
+   "nivel": 0,
+   "planta": null,
+   "puntos": [
+    [
+     22.29,
+     12.95
+    ],
+    [
+     20.95,
+     18.32
+    ],
+    [
+     20.58,
+     18.46
+    ],
+    [
+     6.36,
+     13.18
+    ],
+    [
+     8.02,
+     7.44
+    ],
+    [
+     7.08,
+     7.08
+    ],
+    [
+     7.49,
+     5.53
+    ],
+    [
+     8.37,
+     2.14
+    ],
+    [
+     12.82,
+     3.83
+    ],
+    [
+     17.49,
+     5.6
+    ],
+    [
+     16.95,
+     7.01
+    ],
+    [
+     16.05,
+     9.34
+    ],
+    [
+     17.15,
+     11.01
+    ],
+    [
+     22.29,
+     12.95
+    ]
+   ]
+  },
+  {
+   "uso": "PORCHE",
+   "nivel": 0,
+   "planta": null,
+   "puntos": [
+    [
+     4.21,
+     4.28
+    ],
+    [
+     7.49,
+     5.53
+    ],
+    [
+     7.08,
+     7.08
+    ],
+    [
+     3.81,
+     5.84
+    ],
+    [
+     4.21,
+     4.28
+    ]
+   ]
+  },
+  {
+   "uso": "ALMACEN",
+   "nivel": 1,
+   "planta": null,
+   "puntos": [
+    [
+     17.49,
+     5.6
+    ],
+    [
+     16.95,
+     7.01
+    ],
+    [
+     12.28,
+     5.23
+    ],
+    [
+     12.82,
+     3.83
+    ],
+    [
+     17.49,
+     5.6
+    ]
+   ]
+  }
+ ],
+ "contexto": {
+  "edificio": [
+   [
+    [
+     3.81,
+     5.84
+    ],
+    [
+     4.21,
+     4.28
+    ],
+    [
+     7.49,
+     5.53
+    ],
+    [
+     8.37,
+     2.14
+    ],
+    [
+     12.82,
+     3.83
+    ],
+    [
+     17.49,
+     5.6
+    ],
+    [
+     23.57,
+     7.91
+    ],
+    [
+     23.42,
+     8.49
+    ],
+    [
+     23.35,
+     8.76
+    ],
+    [
+     22.29,
+     12.95
+    ],
+    [
+     20.95,
+     18.32
+    ],
+    [
+     20.58,
+     18.46
+    ],
+    [
+     6.36,
+     13.18
+    ],
+    [
+     2.14,
+     11.62
+    ],
+    [
+     3.57,
+     6.76
+    ],
+    [
+     3.81,
+     5.84
+    ]
+   ]
+  ]
+ }
+}

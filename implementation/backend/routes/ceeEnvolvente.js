@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const multer = require('multer');
-const { internalOnly, staffOnly, isStaff, requireAuth } = require('../middleware/auth');
+const { internalOnly, staffOnly, isStaff, isAdmin, requireAuth } = require('../middleware/auth');
 const { identificarCertapp, obraDeLaCuenta } = require('../middleware/certappAuth');
 const cex = require('../services/ceeEnvolventeCex');
 
@@ -193,8 +193,13 @@ const LIMITES_EXT = {
     croquis_movil: { max: 20, ventanaMs: HORA_MS,      que: 'enlaces para el móvil', plazo: 'una hora' },
     cex:           { max: 10, ventanaMs: HORA_MS,      que: 'certificados generados', plazo: 'una hora' },
     fotos_leer:    { max: 30, ventanaMs: 24 * HORA_MS, que: 'lecturas de fotos', plazo: 'un día' },
-    asistente:     { max: 60, ventanaMs: HORA_MS,      que: 'correcciones con el asistente', plazo: 'una hora' },
-    asistente_voz: { max: 40, ventanaMs: HORA_MS,      que: 'audios al asistente', plazo: 'una hora' },
+    // El asistente: aquí solo el freno contra una RÁFAGA (cuenta también lo que se
+    // rechaza sin gastar). Los topes de verdad —60/h y 150/día de texto, 40/h y
+    // 60/día de audios, y el gasto del mes— van en la BD: asistenteEnvolventeTopes.js.
+    asistente:     { max: 120, ventanaMs: HORA_MS,     que: 'peticiones al asistente', plazo: 'una hora',
+                     motivo: 'para que el asistente no se dispare' },
+    asistente_voz: { max: 80, ventanaMs: HORA_MS,      que: 'audios al asistente', plazo: 'una hora',
+                     motivo: 'para que el asistente no se dispare' },
 };
 const usosExt = new Map();       // `${tipo}|${cuentaId}` → [instantes]
 const enCursoExt = new Set();    // `${tipo}|${cuentaId}` con una petición en marcha
@@ -214,8 +219,8 @@ function tomarTurnoExt(tipo, cuentaId, ahora = Date.now()) {
         const min = Math.ceil(esperaS / 60);
         return {
             ok: false, esperaS,
-            error: `Has llegado al máximo de ${lim.max} ${lim.que} en ${lim.plazo}. Es un freno para no `
-                 + `saturar al Catastro: vuelve a intentarlo en ${min > 1 ? `${min} minutos` : 'un minuto'}. `
+            error: `Has llegado al máximo de ${lim.max} ${lim.que} en ${lim.plazo}. Es un freno `
+                 + `${lim.motivo || 'para no saturar al Catastro'}: vuelve a intentarlo en ${min > 1 ? `${min} minutos` : 'un minuto'}. `
                  + 'Si lo necesitas antes, escríbenos.',
         };
     }
@@ -741,6 +746,46 @@ router.post('/:expedienteId/ficha', internoOExtSuyo, staffSiOportunidad, async (
 });
 
 /**
+ * QUIÉN escribe una versión, con su NOMBRE visible (nunca el email): el
+ * certificador de la app por su cuenta; el equipo por su perfil.
+ */
+function quienVersion(req) {
+    const c = req.certapp?.cuenta;
+    if (req._origenEnvolvente === 'ext' && c) {
+        return { nombre: [c.nombre, c.apellidos].filter(Boolean).join(' ').trim() || 'Certificador',
+                 tipo: 'certificador' };
+    }
+    const u = req.user;
+    const perfil = u?.perfilCompleto || {};
+    const nombre = [perfil.nombre, perfil.apellidos].filter(Boolean).join(' ').trim();
+    return {
+        nombre: u?.esRobot ? 'Claude' : (nombre || u?.acronimo || u?.razon_social
+            || (u?.rol_nombre === 'ADMIN' ? 'Administrador' : 'Equipo')),
+        tipo: u?.rol_nombre === 'CERTIFICADOR' ? 'certificador' : 'equipo',
+    };
+}
+
+/**
+ * El historial de versiones tal y como lo puede VER quien pregunta: los ids de
+ * Drive y su enlace, SOLO a ADMIN (regla 1); a quien no es del equipo, los
+ * nombres del equipo salen como «BROKERGY».
+ */
+function versionesParaVer(lista, req) {
+    const admin = isAdmin(req);
+    const staff = isStaff(req);
+    return (Array.isArray(lista) ? lista : []).map(v => {
+        const { drive_id_vigente, drive_id_archivado, md5: _md5, ...resto } = v || {};
+        const out = { ...resto };
+        if (!staff && out.quien && out.quien_tipo !== 'certificador') out.quien = 'BROKERGY';
+        if (admin) {
+            if (drive_id_archivado) out.link_archivado = `https://drive.google.com/file/d/${drive_id_archivado}/view`;
+            if (drive_id_vigente) out.link_vigente = `https://drive.google.com/file/d/${drive_id_vigente}/view`;
+        }
+        return out;
+    });
+}
+
+/**
  * GET /api/cee-envolvente/:expedienteId/estado-cex?fase=inicial
  *
  * Qué lleva el `.cex` de Drive de esa fase (su SELLO: medidas, quién, cuándo,
@@ -760,7 +805,8 @@ router.get('/:expedienteId/estado-cex', internoOExtSuyo, staffSiOportunidad, asy
             if (vb && !isStaff(req)) delete vb.por;
             vistoBueno = { visto_bueno: vb };
         }
-        res.json({ fase, ...(await cex.estadoDelCex(ctx, fase)), ...vistoBueno });
+        const estado = await cex.estadoDelCex(ctx, fase);
+        res.json({ fase, ...estado, versiones: versionesParaVer(estado.versiones, req), ...vistoBueno });
     } catch (e) {
         console.error('[ceeEnvolvente] estado del .cex:', e.message);
         res.status(e.status || 500).json({ error: e.message });
@@ -1212,7 +1258,7 @@ router.post('/:expedienteId/cex', internoOExtSuyo, staffSiOportunidad, limiteExt
                                     + 'es el generador. Todo lo demás viene de él.');
         const contraste = leerCabecera(r, 'X-Cee-Contraste', {});
 
-        const guardado = await cex.guardarEnDrive(ctx, crudo, fase);
+        const guardado = await cex.guardarEnDrive(ctx, crudo, fase, { seSella: true });
         if (!guardado.ok) {
             // El fichero está escrito pero no ha llegado a su sitio. Se dice: dar
             // por bueno un "generado" que no está en la carpeta es peor que fallar.
@@ -1226,10 +1272,19 @@ router.post('/:expedienteId/cex', internoOExtSuyo, staffSiOportunidad, limiteExt
         // autoconsumo, y la 2.ª medida va con el consumo de la última vez).
         const conFv2 = (ficha.medidas || []).some(m => m.id === 'aerotermia_fv')
             && (ficha.medidas || []).some(m => m.id === 'aerotermia');
+        // La FOTO compacta de lo que lleva (para decir qué cambia en la próxima
+        // versión). Si no sale, se sella igual: solo se pierde el «qué cambió».
+        let foto = null;
+        try {
+            foto = (await cex.loadVersiones()).fotoDelTrabajo({
+                ficha, geometria, zonas: Array.isArray(req.body?.zonas) ? req.body.zonas : null });
+        } catch (e) { console.warn('[ceeEnvolvente] foto de la versión:', e.message); }
+        const quien = quienVersion(req);
         const sellado = await cex.sellar(ctx, fase, {
             huella, bytes: crudo, driveId: guardado.driveId, nombre: guardado.nombre,
             por: 'ventana', autor: req.user?.nombre || req.user?.email || null,
             medidas: ficha.medidas || [], por_calificar: true,
+            version: guardado.version || null, foto, quien: quien.nombre, quien_tipo: quien.tipo,
             motivo: `Generado desde la ventana: sin XML ni PDF${conFv2
                 ? ' y con las placas de la 2.ª medida medidas con el consumo de la última vez' : ''}. `
                 + 'Lo califica CE3X en el PC (cola «por calificar»).',
@@ -1237,6 +1292,19 @@ router.post('/:expedienteId/cex', internoOExtSuyo, staffSiOportunidad, limiteExt
         if (sellado?.visto_bueno_anulado) {
             avisos.push('El visto bueno de BROKERGY que tenía ya no vale: lo generado es otro. Hay que volver a darlo.');
         }
+        // La VERSIÓN (lo pidió Fran el 30/11/2026): «Versión 3 guardada» y lo que
+        // cambia respecto a la 2. El anterior no se pierde: va a OLD con su número.
+        const infoVersion = sellado?.version_info || (guardado.version ? { n: guardado.version.n, cambios: null } : null);
+        if (infoVersion) {
+            const ant = guardado.version?.anterior;
+            const cambios = infoVersion.cambios;
+            avisos.unshift(`Versión ${infoVersion.n} guardada${ant
+                ? `; la ${ant.n} está en OLD${ant.nombre ? ` como «${ant.nombre}»` : ''}` : ''}.`
+                + (ant && Array.isArray(cambios)
+                    ? (cambios.length ? ` Lo que cambia respecto a la ${ant.n}: ${cambios.join(' · ')}.`
+                                      : ` Sin cambios respecto a la ${ant.n}.`) : ''));
+        }
+        for (const a of [...(guardado.avisos_version || []), ...(infoVersion?.aviso ? [infoVersion.aviso] : [])]) avisos.push(a);
         // Una OBRA de la app de certificadores no espera a que alguien lance la
         // cola: se encarga al PC sola y en silencio (lo mismo que hace
         // agenteIa.terminarExt con lo que deja el agente). Calificada, producción
@@ -1270,7 +1338,13 @@ router.post('/:expedienteId/cex', internoOExtSuyo, staffSiOportunidad, limiteExt
             .then(c => { if (!c.ok) console.warn('[ceeEnvolvente] croquis tras el .cex:', c.error); })
             .catch(e => console.warn('[ceeEnvolvente] croquis tras el .cex:', e.message)));
         // `huella`: la receta sellada (el visto bueno de una obra de la app se da sobre ella).
-        res.json({ ...guardado, fase, huella, avisos, contraste, ficha,
+        const { version: _v, avisos_version: _av, ...guardadoSinVersion } = guardado;
+        res.json({ ...guardadoSinVersion, fase, huella, avisos, contraste, ficha,
+                   //: La versión escrita y lo que cambió (para el aviso de la pantalla).
+                   version: infoVersion ? {
+                       n: infoVersion.n, anterior: guardado.version?.anterior?.n || null,
+                       cambios: infoVersion.cambios ?? null,
+                   } : null,
                    version_ce3x: r.headers.get('X-Cee-Version') || ficha.version_ce3x || null,
                    sin_imagenes: imagenesFallidas });
     } catch (e) {
@@ -1328,16 +1402,46 @@ router.post('/leer', internalOnly, upload.single('file'), async (req, res) => {
 // llega es el RESUMEN que compone la ventana, nunca el trabajo entero: el plano
 // de un certificador externo ya lo tiene él delante, así que el guardián de
 // siempre basta (su obra, o 404) y el tope es por cuenta, como el de Gemini.
+//
+// Los TOPES (2026-11-30, `services/asistenteEnvolventeTopes.js`): al certificador
+// de la app, por cuenta y día y por hora, contados en la BD (sobreviven a un
+// reinicio); a todos, el gasto del mes —al externo se le corta, al equipo no—. La
+// frase vacía, sin letras o larga se para ANTES de gastar. La respuesta del
+// externo lleva `cupo` (lo que le queda hoy); la del equipo, no.
 const asistenteEnv = require('../services/asistenteEnvolvente');
+const topesAsis = require('../services/asistenteEnvolventeTopes');
+//: La cuenta del certificador de la app; el equipo interno (sin tope), null.
+const cuentaAsistente = (req) => (req._origenEnvolvente === 'ext' && req.certapp?.cuenta?.id) || null;
+const quienAsistente = (req) => req.certapp?.email || quienEs(req);
+const noPasaAsistente = (res, t) => {
+    if (t.reintentarS) res.set('Retry-After', String(t.reintentarS));
+    return res.status(t.status).json({ error: t.error, code: t.code, ...(t.cupo ? { cupo: t.cupo } : {}),
+                                       ...(t.reintentarS ? { reintentar_en_s: t.reintentarS } : {}) });
+};
 router.post('/:expedienteId/asistente', internoOExtSuyo, staffSiOportunidad, limiteExt('asistente'),
     async (req, res) => {
         const { texto, resumen, reintento } = req.body || {};
-        const r = await asistenteEnv.interpretar({
-            texto, resumen, reintento: reintento || null,
-            quien: req.certapp?.email || quienEs(req), obra: req.params.expedienteId,
-        });
+        const cuentaId = cuentaAsistente(req);
+        const quien = quienAsistente(req), obra = req.params.expedienteId;
+        const mal = topesAsis.frasePrevia(texto);
+        if (mal) {
+            asistenteEnv.apuntarRechazo({ quien, obra, texto, motivo: mal.code });
+            return noPasaAsistente(res, mal);
+        }
+        const turno = await topesAsis.entrar({ tipo: 'texto', cuentaId });
+        if (!turno.ok) {
+            asistenteEnv.apuntarRechazo({ quien, obra, texto, motivo: turno.code });
+            return noPasaAsistente(res, turno);
+        }
+        const r = await asistenteEnv.interpretar({ texto, resumen, reintento: reintento || null, quien, obra });
+        if (r.modelo) {
+            const u = r.uso || {};
+            await topesAsis.apuntar({ reserva: turno.reserva, tipo: 'texto', cuentaId, modelo: r.modelo, costeUsd: r.coste_usd,
+                                      tokensIn: (u.entrada || 0) + (u.cache_lectura || 0) + (u.cache_escritura || 0),
+                                      tokensOut: u.salida || 0 });
+        } else topesAsis.soltar(turno.reserva);   // no ha llegado a Claude: no cuenta
         if (!r.ok) return res.status(r.status || 500).json({ error: r.error });
-        res.json(r);
+        res.json(turno.cupo ? { ...r, cupo: turno.cupo } : r);
     });
 
 // POST /api/cee-envolvente/:expedienteId/asistente/voz  (multipart: `audio`)
@@ -1347,14 +1451,36 @@ router.post('/:expedienteId/asistente', internoOExtSuyo, staffSiOportunidad, lim
 // WhatsApp (Gemini, «literalmente») y se devuelve el TEXTO, que se enseña y se
 // manda después al asistente como si se hubiera escrito. Claude no oye audio.
 const uploadVoz = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024, files: 1 } });
+//: El tope de audios (por cuenta y día / hora, y el gasto del mes) ANTES de leer el
+//: audio; y un audio de más de 8 MB, con su frase, no con un 500.
+const topeVoz = async (req, res, next) => {
+    const turno = await topesAsis.entrar({ tipo: 'voz', cuentaId: cuentaAsistente(req) });
+    if (!turno.ok) {
+        asistenteEnv.apuntarRechazo({ quien: quienAsistente(req), obra: req.params.expedienteId, tipo: 'voz',
+                                      motivo: turno.code });
+        return noPasaAsistente(res, turno);
+    }
+    req._turnoVoz = turno;
+    next();
+};
+const leerVoz = (req, res, next) => uploadVoz.single('audio')(req, res, (err) => {
+    if (!err) return next();
+    topesAsis.soltar(req._turnoVoz?.reserva);
+    if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(413).json({ code: 'AUDIO_LARGO',
+            error: 'El audio es demasiado largo (como mucho 8 MB, unos minutos). Graba frases más cortas, una cosa cada vez.' });
+    }
+    return res.status(400).json({ error: `No se ha podido leer el audio: ${err.message}` });
+});
 router.post('/:expedienteId/asistente/voz', internoOExtSuyo, staffSiOportunidad, limiteExt('asistente_voz'),
-    uploadVoz.single('audio'), async (req, res) => {
+    topeVoz, leerVoz, async (req, res) => {
+        const turno = req._turnoVoz;
         const f = req.file;
-        if (!f?.buffer?.length) return res.status(400).json({ error: 'No ha llegado el audio.' });
+        if (!f?.buffer?.length) { topesAsis.soltar(turno.reserva); return res.status(400).json({ error: 'No ha llegado el audio.' }); }
         const mime = String(f.mimetype || '').split(';')[0];
-        if (!/^audio\//.test(mime)) return res.status(400).json({ error: 'Eso no es un audio.' });
+        if (!/^audio\//.test(mime)) { topesAsis.soltar(turno.reserva); return res.status(400).json({ error: 'Eso no es un audio.' }); }
         try {
-            const { llamarGemini } = require('../services/placaOcrService');
+            const { llamarGemini, GEMINI_MODEL } = require('../services/placaOcrService');
             const r = await llamarGemini([{ buffer: f.buffer, mimeType: mime }], {
                 prompt: 'Transcribe literalmente este audio en español. Habla de la envolvente de una vivienda: '
                     + 'paredes como FBE1 o MBN2, ventanas V1, V2…, marcos de PVC, madera o aluminio. '
@@ -1363,9 +1489,14 @@ router.post('/:expedienteId/asistente/voz', internoOExtSuyo, staffSiOportunidad,
                 etiqueta: 'asistente-envolvente-voz', maxTokens: 1024,
             });
             const texto = String(r?.transcripcion || '').trim();
+            // Gemini ya ha contestado: el audio cuenta (su coste es de Gemini, no de la
+            // llave de Claude, y va a 0 en el gasto del mes).
+            await topesAsis.apuntar({ reserva: turno.reserva, tipo: 'voz', cuentaId: cuentaAsistente(req),
+                                      modelo: GEMINI_MODEL || 'gemini' });
             if (!texto) return res.status(502).json({ error: 'No se ha entendido nada en el audio.' });
-            res.json({ texto });
+            res.json(turno.cupo ? { texto, cupo: turno.cupo } : { texto });
         } catch (e) {
+            topesAsis.soltar(turno.reserva);
             console.error('[ceeEnvolvente] asistente/voz:', e.message);
             res.status(502).json({ error: `No se ha podido transcribir: ${e.message}` });
         }

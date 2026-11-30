@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { ArrowRightLeft, Camera, Check, ChevronDown, ChevronRight, CircleAlert, Copy, Minus, Pencil,
+         Plus, Trash2, X } from 'lucide-react';
 import { api } from '../logic/apiEnvolvente';
 import axios from 'axios';
 import { TIPOS_PARED, nuevoUid, nombreHueco, SUFIJO_CAMBIA } from '../logic/usePlanoEnvolvente';
@@ -9,6 +11,7 @@ import { MARCOS, VIDRIOS, carpinteriaDe, desdeLaFoto, rotuloMarco, rotuloVidrio 
     from '../logic/ventanasVivienda';
 import { ATAJOS_PARED, EVENTO_ABRIR_ASISTENTE, accionDeTecla, paredVecina } from '../logic/atajosPared';
 import { FotosCerramiento } from './FotosCerramiento';
+import { Glifo } from './Glifo';
 import { LecturaFotoModal } from './LecturaFotoModal';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -51,78 +54,11 @@ export function PanelPared({ plano, transmitancias, expedienteId,
     const ir = onIrAPared || setSel;
 
     //: REVISAR CON EL TECLADO (`logic/atajosPared.js`): Intro, ← →, V, P, Supr
-    //: y A. El oyente se pone UNA vez y lee lo último por la referencia: con el
-    //: plano en las dependencias se quitaría y pondría en cada pintado.
-    const ultimo = useRef({ plano, ir });
-    useEffect(() => { ultimo.current = { plano, ir }; });
-    useEffect(() => {
-        const alPulsar = (e) => {
-            const accion = accionDeTecla(e);
-            if (!accion) return;
-            // La ventana de la envolvente no se desmonta: se ESCONDE. Con otra
-            // pestaña delante, este panel no se ve y la tecla no es suya.
-            if (!caja.current || caja.current.offsetParent === null) return;
-            const { plano: p, ir: irA } = ultimo.current;
-            if (accion === 'asistente') {
-                window.dispatchEvent(new Event(EVENTO_ABRIR_ASISTENTE));
-                e.preventDefault();
-                return;
-            }
-            if (accion === 'siguiente' || accion === 'anterior') {
-                const id = paredVecina(p.muros, p.sel, accion === 'siguiente' ? 1 : -1, p.esFuera, p.plantas);
-                if (id) { irA(id); e.preventDefault(); }
-                return;
-            }
-            const muro = p.sel ? p.muros[p.sel] : null;
-            if (!muro || p.esFuera(muro)) return;
-            if (accion === 'revisada') {
-                p.marcaRevisada(muro.id, true);
-                const sig = p.siguientePorMirar(muro.id);
-                if (sig) irA(sig);
-            } else if (accion === 'ventana' || accion === 'puerta') {
-                if (p.anadeHuecoA) p.anadeHuecoA(muro.id, accion);
-                else p.ponHuecos(muro.id, accion, (muro.huecos || []).filter(h => h.tipo === accion).length + 1);
-            } else if (accion === 'quitar') {
-                const n = (muro.huecos || []).length;
-                if (!n) return;
-                p.quitaHueco(muro.id, n - 1);
-            }
-            e.preventDefault();
-        };
-        window.addEventListener('keydown', alPulsar);
-        return () => window.removeEventListener('keydown', alPulsar);
-    }, []);
+    //: y A. Lo pone `useAtajosPared`, que usa también la vista sencilla.
+    useAtajosPared({ plano, ir, caja });
 
-    /**
-     * Aplica lo leído Y deja SEÑALADO en la foto dónde cae cada hueco.
-     *
-     * El modelo ya ha mirado dónde está cada ventana (`box`), así que atarlas a
-     * mano después sería repetir un trabajo hecho. Se fija el `uid` ANTES de
-     * crearlas —si naciera dentro del hook no habría forma de saber cuál le tocó
-     * a cada caja— y las marcas se escriben en la foto, no en el plano.
-     *
-     * Un fallo al guardar las marcas NO deshace los huecos: lo que se ha pedido
-     * es meterlos en la pared; la marca es la comodidad de encima.
-     */
-    async function aplicarLeidos(leidos, { reemplaza = false } = {}) {
-        const conUid = leidos.map(l => ({ ...l, uid: l.uid || nuevoUid() }));
-        aplicaHuecosLeidos(m.id, conUid, { de: `la foto de ${nombreDe(m)}`, reemplaza });
-
-        const driveId = propuesta?.driveId;
-        const marcas = conUid.filter(l => l.box).map(l => ({ uid: l.uid, box: l.box, de: 'lectura' }));
-        if (driveId && marcas.length && expedienteId) {
-            try {
-                await axios.put(api(expedienteId, 'fotos/marcas'), {
-                    clave: m.id, drive_id: driveId, marcas,
-                    // FUNDIR: esta lectura solo sabe de los huecos que acaba de
-                    // proponer. Las marcas que el certificador puso a mano en
-                    // otros huecos de la misma foto se conservan.
-                    fundir: true,
-                });
-            } catch { /* la marca es la comodidad; los huecos ya están puestos */ }
-        }
-        setPropuesta(null);
-    }
+    //: Lo leído de una foto, revisado en su popup y aplicado a la pared.
+    const lectura = useLecturaFoto({ plano, m, expedienteId, propuesta, setPropuesta });
 
     // SIN PARED: la columna no se esconde —el plano cambiaría de ancho al pulsar
     // una pared y se perdería el encuadre—, pero tampoco se queda con una frase
@@ -350,23 +286,110 @@ export function PanelPared({ plano, transmitancias, expedienteId,
                     onLeido={(l, driveId) => setPropuesta({ ambito: 'pared', l, driveId })} />
             )}
 
-            {propuesta && (
-                <LecturaFotoModal
-                    lectura={propuesta.l}
-                    pared={m}
-                    hueco={propuesta.hueco}
-                    onCerrar={() => setPropuesta(null)}
-                    onAplicar={(x) => {
-                        if (propuesta.ambito === 'hueco') {
-                            anotaLecturaHueco(m.id, propuesta.hueco?.uid, x);
-                            setPropuesta(null);
-                        } else {
-                            aplicarLeidos(x);
-                        }
-                    }}
-                    onReemplazar={(x) => aplicarLeidos(x, { reemplaza: true })} />
-            )}
+            {lectura}
         </Caja>
+    );
+}
+
+/**
+ * Los ATAJOS de teclado de la pared (`logic/atajosPared.js`): Intro, ← →, V,
+ * P, Supr y A. El oyente se pone UNA vez y lee lo último por la referencia: con
+ * el plano en las dependencias se quitaría y pondría en cada pintado. `caja` es
+ * el panel que los recibe: si no se ve (otra pestaña delante), la tecla no es
+ * suya. Lo usan el panel de la vista completa y el de la sencilla.
+ */
+export function useAtajosPared({ plano, ir, caja }) {
+    const ultimo = useRef({ plano, ir });
+    useEffect(() => { ultimo.current = { plano, ir }; });
+    useEffect(() => {
+        const alPulsar = (e) => {
+            const accion = accionDeTecla(e);
+            if (!accion) return;
+            // La ventana de la envolvente no se desmonta: se ESCONDE. Con otra
+            // pestaña delante, este panel no se ve y la tecla no es suya.
+            if (!caja.current || caja.current.offsetParent === null) return;
+            const { plano: p, ir: irA } = ultimo.current;
+            if (accion === 'asistente') {
+                window.dispatchEvent(new Event(EVENTO_ABRIR_ASISTENTE));
+                e.preventDefault();
+                return;
+            }
+            if (accion === 'siguiente' || accion === 'anterior') {
+                const id = paredVecina(p.muros, p.sel, accion === 'siguiente' ? 1 : -1, p.esFuera, p.plantas);
+                if (id) { irA(id); e.preventDefault(); }
+                return;
+            }
+            const muro = p.sel ? p.muros[p.sel] : null;
+            if (!muro || p.esFuera(muro)) return;
+            if (accion === 'revisada') {
+                p.marcaRevisada(muro.id, true);
+                const sig = p.siguientePorMirar(muro.id);
+                if (sig) irA(sig);
+            } else if (accion === 'ventana' || accion === 'puerta') {
+                if (p.anadeHuecoA) p.anadeHuecoA(muro.id, accion);
+                else p.ponHuecos(muro.id, accion, (muro.huecos || []).filter(h => h.tipo === accion).length + 1);
+            } else if (accion === 'quitar') {
+                const n = (muro.huecos || []).length;
+                if (!n) return;
+                p.quitaHueco(muro.id, n - 1);
+            }
+            e.preventDefault();
+        };
+        window.addEventListener('keydown', alPulsar);
+        return () => window.removeEventListener('keydown', alPulsar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
+}
+
+/**
+ * Lo leído de una FOTO (de la pared o de un hueco), con su popup de revisión.
+ * Devuelve el popup para pintarlo donde quiera quien lo usa.
+ *
+ * Aplica lo leído Y deja SEÑALADO en la foto dónde cae cada hueco: el modelo ya
+ * ha mirado dónde está cada ventana (`box`), así que atarlas a mano después
+ * sería repetir un trabajo hecho. Se fija el `uid` ANTES de crearlas —si
+ * naciera dentro del hook no habría forma de saber cuál le tocó a cada caja— y
+ * las marcas se escriben en la foto, no en el plano. Un fallo al guardar las
+ * marcas NO deshace los huecos: lo que se ha pedido es meterlos en la pared; la
+ * marca es la comodidad de encima.
+ */
+function useLecturaFoto({ plano, m, expedienteId, propuesta, setPropuesta }) {
+    const { aplicaHuecosLeidos, anotaLecturaHueco, nombreDe } = plano;
+    async function aplicarLeidos(leidos, { reemplaza = false } = {}) {
+        const conUid = leidos.map(l => ({ ...l, uid: l.uid || nuevoUid() }));
+        aplicaHuecosLeidos(m.id, conUid, { de: `la foto de ${nombreDe(m)}`, reemplaza });
+
+        const driveId = propuesta?.driveId;
+        const marcas = conUid.filter(l => l.box).map(l => ({ uid: l.uid, box: l.box, de: 'lectura' }));
+        if (driveId && marcas.length && expedienteId) {
+            try {
+                await axios.put(api(expedienteId, 'fotos/marcas'), {
+                    clave: m.id, drive_id: driveId, marcas,
+                    // FUNDIR: esta lectura solo sabe de los huecos que acaba de
+                    // proponer. Las marcas que el certificador puso a mano en
+                    // otros huecos de la misma foto se conservan.
+                    fundir: true,
+                });
+            } catch { /* la marca es la comodidad; los huecos ya están puestos */ }
+        }
+        setPropuesta(null);
+    }
+    if (!propuesta || !m) return null;
+    return (
+        <LecturaFotoModal
+            lectura={propuesta.l}
+            pared={m}
+            hueco={propuesta.hueco}
+            onCerrar={() => setPropuesta(null)}
+            onAplicar={(x) => {
+                if (propuesta.ambito === 'hueco') {
+                    anotaLecturaHueco(m.id, propuesta.hueco?.uid, x);
+                    setPropuesta(null);
+                } else {
+                    aplicarLeidos(x);
+                }
+            }}
+            onReemplazar={(x) => aplicarLeidos(x, { reemplaza: true })} />
     );
 }
 
@@ -698,11 +721,11 @@ function Contador({ etiqueta, n, onCambio, nota }) {
             <div className="flex items-center overflow-hidden rounded-lg border border-white/10">
                 <button onClick={() => onCambio(Math.max(0, n - 1))}
                         className="bg-white/[0.04] px-3.5 py-2 text-[15px] font-bold
-                                   hover:bg-brand hover:text-black">−</button>
+                                   hover:bg-brand hover:text-black" aria-label="Uno menos"><Minus size={15} aria-hidden="true" /></button>
                 <span className="min-w-[32px] text-center text-sm font-bold tabular-nums">{n}</span>
                 <button onClick={() => onCambio(n + 1)}
                         className="bg-white/[0.04] px-3.5 py-2 text-[15px] font-bold
-                                   hover:bg-brand hover:text-black">+</button>
+                                   hover:bg-brand hover:text-black" aria-label="Uno más"><Plus size={15} aria-hidden="true" /></button>
             </div>
             {nota && (
                 <span className="ml-auto text-[10.5px] tabular-nums text-white/30">{nota}</span>
@@ -751,7 +774,7 @@ function m2Hueco(huecos) {
 
 export function Hueco({ h, onCambio, onCambia, onDuplica, onQuita, onConfirma, defecto,
                 expedienteId, paredId, cerramiento, muro, nombreDe, onLeido,
-                destinos = [], onMuda }) {
+                destinos = [], onMuda, rotulo = null, sencilla = false }) {
     const [verFoto, setVerFoto] = useState(false);
     //: El selector de pared, detrás de su icono. Va plegado por el mismo motivo
     //: que la carpintería: mover un hueco es la excepción, y un desplegable
@@ -762,6 +785,28 @@ export function Hueco({ h, onCambio, onCambia, onDuplica, onQuita, onConfirma, d
     //: línea; abierto son tres controles. En una fachada con seis ventanas,
     //: seis editores abiertos son un muro que esconde las medidas.
     const [editar, setEditar] = useState(false);
+    //: La VISTA SENCILLA lee la misma tarjeta de otra forma (nombre de persona,
+    //: carpintería en palabras, iconos con nombre, «Se cambia en la reforma»
+    //: como interruptor): mismas funciones y mismo estado, otro pintado.
+    if (sencilla) {
+        return (
+            <TarjetaHuecoSencilla
+                h={h} rotulo={rotulo} defecto={defecto} onCambio={onCambio} onCambia={onCambia}
+                onDuplica={onDuplica} onQuita={onQuita} onConfirma={onConfirma}
+                destinos={destinos} onMuda={onMuda}
+                verFoto={verFoto} setVerFoto={setVerFoto} mover={mover} setMover={setMover}
+                editar={editar} setEditar={setEditar}
+                foto={expedienteId && h.uid ? (
+                    <FotosCerramiento
+                        expedienteId={expedienteId} clave={`${paredId}/${h.uid}`}
+                        titulo={`Foto de ${rotulo || h.nombre || 'este hueco'}`}
+                        ambito="hueco" compacto
+                        contexto={{ nombre: h.nombre, cerramiento }}
+                        muro={muro} nombreDe={nombreDe} hueco={h}
+                        onLeido={onLeido} />
+                ) : null} />
+        );
+    }
     const borde = { medido: 'border-l-emerald-400', dudoso: 'border-l-amber-400' }[h.estado]
         || 'border-l-white/25';
     const tono = { medido: 'text-emerald-400', dudoso: 'text-amber-400' }[h.estado]
@@ -775,8 +820,9 @@ export function Hueco({ h, onCambio, onCambia, onDuplica, onQuita, onConfirma, d
                 de la tarjeta. Ahora, si no cabe, los iconos bajan a su renglón
                 en vez de desbordar. */}
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <span className={`text-[11px] font-bold uppercase tracking-[0.06em] ${tono}`}>
-                    {h.tipo}
+                <span className={rotulo ? `text-[13px] font-bold ${tono}`
+                                        : `text-[11px] font-bold uppercase tracking-[0.06em] ${tono}`}>
+                    {rotulo || h.tipo}
                 </span>
                 <input
                     value={h.nombre || ''}
@@ -798,7 +844,7 @@ export function Hueco({ h, onCambio, onCambia, onDuplica, onQuita, onConfirma, d
                             ${h.cambia
                                 ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
                                 : 'border-white/10 text-white/30 hover:border-white/25 hover:text-white/60'}`}>
-                    {h.cambia ? '✓ cambia' : 'cambia'}
+                    {h.cambia ? <><Check size={10} aria-hidden="true" className="mr-0.5 inline align-[-1px]" />cambia</> : 'cambia'}
                 </button>
                 {/* El LÁPIZ: abre el marco, el vidrio y la persiana de ESTE
                     hueco. Va como icono y no como texto porque en la fila no
@@ -810,7 +856,7 @@ export function Hueco({ h, onCambio, onCambia, onDuplica, onQuita, onConfirma, d
                             pressed={editar}
                             etiqueta="editar la carpintería de este hueco"
                             title={editar ? 'Cerrar' : 'Marco, vidrio, % de marco y persiana de este hueco'}>
-                    ✎
+                    <Pencil size={13} aria-hidden="true" />
                 </IconoBoton>
                 {/* Su FOTO. Va plegada tras un icono y no abierta: en una fachada
                     con seis ventanas, seis bloques de fotos abiertos son un muro
@@ -836,7 +882,7 @@ export function Hueco({ h, onCambio, onCambia, onDuplica, onQuita, onConfirma, d
                 {/* Duplicar, al lado de la medida que se acaba de teclear: tres
                     ventanas iguales es el caso normal. */}
                 <IconoBoton onClick={onDuplica} etiqueta="duplicar este hueco"
-                            title="Otra igual, con estas medidas">⧉</IconoBoton>
+                            title="Otra igual, con estas medidas"><Copy size={13} aria-hidden="true" /></IconoBoton>
                 {/* MOVERLA a otra pared. Con las dos plantas a la vista es fácil
                     meter la ventana en la fachada de al lado, y hasta ahora la
                     única salida era quitarla y volver a teclear sus medidas en
@@ -845,10 +891,10 @@ export function Hueco({ h, onCambio, onCambia, onDuplica, onQuita, onConfirma, d
                     <IconoBoton activo={mover} pressed={mover}
                                 onClick={() => setMover(v => !v)}
                                 etiqueta="mover este hueco a otra pared"
-                                title={mover ? 'Cerrar' : 'Moverlo a otra pared'}>⇄</IconoBoton>
+                                title={mover ? 'Cerrar' : 'Moverlo a otra pared'}><ArrowRightLeft size={13} aria-hidden="true" /></IconoBoton>
                 )}
                 <IconoBoton onClick={onQuita} etiqueta="quitar este hueco" peligro
-                            title="Quitar este hueco">✕</IconoBoton>
+                            title="Quitar este hueco"><X size={14} aria-hidden="true" /></IconoBoton>
                 </span>
             </div>
             <div className="flex items-center gap-1.5">
@@ -869,7 +915,7 @@ export function Hueco({ h, onCambio, onCambia, onDuplica, onQuita, onConfirma, d
                                        px-2 py-1 text-[10.5px] font-black uppercase
                                        tracking-wider text-emerald-300
                                        hover:bg-emerald-400/15">
-                        ✓ Ok
+                        <Check size={11} aria-hidden="true" className="mr-0.5 inline align-[-1px]" />Ok
                     </button>
                 )}
             </div>
@@ -918,6 +964,136 @@ export function Hueco({ h, onCambio, onCambia, onDuplica, onQuita, onConfirma, d
                     onLeido={onLeido} />
             )}
         </div>
+    );
+}
+
+/**
+ * La tarjeta de un hueco en la VISTA SENCILLA: «Ventana 1» (V1 en pequeño), sus
+ * medidas, la carpintería en palabras (pulsarla abre su editor), «Dar por
+ * buena» si la medida es estimada, acciones con icono y nombre, «Se cambia en
+ * la reforma» como interruptor y el porqué de la IA plegado. El estado (foto,
+ * mover, editar) es el de `Hueco`: esto solo pinta.
+ */
+function TarjetaHuecoSencilla({ h, rotulo, defecto, onCambio, onCambia, onDuplica, onQuita,
+                               onConfirma, destinos, onMuda, verFoto, setVerFoto, mover,
+                               setMover, editar, setEditar, foto }) {
+    const dudoso = h.estado !== 'medido';
+    const esPuerta = h.tipo === 'puerta';
+    const borde = dudoso ? 'border-l-amber-400' : 'border-l-emerald-400';
+    const accion = 'grid h-8 w-8 shrink-0 place-items-center rounded-md transition '
+        + 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand ';
+    const neutra = `${accion} text-white/55 hover:bg-white/[0.07] hover:text-brand`;
+    const encendida = `${accion} bg-brand/15 text-brand`;
+    return (
+        <div className={`flex flex-col gap-2 rounded-lg border border-white/[0.08] border-l-[3px] ${borde}
+                         bg-white/[0.02] px-3 py-2.5`}>
+            <div className="flex items-center gap-2">
+                <span className="text-[15px] font-semibold text-white">
+                    {rotulo || (esPuerta ? 'Puerta' : 'Ventana')}
+                </span>
+                <code className="text-[12px] text-white/45" title="El nombre que va al certificado">
+                    {nombreHueco(h)}
+                </code>
+                <span className="ml-auto flex shrink-0 items-center">
+                    {foto && (
+                        <button type="button" onClick={() => setVerFoto(v => !v)} aria-pressed={verFoto}
+                                title={verFoto ? 'Cerrar la foto' : 'Su foto'} aria-label="Su foto"
+                                className={verFoto || h.lectura ? encendida : neutra}>
+                            <Camera size={16} aria-hidden="true" />
+                        </button>
+                    )}
+                    <button type="button" onClick={onDuplica} title="Duplicar: otra igual, con estas medidas"
+                            aria-label="Duplicar" className={neutra}>
+                        <Copy size={16} aria-hidden="true" />
+                    </button>
+                    {!!destinos.length && onMuda && (
+                        <button type="button" onClick={() => setMover(v => !v)} aria-pressed={mover}
+                                title="Pasarla a otra pared" aria-label="Pasar a otra pared"
+                                className={mover ? encendida : neutra}>
+                            <ArrowRightLeft size={16} aria-hidden="true" />
+                        </button>
+                    )}
+                    <button type="button" onClick={onQuita} title="Quitarla" aria-label="Quitar"
+                            className={`${accion} text-white/55 hover:bg-red-500/15 hover:text-red-400`}>
+                        <Trash2 size={16} aria-hidden="true" />
+                    </button>
+                </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+                <Medida v={h.ancho} onCambio={v => onCambio('ancho', v)} etiqueta="ancho" />
+                <span className="text-[13px] text-white/40">×</span>
+                <Medida v={h.alto} onCambio={v => onCambio('alto', v)} etiqueta="alto" />
+                <span className="text-[13px] text-white/45">m</span>
+                <span className="ml-auto text-[12px] text-white/40">ancho × alto</span>
+            </div>
+
+            {dudoso && (
+                <div className="flex items-center gap-2 rounded-md bg-amber-400/10 px-2 py-1.5">
+                    <CircleAlert size={14} aria-hidden="true" className="shrink-0 text-amber-400" />
+                    <span className="min-w-0 flex-1 text-[12px] leading-snug text-amber-300">
+                        Medida estimada, sin comprobar
+                    </span>
+                    <button type="button" onClick={onConfirma} title="Dar esta medida por buena"
+                            className="inline-flex h-8 shrink-0 items-center gap-1 rounded-md border border-emerald-400/50
+                                       px-2.5 text-[12px] font-semibold text-emerald-300 hover:bg-emerald-400/15">
+                        <Check size={14} aria-hidden="true" />Dar por buena
+                    </button>
+                </div>
+            )}
+
+            <Carpinteria h={h} defecto={defecto} onCambio={onCambio} abierto={editar}
+                         onAbrir={setEditar} sencilla />
+
+            <label className="flex cursor-pointer items-center justify-between gap-2">
+                <span className="text-[13px] text-white/75">Se cambia en la reforma</span>
+                <Interruptor activo={!!h.cambia} onCambio={() => onCambia?.(!h.cambia)}
+                             etiqueta="Se cambia en la reforma" />
+            </label>
+
+            {mover && !!destinos.length && (
+                <MoverAOtraPared destinos={destinos}
+                                 onMuda={(d) => { setMover(false); onMuda(d); }} />
+            )}
+
+            {h.lectura && (
+                <span className="text-[12px] leading-snug text-white/55">
+                    Su foto: {[h.lectura.apertura,
+                               h.lectura.hojas && `${h.lectura.hojas} hojas`,
+                               h.lectura.reja === true && 'con reja',
+                               h.lectura.estado,
+                              ].filter(Boolean).join(' · ') || 'leída'}
+                </span>
+            )}
+
+            {h.por_que && (
+                <details className="group">
+                    <summary className="flex cursor-pointer list-none items-center gap-1 text-[12px]
+                                        text-white/50 hover:text-white/80">
+                        <ChevronRight size={14} aria-hidden="true"
+                                      className="transition-transform group-open:rotate-90" />
+                        Por qué
+                    </summary>
+                    <p className="mt-1 pl-5 text-[12px] leading-snug text-white/50">{h.por_que}</p>
+                </details>
+            )}
+
+            {verFoto && foto}
+        </div>
+    );
+}
+
+/** Un interruptor de sí o no, del tamaño de un control (vista sencilla). */
+function Interruptor({ activo, onCambio, etiqueta }) {
+    return (
+        <button type="button" role="switch" aria-checked={activo} aria-label={etiqueta}
+                onClick={onCambio}
+                className={`relative h-6 w-10 shrink-0 rounded-full border transition-colors
+                            focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand
+                    ${activo ? 'border-brand bg-brand' : 'border-white/20 bg-white/[0.08]'}`}>
+            <span className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-all
+                              ${activo ? 'left-[18px]' : 'left-0.5'}`} />
+        </button>
     );
 }
 
@@ -985,7 +1161,7 @@ const fmtPct = n => String(Number(n)).replace('.', ',');
  * vivienda cambian con ella todos los huecos que no hayan dicho lo contrario;
  * si aquí se guardara una copia, cambiar la vivienda no movería ninguno.
  */
-function Carpinteria({ h, defecto, onCambio, abierto, onAbrir }) {
+function Carpinteria({ h, defecto, onCambio, abierto, onAbrir, sencilla = false }) {
     const esPuerta = h.tipo === 'puerta';
     const esLucernario = h.tipo === 'lucernario';
     const c = carpinteriaDe(h, defecto);
@@ -1007,10 +1183,29 @@ function Carpinteria({ h, defecto, onCambio, abierto, onAbrir }) {
 
     return (
         <div className="flex flex-col gap-1">
+            {sencilla ? (
+                // En palabras, como se diría: «PVC · vidrio doble · con persiana».
+                <button type="button" onClick={() => setAbierto(a => !a)} aria-expanded={abierto}
+                        title={abierto ? 'Cerrar' : 'Cambiar el marco, el vidrio o la persiana'}
+                        className={`flex min-h-8 items-center gap-2 rounded-md border px-2 py-1 text-left
+                                    text-[13px] leading-snug transition
+                            ${abierto ? 'border-brand/60 bg-brand/10' : 'border-white/10 hover:border-white/30'}
+                            ${propio ? 'text-brand' : 'text-white/75'}`}>
+                    <span className="min-w-0 flex-1">
+                        {[rotuloMarco(marco),
+                          opaca ? 'opaca' : `vidrio ${String(rotuloVidrio(v) || '').toLowerCase()}`,
+                          !esLucernario && (persiana ? 'con persiana' : 'sin persiana'),
+                         ].filter(Boolean).join(' · ')}
+                        {propio ? <span className="text-white/45"> · solo esta</span> : null}
+                    </span>
+                    <Pencil size={14} aria-hidden="true" className="shrink-0 text-white/45" />
+                </button>
+            ) : (
             <button onClick={() => setAbierto(a => !a)}
                     className={`text-left text-[10.5px] leading-snug
                         ${propio ? 'text-brand/85' : 'text-white/35'} hover:text-white/70`}>
-                {abierto ? '▾ ' : '▸ '}
+                {abierto ? <ChevronDown size={11} aria-hidden="true" className="mr-0.5 inline align-[-1px]" />
+                         : <ChevronRight size={11} aria-hidden="true" className="mr-0.5 inline align-[-1px]" />}
                 {[opaca ? 'Opaca, sin vidrio' : rotuloVidrio(v),
                   rotuloMarco(marco),
                   `${fmtPct(porc)} % de marco`,
@@ -1018,6 +1213,7 @@ function Carpinteria({ h, defecto, onCambio, abierto, onAbrir }) {
                  ].filter(Boolean).join(' · ')}
                 {propio ? ' · solo esta' : ''}
             </button>
+            )}
             {abierto && (
                 <div className="flex flex-wrap items-center gap-1.5 pb-0.5">
                     {/* Vidrio y marco, también en una PUERTA: la de entrada es de
@@ -1066,7 +1262,8 @@ function Carpinteria({ h, defecto, onCambio, abierto, onAbrir }) {
                                 className={`rounded-md border px-2 py-1 text-[10.5px] font-bold
                                     ${persiana ? 'border-brand/60 bg-brand/10 text-brand'
                                                : 'border-white/12 text-white/45'}`}>
-                            {persiana ? '✓ persiana' : 'sin persiana'}
+                            {persiana ? <><Check size={11} aria-hidden="true" className="mr-0.5 inline align-[-1px]" />persiana</>
+                                      : 'sin persiana'}
                         </button>
                     )}
                     {propio && (
@@ -1203,7 +1400,7 @@ function Actuacion({ cambia, onCambio }) {
                 </Opcion>
                 <Opcion activa={cambia} onClick={() => onCambio(true)}
                         title="Se mejora su aislamiento: en CE3X sale con «- CAMBIA» detrás">
-                    Se aísla → CAMBIA
+                    Se aísla <Glifo g="→" size={12} /> CAMBIA
                 </Opcion>
             </div>
         </div>
@@ -1263,7 +1460,8 @@ function Marca({ dibujada, antes, onDeshacer }) {
         <span className="flex items-center gap-1.5 rounded-md border border-amber-400/40
                          bg-amber-400/10 px-2 py-1 text-[10px] font-bold uppercase
                          tracking-wider text-amber-300">
-            {dibujada ? '✎ dibujada' : '✎ movida'}
+            <Pencil size={11} aria-hidden="true" />
+            {dibujada ? 'dibujada' : 'movida'}
             {!dibujada && antes ? (
                 <span className="font-normal normal-case tracking-normal text-amber-200/70">
                     Catastro: {fmt(antes)} m
@@ -1272,7 +1470,8 @@ function Marca({ dibujada, antes, onDeshacer }) {
             <button onClick={onDeshacer}
                     title={dibujada ? 'Borrar esta pared'
                                     : 'Devolverla a donde la puso Catastro'}
-                    className="text-amber-200/60 hover:text-amber-100">✕</button>
+                    aria-label={dibujada ? 'Borrar esta pared' : 'Devolverla a donde la puso Catastro'}
+                    className="text-amber-200/60 hover:text-amber-100"><X size={12} aria-hidden="true" /></button>
         </span>
     );
 }
@@ -1288,10 +1487,11 @@ function Marca({ dibujada, antes, onDeshacer }) {
  *
  * Vaciarlo no escribe nada: una ventana siempre mide algo.
  */
-function Medida({ v, onCambio }) {
+function Medida({ v, onCambio, etiqueta }) {
     return (
         <CampoDecimal
             valor={v} onCambio={onCambio} size={5}
+            {...(etiqueta ? { 'aria-label': etiqueta } : {})}
             className="w-[58px] rounded-md border border-white/10 bg-white/[0.03]
                        px-1.5 py-1 text-[12.5px] font-semibold tabular-nums" />
     );
@@ -1423,3 +1623,231 @@ function Atajos() {
 const fmt = n => (Number(n) || 0).toFixed(2).replace('.', ',');
 
 export default PanelPared;
+
+// ─────────────────────────────────────────────────────────────────────────────
+// La FICHA de la pared en la VISTA SENCILLA (views/EnvolventeSencilla.jsx).
+//
+// REGLA — al elegir una pared, el panel enseña EN ESTE ORDEN: nombre y medidas
+// · «Da a» (Calle / Vecino / Local) · sus ventanas y puertas · fotos de la
+// pared · y, PLEGADO en «Más opciones», lo de siempre: U, reforma, pilares,
+// rumbo, apartarla, renombrar (docs/conocimiento/envolvente-ce3x/
+// la-vista-sencilla-para-retocar.md). Son las MISMAS piezas y las MISMAS
+// funciones del plano que el panel de la vista completa: solo cambia el orden y
+// lo que va plegado.
+// ─────────────────────────────────────────────────────────────────────────────
+
+//: «Da a», dicho como lo diría quien está delante de la casa.
+const DA_A = { FACHADA: 'Calle', MEDIANERA: 'Vecino', PARTICION_VERTICAL: 'Local' };
+
+export function FichaParedSencilla({ plano, transmitancias, expedienteId, carpinteriaDefecto,
+                                     nombreHumano, rotuloHueco, rumboEnPalabras = {},
+                                     colorTipo = {}, plantaNombre = null }) {
+    const { muros, sel, entrada, esMedianera, esParticion, esFuera, esDibujada,
+            tipoDe, nombreDe, cambiaHueco, duplicaHueco, quitaHueco, marcaComoParticion,
+            marcaCambia, marcaHuecoCambia, confirmaHueco, confirmaPared, muevePared,
+            borraPared, apartaDeLaEnvolvente, reclasifica, renombra, ponU, orienta,
+            ponPilares, rumboDe, necesitaRumbo, rumbosDe, mudaHueco, destinosDeHueco,
+            anadeHuecoA } = plano;
+    const m = sel ? muros[sel] : null;
+    const [propuesta, setPropuesta] = useState(null);
+    const [mas, setMas] = useState(false);
+    const lectura = useLecturaFoto({ plano, m, expedienteId, propuesta, setPropuesta });
+    if (!m) return null;
+
+    const fuera = esFuera(m);
+    const tipo = tipoDe(m);
+    const huecos = m.huecos || [];
+    const rumbo = rumboDe(m);
+    const humano = nombreHumano ? nombreHumano(m) : nombreDe(m);
+    const codigo = nombreDe(m);
+    const chocaConHuecos = tipo !== 'FACHADA' && huecos.length > 0;
+    const dudosos = huecos.some(h => h.estado !== 'medido');
+
+    return (
+        <div className="flex flex-col gap-4">
+            {/* 1 · Nombre y medidas. */}
+            <div className="flex flex-col gap-1">
+                <div className="flex items-baseline gap-2">
+                    <span className="h-2.5 w-2.5 shrink-0 self-center rounded-full"
+                          style={{ background: fuera ? 'var(--text-muted)' : colorTipo[tipo] }} />
+                    <h2 className="min-w-0 flex-1 truncate text-[18px] font-bold text-white">{humano}</h2>
+                    <code className="shrink-0 text-[12px] text-white/45" title="El nombre que va al .cex">{codigo}</code>
+                </div>
+                <p className="text-[13px] tabular-nums text-white/60">
+                    {[plantaNombre, `${fmt(m.largo)} m`, `${fmt(m.superficie)} m²`,
+                      rumbo ? `da al ${rumboEnPalabras[rumbo] || rumbo}` : null].filter(Boolean).join(' · ')}
+                </p>
+                {m.id === entrada && (
+                    <p className="text-[13px] font-semibold text-brand">Por aquí se entra a la vivienda</p>
+                )}
+            </div>
+
+            {fuera ? (
+                <Apartada propia={!!m.excluida} huecos={huecos.length}
+                          onVolver={() => apartaDeLaEnvolvente(m.id, false)} />
+            ) : (
+                <>
+                    {/* Una fachada sin rumbo no se puede escribir: no se pliega. */}
+                    {tipo === 'FACHADA' && necesitaRumbo(m) && (
+                        <Rumbo falta rumbo={rumbo} rumbos={rumbosDe(m)} propio={!!m.orientacion_manual}
+                               onCambio={r => orienta(m.id, r)} />
+                    )}
+
+                    {/* 2 · Da a. */}
+                    <div className="flex flex-col gap-2">
+                        <span className="text-[13px] font-semibold text-white/70">Da a</span>
+                        <div className="flex gap-1.5">
+                            {TIPOS_PARED.map(t => (
+                                <Opcion key={t.id} activa={tipo === t.id} title={t.ayuda}
+                                        onClick={() => reclasifica(m.id, t.id === m.tipo ? null : t.id)}>
+                                    <span className="inline-flex items-center gap-1.5">
+                                        <span className="h-2 w-2 rounded-full" style={{ background: colorTipo[t.id] }} />
+                                        {DA_A[t.id] || t.etiqueta}
+                                    </span>
+                                </Opcion>
+                            ))}
+                        </div>
+                        {esMedianera(m) && (
+                            <div className="flex gap-1.5">
+                                <Opcion activa={!m.como_particion} onClick={() => marcaComoParticion(m.id, false)}>
+                                    Al otro lado hay vivienda
+                                </Opcion>
+                                <Opcion activa={!!m.como_particion} onClick={() => marcaComoParticion(m.id, true)}>
+                                    Garaje o local
+                                </Opcion>
+                            </div>
+                        )}
+                        {chocaConHuecos && (
+                            <Aviso>
+                                Tiene {huecos.length === 1 ? 'un hueco' : `${huecos.length} huecos`} y ya no da a
+                                la calle: así el certificado no se puede escribir.{' '}
+                                <button onClick={() => reclasifica(m.id, 'FACHADA')} className="underline">
+                                    Volver a calle
+                                </button> o quítalos abajo.
+                            </Aviso>
+                        )}
+                    </div>
+
+                    {/* 3 · Ventanas y puertas. */}
+                    <div className="flex flex-col gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            {/* El título en su línea y los dos botones juntos debajo: en
+                                los 340 px del panel no caben los tres y «+ Puerta» se
+                                quedaba solo en otra fila. */}
+                            <span className="basis-full text-[13px] font-semibold text-white/70">
+                                Ventanas y puertas{huecos.length ? ` (${huecos.length})` : ''}
+                            </span>
+                            {anadeHuecoA && ['ventana', 'puerta'].map(t => (
+                                <button key={t} onClick={() => anadeHuecoA(m.id, t)}
+                                        title={t === 'ventana' ? 'Añadir una ventana a esta pared (V)' : 'Añadir una puerta a esta pared (P)'}
+                                        className="flex h-8 items-center gap-1 rounded-lg border border-white/15 px-2.5
+                                                   text-[13px] font-semibold text-white/80 hover:border-brand/60 hover:text-brand
+                                                   focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+                                    <Plus size={14} aria-hidden="true" />{t === 'ventana' ? 'Ventana' : 'Puerta'}
+                                </button>
+                            ))}
+                        </div>
+                        {!huecos.length && (
+                            <p className="text-[13px] leading-snug text-white/45">
+                                {tipo === 'FACHADA' ? 'Sin ventanas ni puertas.'
+                                    : 'Sin huecos. Si tiene ventana o puerta, pasa a dar a la calle.'}
+                            </p>
+                        )}
+                        {huecos.map((h, i) => (
+                            <Hueco key={h.uid || i} h={h} defecto={carpinteriaDefecto} sencilla
+                                   rotulo={rotuloHueco ? rotuloHueco(h) : null}
+                                   expedienteId={expedienteId} paredId={m.id}
+                                   cerramiento={nombreDe(m)} muro={m} nombreDe={nombreDe}
+                                   onLeido={l => setPropuesta({ ambito: 'hueco', l, hueco: h })}
+                                   onCambio={(c, v) => cambiaHueco(m.id, i, c, v)}
+                                   onCambia={si => marcaHuecoCambia(m.id, i, si)}
+                                   onDuplica={() => duplicaHueco(m.id, i)}
+                                   onConfirma={() => confirmaHueco(m.id, i)}
+                                   destinos={destinosDeHueco(m.id)}
+                                   onMuda={d => mudaHueco(m.id, i, d)}
+                                   onQuita={() => quitaHueco(m.id, i)} />
+                        ))}
+                        {dudosos && huecos.length > 1 && (
+                            <button onClick={() => confirmaPared(m.id)}
+                                    className="self-start rounded-lg border border-white/15 px-3 py-1.5 text-[13px]
+                                               font-semibold text-white/75 hover:border-emerald-400/50 hover:text-emerald-300">
+                                Dar por buenas todas las medidas
+                            </button>
+                        )}
+                    </div>
+
+                    {/* 4 · Fotos de la pared. */}
+                    {expedienteId && (
+                        <FotosCerramiento
+                            expedienteId={expedienteId} clave={m.id}
+                            titulo={`Foto de ${humano}`}
+                            ambito="pared"
+                            contexto={{ nombre: nombreDe(m), orientacion: m.orientacion,
+                                        largo: m.largo, alto: m.alto, tipo }}
+                            muro={m} nombreDe={nombreDe}
+                            onLeido={(l, driveId) => setPropuesta({ ambito: 'pared', l, driveId })} />
+                    )}
+
+                    {/* 5 · Más opciones, plegadas. */}
+                    <div className="flex flex-col gap-3 border-t border-white/[0.07] pt-3">
+                        <button onClick={() => setMas(v => !v)} aria-expanded={mas}
+                                className="flex h-8 items-center gap-1.5 self-start rounded-lg px-1 text-[13px]
+                                           font-semibold text-white/70 hover:text-white
+                                           focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
+                            <ChevronDown size={16} aria-hidden="true"
+                                         className={`transition-transform ${mas ? 'rotate-180' : ''}`} />
+                            Más opciones
+                        </button>
+                        {mas && (
+                            <div className="flex flex-col gap-3">
+                                <label className="flex items-center gap-2">
+                                    <span className="min-w-[66px] text-[13px] text-white/60">Nombre</span>
+                                    <input value={m.nombre_manual ?? m.id}
+                                           onChange={e => renombra(m.id, e.target.value)}
+                                           title="El nombre que verás en CE3X" maxLength={40}
+                                           className="min-w-0 flex-1 rounded-md border border-white/10 bg-white/[0.04]
+                                                      px-2 py-1.5 text-[13px] font-semibold" />
+                                    {nombreDe(m) !== m.id && (
+                                        <button onClick={() => renombra(m.id, null)}
+                                                title={`Catastro lo llama ${m.id}`}
+                                                className="text-[12px] text-white/45 hover:text-white/80">
+                                            Volver a {m.id}
+                                        </button>
+                                    )}
+                                </label>
+                                {tipo === 'FACHADA' && !necesitaRumbo(m) && (
+                                    <Rumbo rumbo={rumbo} rumbos={rumbosDe(m)} propio={!!m.orientacion_manual}
+                                           onCambio={r => orienta(m.id, r)} />
+                                )}
+                                {!esMedianera(m) && (
+                                    <UDeLaPared m={m} deLaEpoca={uDelTipo(transmitancias, tipo)}
+                                                onCambio={u => ponU(m.id, u)} />
+                                )}
+                                {!esMedianera(m) && (
+                                    <Actuacion cambia={!!m.cambia} onCambio={si => marcaCambia(m.id, si)} />
+                                )}
+                                {tipo === 'FACHADA' && !esParticion(m) && (
+                                    <Pilares m={m} onCambio={n => ponPilares(m.id, n)} />
+                                )}
+                                {(esDibujada(m) || m.movida) && (
+                                    <Marca dibujada={esDibujada(m)} antes={m.largo_catastro}
+                                           onDeshacer={esDibujada(m) ? () => borraPared(m.id)
+                                                                     : () => muevePared(m.id, null)} />
+                                )}
+                                {m.id !== entrada && (
+                                    <button onClick={() => apartaDeLaEnvolvente(m.id, true)}
+                                            title="El garaje, el trastero o un porche cerrado salen con sus muros, y no son de la vivienda"
+                                            className="self-start rounded-lg border border-white/15 px-3 py-1.5 text-[13px]
+                                                       font-semibold text-white/70 hover:border-amber-400/50 hover:text-amber-300">
+                                        No es de la vivienda: dejarla fuera
+                                    </button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                </>
+            )}
+            {lectura}
+        </div>
+    );
+}

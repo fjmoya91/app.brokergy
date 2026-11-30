@@ -100,6 +100,35 @@ async function caso(nombre, fn) {
         assert.strictEqual(upd.payload.cee.certificador_id, 'c05b', 'lo demás de `cee` SÍ se guarda');
     });
 
+    await caso('el SELLO y el HISTORIAL de versiones del .cex no se pisan (2026-11-30)', async () => {
+        escrito.length = 0;
+        const VERSIONES = { inicial: [{ n: 1 }, { n: 2 }, { n: 3, cambios: ['Ventana 3 nueva en Fachada este'] }] };
+        filas.expedientes = {
+            id: 'e3', numero_expediente: '26RES060_186', estado: 'PTE. CEE INICIAL',
+            seguimiento: {}, instalacion: {}, documentacion: {},
+            cee: { cex_sello: { inicial: { version: 3 } }, cex_versiones: VERSIONES },
+        };
+        await putExp({ params: { id: 'e3' }, user: ADMIN, body: {
+            cee: { cex_sello: { inicial: { version: 1 } }, cex_versiones: { inicial: [{ n: 1 }] }, dacs_manual: 100 },
+        } }, respuesta());
+        const upd = escrito.find(w => w.tabla === 'expedientes' && w.payload?.cee);
+        assert.ok(upd, 'no se escribió el expediente');
+        assert.deepStrictEqual(upd.payload.cee.cex_versiones, VERSIONES, 'el historial se ha pisado');
+        assert.deepStrictEqual(upd.payload.cee.cex_sello, { inicial: { version: 3 } }, 'el sello se ha pisado');
+        assert.strictEqual(upd.payload.cee.dacs_manual, 100);
+    });
+
+    await caso('sin historial guardado, la ficha no lo crea', async () => {
+        escrito.length = 0;
+        filas.expedientes = { id: 'e4', numero_expediente: 'X', estado: 'PTE. CEE INICIAL',
+                              seguimiento: {}, instalacion: {}, documentacion: {}, cee: {} };
+        await putExp({ params: { id: 'e4' }, user: ADMIN,
+                       body: { cee: { cex_versiones: { inicial: [{ n: 9 }] }, dacs_manual: 110 } } }, respuesta());
+        const upd = escrito.find(w => w.tabla === 'expedientes' && w.payload?.cee);
+        assert.ok(upd, 'no se escribió el expediente');
+        assert.ok(!('cex_versiones' in upd.payload.cee), 'ha aparecido un historial que no estaba');
+    });
+
     await caso('sin envolvente guardada, la ficha no la crea', async () => {
         escrito.length = 0;
         filas.expedientes = { id: 'e2', numero_expediente: 'X', estado: 'PTE. CEE INICIAL',
@@ -121,15 +150,17 @@ async function caso(nombre, fn) {
         const guardados = [];
         svc.cargar = async () => ({
             id: 'c1', numero_expediente: '2026CEE_1', seguimiento: {}, documentacion: {},
-            cee: { envolvente: NUEVA, construcciones_elegidas: ['1/00/01'] },
+            cee: { envolvente: NUEVA, construcciones_elegidas: ['1/00/01'],
+                   cex_versiones: { inicial: [{ n: 1 }, { n: 2 }] } },
         });
         svc.guardar = async (id, patch) => { guardados.push(patch); return { id, ...patch }; };
         await putCee({ params: { id: 'c1' }, user: ADMIN, body: {
-            cee: { envolvente: VIEJA, construcciones_elegidas: [], dacs_manual: 90 },
+            cee: { envolvente: VIEJA, construcciones_elegidas: [], dacs_manual: 90, cex_versiones: {} },
         } }, respuesta());
         const p = guardados[0];
         assert.ok(p?.cee, 'no se guardó el encargo');
         assert.deepStrictEqual(p.cee.envolvente, NUEVA, 'la envolvente se ha pisado');
+        assert.deepStrictEqual(p.cee.cex_versiones, { inicial: [{ n: 1 }, { n: 2 }] }, 'el historial de versiones se ha pisado');
         assert.deepStrictEqual(p.cee.construcciones_elegidas, ['1/00/01'], 'las construcciones se han pisado');
         assert.strictEqual(p.cee.dacs_manual, 90, 'lo demás de `cee` SÍ se guarda');
     });

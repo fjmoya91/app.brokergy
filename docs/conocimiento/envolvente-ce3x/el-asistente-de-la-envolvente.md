@@ -152,8 +152,8 @@ interseca con la huella al volver a medir. Una zona que no era un rectángulo se
 y se dice.
 
 **Guardianes** (los de las demás rutas de la ventana): `internoOExtSuyo` + `staffSiOportunidad`, y al
-certificador externo `limiteExt('asistente')` (60 por hora) y `limiteExt('asistente_voz')` (40 por
-hora). El audio: multer en memoria, 8 MB, solo `audio/*`. El navegador dicta con la Web Speech API
+certificador externo los topes del apartado «Los topes y de qué habla» (desde el 30/11/2026;
+`limiteExt('asistente')` queda solo como freno de ráfaga en memoria, 120/80 por hora). El audio: multer en memoria, 8 MB, solo `audio/*`. El navegador dicta con la Web Speech API
 (Chrome, Edge, Safari); donde no la hay, graba (MediaRecorder: `audio/webm;codecs=opus`, que Gemini
 lee) y transcribe el servidor.
 
@@ -196,6 +196,114 @@ rumbo, con sus dos lados en botones) y retoma lo que se hacía; y el equipo pued
 para firmar». Ver «Cuando el `.cex` no sale, el asistente dice qué lo para y lo arregla»
 ([el-asistente-arregla-lo-que-para-el-generar.md](docs/conocimiento/envolvente-ce3x/el-asistente-arregla-lo-que-para-el-generar.md)).
 
+### Desde el 30/11/2026: nombres de persona, el recuento y lo que cambia se VE
+
+Para la vista sencilla (ver
+[la-vista-sencilla-para-retocar.md](docs/conocimiento/envolvente-ce3x/la-vista-sencilla-para-retocar.md)),
+donde las paredes se llaman «Fachada norte», «Medianera este»… y no FBN2:
+
+- **Un solo estado, dos caras.** Todo lo del asistente vive en `logic/useAsistenteEnvolvente.js`; la
+  ventana emergente de la vista completa y la barra de la sencilla solo lo pintan. La emergente se
+  ve igual que antes.
+- **El resumen lleva el nombre de persona junto al código**: `FBE1 «Fachada norte» FACHADA N 12.00m
+  P0 entrada: …` (solo si es distinto del código; `entrada` = la pared de la puerta de entrada). Las
+  instrucciones solo ganan dos frases (qué es eso y que en las operaciones va SIEMPRE el código),
+  una regla 14 y un ejemplo; las reglas de prudencia 1-13 no se tocan.
+- **El navegador también entiende los nombres** (`paredesDichas`, dentro de `buscaPared`): el
+  nombre de persona tal cual («la fachada norte», «la medianera este»; «… 1» = la que no lleva
+  número), «esta pared» / «aquí» = la elegida, «la fachada de la calle / de la entrada / principal»
+  = la de la entrada, y «la pared del garaje / cochera / local» = la que da a un local. Si el mismo
+  nombre está en dos plantas, manda la planta que se ve. **REGLA — si casan dos, se PREGUNTA con las
+  dos como botones; no se elige a ciegas** (`dudasDeParedes`, `opcionesDePregunta`).
+- **REGLA — un RECUENTO deja ESE número.** «La fachada este tiene dos ventanas» añade las que faltan
+  (medidas por confirmar); si ya tiene ese número, lo dice; si tiene DE MÁS, no quita ninguna:
+  pregunta cuál, nombrándolas. Medido con Haiku el 30/11/2026: las tres frases de prueba bien,
+  ~0,0002 $ cada una.
+- **Los pasos se dicen como una persona** (`textoPersona`: «Ventana 11 nueva en Fachada este: 1,30 ×
+  1,30 m»), en UNA línea con coma decimal y los códigos que ya no se dicen en pequeño al final
+  (`codigosQueSeFueron`: «V11 · FBE1»), y cada paso lleva a su pared al pulsarlo (`paredDePaso`).
+- **REGLA — lo que CONTESTA Claude se PINTA con nombres de persona, pero viaja con códigos.** En la
+  barra de la sencilla, el «entendido», los avisos, la pregunta y sus opciones pasan por
+  `textoConNombres` ([nombresHumanos.js](implementation/frontend/src/features/cee-envolvente/logic/nombresHumanos.js),
+  con `diccionarioNombres` del plano de ese momento): «La FBE1 tiene…» → «La fachada este tiene…»,
+  «el V3» → «la ventana 3»; palabras enteras, mayúscula al abrir frase, y un hueco que no está en el
+  plano se deja como venga. Es SOLO pintura: el historial que vuelve a Claude, las respuestas y la
+  emergente de la vista completa siguen con códigos (el nombre escrito por una persona, tal cual).
+- **REGLA — lo que cambia el asistente se VE.** Al aplicar, las paredes y los huecos tocados
+  (`tocadoPorPasos`) se resaltan 12 s en el plano —un halo fino del color de la marca sobre la pared
+  y un trazo sobre el tramo de cada hueco, que se apaga solo (`.halo-cambio` en `index.css`, sin
+  animación con «reducir movimiento»); prop `resaltar` de `PlanoPlanta`— y en el 3D la pared se
+  tiñe del mismo color mientras dura (`Edificio3D`, `resaltar`). Si están en otra planta, la vista
+  va a ella. Deshacer quita el resalte.
+- De paso: el botón de enviar de la emergente pasaba el EVENTO del clic como texto (`onClick={preguntar}`,
+  el mismo fallo que la regla 61); ahora va envuelto y el hook ignora lo que no sea texto.
+
+### Los topes y de qué habla (2026-11-30)
+
+Fran, con la vista sencilla ya vista: «Se hace con créditos míos de mi API; de alguna manera limitar
+el consumo para que el cliente no se vuelva loco haciendo peticiones, y que las propuestas sean algo
+relacionado con el edificio, y si algo no lo sabe, pues que no conteste.»
+
+**REGLA — los topes del certificador de la app se cuentan en la BD, no en memoria.** Hasta hoy eran
+`limiteExt` (60/h y 40 audios/h, en memoria: un reinicio o un despliegue los ponía a cero). Ahora
+([services/asistenteEnvolventeTopes.js](implementation/backend/services/asistenteEnvolventeTopes.js)),
+al certificador de la app (`origen=ext`):
+
+| Tope | Por defecto | Variable |
+|---|---|---|
+| Peticiones de texto por cuenta y día (Madrid) | 150 | `ASISTENTE_ENV_MAX_DIA` |
+| Audios por cuenta y día | 60 | `ASISTENTE_ENV_MAX_VOZ_DIA` |
+| Peticiones / audios por cuenta y hora | 60 / 40 | `ASISTENTE_ENV_MAX_HORA` / `_MAX_VOZ_HORA` |
+| Gasto GLOBAL del mes (llave de Claude) | 15 $ | `ASISTENTE_ENV_TOPE_USD_MES` |
+| Largo de una frase | 600 caracteres | `ASISTENTE_ENV_MAX_CHARS` |
+| Audio | 8 MB (413 con su frase) | — |
+
+- **Dónde**: en `certapp_asistente_uso`, la tabla del cupo del asistente capado de la app, con el
+  modelo prefijado (`envolvente:claude-haiku-5-5`, `envolvente-voz:<gemini>`). No hizo falta tabla
+  nueva; el capado aparta esas filas de SU cupo (`not like 'envolvente%'`, en los dos sitios). Las del
+  equipo interno se apuntan también, con `cuenta_id` null: son parte de la factura del mes.
+- **La plaza se RESERVA antes de llamar** (como en el capado): en memoria mientras la fila no está en
+  la BD, sumada a lo de la BD; se devuelve si Claude no llega a contestar. Si el apunte falla, la
+  reserva se queda y hoy sigue contando.
+- **El mes**: al externo, pasado el tope, 503 «El asistente no está disponible por hoy. Puedes seguir
+  corrigiendo el plano con los botones». Al equipo interno NO se le corta: queda en el log (una vez
+  por hora). El gasto se relee cada minuto y suma lo que se va apuntando.
+- **BD caída** (regla 38): al externo 503 `CUPO_NO_DISPONIBLE`, nunca un contador a cero; al equipo,
+  sigue.
+- **Antes de gastar** (servidor y navegador, la MISMA regla): una frase vacía, sin una sola letra o de
+  más de 600 caracteres no sale; lo que compone la ventana (respuesta a una pregunta, motivo de un
+  fallo del motor) admite 2.000. No hay clasificador por palabras: lo ajeno lo decide Claude.
+- **Lo ve el certificador**: la respuesta lleva `cupo` (`restantes`, `max_dia`, `audios_restantes`…);
+  la barra dice «Te quedan 12 peticiones hoy» solo desde 20 (`textoCupo`), y agotado, una línea ámbar
+  sobre la caja con lo que puede hacer y cuándo vuelve (la de la hora, «hacia las 17:40»; se levanta
+  sola). El botón de enviar se apaga; una orden sola («genéralo») sí se hace, no pasa por Claude. Al
+  equipo interno no se le enseña contador (el servidor no lo manda).
+
+**REGLA — solo de ESTE edificio, y lo que no está en el resumen no se inventa.** Regla 15 de las
+instrucciones (las 1-14, intactas: reescribirlas volvió «lanzado» al modelo) y un ejemplo: lo que no es
+de este edificio (charla, el tiempo, normativa en general, precios, otros edificios, programar, redactar
+correos) se contesta con la frase fija `FRASE_FUERA` —«Solo puedo ayudarte con este edificio: sus
+paredes, ventanas, zonas y medidas de mejora.»—, y el servidor se asegura de que con ella no viaje
+ninguna operación ni pregunta (`fuera_de_tema`). Lo que es del edificio pero no está en el resumen
+(«¿de qué año es la caldera?») dice que no lo sabe y dónde se mira. Va con `seguro: true` para no
+pasar a Sonnet (sería pagar dos veces por un «no»). Las instrucciones pasan de 5.563 a ~7.200 tokens
+en caché: la frase sigue costando ~0,0002 $.
+
+Medido con `--en-vivo` el 30/11/2026: **16 de 16 frases bien**, las de siempre y las cuatro nuevas
+(«¿qué tiempo hace en Madrid?», «escríbeme un correo para el cliente», «¿cuánto cuesta una
+aerotermia?» → la frase fija, sin operaciones; «¿de qué año es la caldera?» → «No lo sé: el año de la
+caldera no está en el plano; se mira en la placa del equipo»). Total de la pasada: 0,0039 $.
+
+**Para Fran**: `node scripts/consumo_asistente_envolvente.js [--mes 2026-11] [--bd]` desde
+`implementation/backend` (solo lectura): por día, por quién, coste del mes contra el tope, lo que se
+rechazó antes de Claude (con el motivo) y lo contestado como «no es de este edificio». ⚠️ El detalle
+(`scratch/asistente-envolvente/consumo.jsonl`) **se pierde en cada despliegue**: el contenedor del
+backend no tiene `scratch/` en un volumen (`docker-compose.yml`). Lo que cuenta para los topes está en
+la BD (`--bd`); para conservar el detalle, montar un volumen y apuntar ahí `ASISTENTE_ENV_DIR_CONSUMO`
+(no se ha cambiado la infraestructura).
+
+Tras tocarlo: `node implementation/backend/scripts/test_topes_asistente_envolvente.mjs` (sin red ni BD).
+
 ### Lo que NO hace todavía
 
 - Quitar un CUERPO entero de Catastro, delimitar el adosado o partir la cubierta (siguen con sus botones).
@@ -204,5 +312,7 @@ para firmar». Ver «Cuando el `.cex` no sale, el asistente dice qué lo para y 
 - Lucernarios y cubierta de reforma.
 - Varias plantas con el mismo garaje: cada zona es de UNA planta.
 
-Tras tocarlo: `node implementation/backend/scripts/test_asistente_envolvente.mjs` (sin red) y, con la
-llave, `… --en-vivo` (~0,001 $).
+Tras tocarlo: `node implementation/backend/scripts/test_asistente_envolvente.mjs`,
+`test_nombres_en_frases.mjs` y `test_topes_asistente_envolvente.mjs` (sin red) y, con la
+llave, `node -r dotenv/config scripts/test_asistente_envolvente.mjs --en-vivo` desde
+`implementation/backend` (~0,003 $; sin `-r dotenv/config` no lee la llave del `.env` y todo sale ✗).

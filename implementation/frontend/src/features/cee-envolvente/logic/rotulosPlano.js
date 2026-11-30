@@ -610,6 +610,10 @@ export function rotuloEnPoligono(pol, variantes, tam) {
             // es y se monta en los muros del borde. Por eso pesa más que pasar a
             // la versión compacta.
             c.coste = (v.coste || 0) + 1.2 * (1 - p.d / dmax) + 10 * fraccionFuera(c, pol);
+            // ¿Cabe ENTERA dentro? (las cuatro esquinas): la vista sencilla
+            // esconde la etiqueta de una mancha en la que no cabe.
+            c.cabe = [[c.x0, c.y0], [c.x1, c.y0], [c.x0, c.y1], [c.x1, c.y1]]
+                .every(([x, y]) => distanciaAlBorde(x, y, pol) >= 0);
             candidatos.push(c);
         }
     }
@@ -620,6 +624,15 @@ export function rotuloEnPoligono(pol, variantes, tam) {
 
 //: El uso de la zona dicho en una palabra, para la etiqueta COMPACTA.
 const USO_CORTO = { 'ESPACIO NO HABITABLE': 'NO HABITABLE', PORCHE: 'PORCHE' };
+
+//: La vista sencilla dice los usos como una frase («Garaje», «Porche») y los m²
+//: sin decimales que no aportan: 139 m², pero 5,6 m² en lo pequeño.
+const frase = (uso) => (uso === 'PORCHE' ? 'Porche'
+    : uso === 'ESPACIO NO HABITABLE' ? 'No habitable' : (ETIQUETA_USO_ZONA[uso] || 'No habitable'));
+const m2Redondo = (n) => {
+    const v = Number(n) || 0;
+    return v >= 10 ? String(Math.round(v)) : v.toFixed(1).replace('.', ',').replace(',0', '');
+};
 
 const contornoMayor = (contornos) => (contornos || [])
     .filter(p => p && p.length >= 3)
@@ -634,7 +647,8 @@ const contornoMayor = (contornos) => (contornos || [])
  * cosa:
  *  - `paredes`: `[{ id, texto, x, y (línea base), ancho (papel), destacado }]`
  *  - `cotas`:   `[{ id, c }]`, con `c` el resultado de `cota()` en su sitio
- *  - `zonas`:   `Map(índice → { cx, cy, titulo, sub, escala })`
+ *  - `zonas`:   `Map(índice → { cx, cy, titulo, sub, escala, escondido? })` — con
+ *               `frases`, `escondido` si no cabe dentro de su zona (sale al pasar)
  *  - `croquis`: `Map(índice → { cx, cy, titulo, sub, escala })`
  *  - `cuerpos`: `Map(id → { x, y (línea base), fs, texto })`
  *
@@ -660,14 +674,14 @@ export function colocarRotulosPlano(datos, memoria = null) {
 //: otra selección o otro encuadre la cambian; pasar el ratón por encima, no.
 function firmaDe({ muros = [], sel = null, entrada = null, tam, entorno = false, nombreDe = m => m.id,
                    hacia = null, interior = () => false, fuera = () => false, zonas = [], cuerpos = [],
-                   cuerpoSobre = null, croquis = [], equipos = [] }) {
+                   cuerpoSobre = null, croquis = [], equipos = [], frases = false }) {
     // Una lista VACÍA vale lo mismo venga de donde venga (un `= []` por
     // defecto es otra lista en cada render).
     const lista = l => (l && l.length ? l : 0);
     // Los equipos llegan recalculados en cada render: cuentan por DÓNDE están.
     const eq = (equipos || []).map(e => `${e.id}:${e.caja.x0},${e.caja.y0},${e.caja.x1},${e.caja.y1}`).join('|');
     const f = [tam, entorno, sel, entrada, hacia?.[0], hacia?.[1], lista(zonas), lista(cuerpos), cuerpoSobre,
-               lista(croquis), eq, muros.length];
+               lista(croquis), eq, muros.length, !!frases];
     for (const m of muros) {
         f.push(m.id, m.svg, nombreDe ? nombreDe(m) : m.id, !!m.cambia, m.largo, !!fuera(m), !!interior(m));
     }
@@ -683,7 +697,7 @@ function mismaFirma(a, b) {
 function calcularRotulosPlano({ muros = [], sel = null, entrada = null, tam, entorno = false,
                                 nombreDe = m => m.id, hacia = null, interior = () => false,
                                 fuera = () => false, zonas = [], cuerpos = [], cuerpoSobre = null,
-                                croquis = [], equipos = [] }) {
+                                croquis = [], equipos = [], frases = false }) {
     const items = [];
 
     // Los ICONOS de los equipos (caldera, máquina nueva, ACS, unidad exterior),
@@ -716,19 +730,45 @@ function calcularRotulosPlano({ muros = [], sel = null, entrada = null, tam, ent
         items.push({ ...it, clase: 'cota' });
     }
 
+    const escondidas = new Map();
     (zonas || []).forEach((z, i) => {
         if (!(z?.lienzo?.length >= 3)) return;
         const uso = (ETIQUETA_USO_ZONA[z.uso] || 'No habitable').toUpperCase();
         const corto = USO_CORTO[z.uso] || uso;
-        const sub = `${fmt(z.area_real ?? z.area_m2 ?? 0)} m²`;
+        const area = z.area_real ?? z.area_m2 ?? 0;
+        const sub = frases ? `${m2Redondo(area)} m²` : `${fmt(area)} m²`;
         // La entera; la COMPACTA (solo el uso, sin «NO CUENTA»: lo dicen ya el
         // gris, los trazos y la leyenda); y la compacta más pequeña.
+        // En la VISTA SENCILLA (`frases`), en palabras y sin jerga: «Garaje · no
+        // es vivienda» / «139 m²»; un porche abierto es exterior y va en UNA
+        // línea, «Porche · 5,6 m²» (la compacta vuelve a las dos).
+        const enUna = frases && z.uso === 'PORCHE';
+        const [entera, compacta] = frases
+            ? [enUna ? `Porche · ${sub}` : `${frase(z.uso)} · no es vivienda`, frase(z.uso)]
+            : [`${uso} · NO CUENTA`, corto];
         const variantes = [
-            { titulo: `${uso} · NO CUENTA`, sub, escala: 0.85, coste: 0 },
-            { titulo: corto, sub, escala: 0.85, coste: 2.5 },
-            { titulo: corto, sub, escala: 0.68, coste: 4 },
+            { titulo: entera, sub: enUna ? null : sub, escala: 0.85, coste: 0 },
+            { titulo: compacta, sub, escala: 0.85, coste: 2.5 },
+            { titulo: compacta, sub, escala: 0.68, coste: 4 },
         ].map(v => ({ ...v, ...medidaMancha({ ...v, tam }) }));
-        items.push({ ...rotuloEnPoligono(z.lienzo, variantes, tam), id: `z:${z.indice ?? i}`,
+        const enPol = rotuloEnPoligono(z.lienzo, variantes, tam);
+        // En la VISTA SENCILLA, una zona en la que su etiqueta NO CABE (el
+        // porche de 26RES060_188, cuya tarjeta tocaba la cota «3,50 m») no la
+        // pinta encima de las cotas: la deja ESCONDIDA en su sitio, y sale al
+        // pasar el ratón por la zona. No entra en la pasada: no aparta a nadie.
+        if (frases) {
+            const caben = enPol.candidatos.filter(c => c.cabe);
+            if (!caben.length) {
+                const mejor = enPol.candidatos.filter(c => c.dato.escala === 0.68)
+                    .sort((a, b) => a.coste - b.coste)[0] || enPol.candidatos[0];
+                if (mejor) escondidas.set(z.indice ?? i, { cx: mejor.cx, cy: mejor.cy, titulo: mejor.dato.titulo,
+                                                           sub: mejor.dato.sub, escala: mejor.dato.escala,
+                                                           escondido: true });
+                return;
+            }
+            enPol.candidatos = caben;
+        }
+        items.push({ ...enPol, id: `z:${z.indice ?? i}`,
                      clase: 'zona', clave: z.indice ?? i, nivel: NIVEL.imprescindible,
                      // La mancha más pequeña, antes: es la que menos sitios tiene.
                      peso: -Math.abs(areaPoligono(z.lienzo)) });
@@ -753,8 +793,8 @@ function calcularRotulosPlano({ muros = [], sel = null, entrada = null, tam, ent
         if (!fueraAqui && !activo) continue;
         const pol = contornoMayor(c.contornos);
         if (!pol) continue;
-        const texto = fueraAqui ? 'NO CUENTA'
-            : `${c.construccion?.uso || 'CUERPO'} · ${fmt(c.superficie)} m²`;
+        const texto = fueraAqui ? (frases ? 'No es vivienda' : 'NO CUENTA')
+            : `${c.construccion?.uso || 'CUERPO'} · ${frases ? m2Redondo(c.superficie) : fmt(c.superficie)} m²`;
         // Texto suelto, sin papel: de la línea base hacia arriba ~0,98 em y
         // hacia abajo ~0,26 em.
         const variantes = [0.85, 0.7].map((k, n) => {
@@ -771,7 +811,7 @@ function calcularRotulosPlano({ muros = [], sel = null, entrada = null, tam, ent
 
     const puestos = colocar(items, { tam, segmentos: segmentosDe(muros) });
 
-    const salida = { paredes: [], cotas: [], zonas: new Map(), croquis: new Map(), cuerpos: new Map() };
+    const salida = { paredes: [], cotas: [], zonas: new Map(escondidas), croquis: new Map(), cuerpos: new Map() };
     for (const it of items) {
         const c = puestos.get(it.id);
         if (!c) continue;

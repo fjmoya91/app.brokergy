@@ -3336,8 +3336,9 @@ router.put('/:id', enforceAuth, async (req, res) => {
             // puestas (26RES060_222, 07/10/2026).
             // Y el SELLO del `.cex` (`cex_sello`): qué lleva el de Drive y si
             // está por calificar en el PC; lo escriben la ventana y la skill.
+            // Y su HISTORIAL de versiones (`cex_versiones`), idem (2026-11-30).
             for (const k of ['revision_inicial', 'revision_final', 'agente_ia', 'presentacion', 'envolvente_revision',
-                             'envolvente', 'envolvente_fotos', 'envolvente_imagenes', 'cex_sello']) {
+                             'envolvente', 'envolvente_fotos', 'envolvente_imagenes', 'cex_sello', 'cex_versiones']) {
                 if (existing.cee && k in existing.cee) updates.cee[k] = existing.cee[k];
                 else delete updates.cee[k];
             }

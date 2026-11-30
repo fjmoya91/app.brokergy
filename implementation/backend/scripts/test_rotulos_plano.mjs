@@ -295,6 +295,17 @@ prueba('y si no cambia nada, NO se recalcula (el plano se repinta a cada movimie
     assert.notEqual(colocarRotulosPlano({ ...datos, sel: 'M0_0a' }, memoria), a, 'otra selección sí recoloca');
 });
 
+prueba('vista sencilla: la etiqueta de una zona en la que NO CABE se esconde (sale al pasar), y no aparta a nadie', () => {
+    // Un porche de 1,2 × 1,0 m: «Porche · 1,2 m²» no cabe dentro a tam 1.
+    const porche = { indice: 0, uso: 'PORCHE', area_m2: 1.2, lienzo: [[0, 0], [1.2, 0], [1.2, 1], [0, 1]] };
+    const grande = { indice: 1, uso: 'GARAJE', area_m2: 80, lienzo: [[5, 0], [15, 0], [15, 8], [5, 8]] };
+    const s = colocarRotulosPlano({ muros: [], zonas: [porche, grande], tam: 1, frases: true });
+    assert.equal(s.zonas.get(0)?.escondido, true, 'la del porche, escondida');
+    assert.ok(!s.zonas.get(1)?.escondido, 'la del garaje, a la vista');
+    const sinFrases = colocarRotulosPlano({ muros: [], zonas: [porche], tam: 1 });
+    assert.ok(!sinFrases.zonas.get(0)?.escondido, 'la vista completa no cambia');
+});
+
 console.log(`\n${ok} comprobaciones`);
 if (process.exitCode) console.error('HAY FALLOS');
 else console.log('todo correcto\n');

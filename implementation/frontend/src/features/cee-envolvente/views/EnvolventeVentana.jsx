@@ -12,6 +12,11 @@ import { quienMira } from '../logic/quienMira';
 import { ceeDirectoComoExpediente } from '../logic/ceeDirecto';
 import { oportunidadComoExpediente } from '../logic/oportunidad';
 import { certappObraComoExpediente } from '../logic/certappObra';
+import { elegirVista, tituloPestana, useAnchoBasta, useVistaSencilla } from '../logic/vistaEnvolvente';
+import { BarraSuperior } from '../components/sencilla/BarraSuperior';
+import { Carril } from '../components/sencilla/Carril';
+import { ArrowLeft, ExternalLink, FolderOpen } from 'lucide-react';
+import { CONTROL_NEUTRO } from '../components/sencilla/estilo';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La envolvente en su PROPIA VENTANA (`/envolvente/:expedienteId`).
@@ -92,6 +97,10 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
         ro.observe(el);
         return () => ro.disconnect();
     }, []);
+    //: La VISTA SENCILLA (`?vista=nueva`, ≥ 1024 px): otro marco para la misma
+    //: vista. Por encima de los `return` de «cargando» (regla 62).
+    const sencilla = useVistaSencilla();
+    const anchoBasta = useAnchoBasta();
 
     // El Explorador de Windows, en la carpeta de ESTE expediente: es de donde se
     // arrastra el `.cex` a CE3X y donde se sueltan las fotos. Salir de la ventana
@@ -177,12 +186,17 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
     useEffect(() => {
         //: En la app de certificadores se deja el título que tenía (es otra app,
         //: con su nombre); en el CRM, el de siempre.
+        //: En la VISTA SENCILLA, la casa: «C/ San Luis 44 · Certificado» (es lo
+        //: que se reconoce entre varias pestañas, también en la de certificadores).
         const antes = document.title;
-        if (expediente?.numero_expediente) {
+        if (expediente && sencilla) {
+            document.title = tituloPestana((buildInstalacionAddress(expediente) || {}).calle,
+                                           expediente.numero_expediente);
+        } else if (expediente?.numero_expediente) {
             document.title = `Envolvente · ${expediente.numero_expediente}`;
         }
         return () => { document.title = esExt ? antes : 'BROKERGY · Ingeniería Energética'; };
-    }, [expediente]);
+    }, [expediente, sencilla]);
 
     // El icono de la pestaña, también el de CE3X: con el expediente abierto en
     // una pestaña y la envolvente en otra, el favicon es lo que las distingue
@@ -225,9 +239,65 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
     // Sin barra todavía (midiendo, «Traer la envolvente») se está en la envolvente.
     const anchoPlano = !barra?.activa || barra.activa === 'envolvente';
 
+    //: Lo que se ENLAZA desde la cabecera: la ficha de vuelta en el CRM, o la
+    //: obra en la app de certificadores (nunca el CRM).
+    const vuelta = esExt
+        ? (volverA?.href ? { href: volverA.href, texto: volverA.texto || '← Volver a la obra' } : null)
+        : { href: esOportunidad
+                ? `/?op=${encodeURIComponent(expediente.id_oportunidad || expedienteId)}`
+                : esCeeDirecto ? `/?tab=cee-directos&cee=${expedienteId}`
+                : `/?tab=expedientes&exp=${expedienteId}`,
+            texto: esOportunidad ? 'Ver la oportunidad' : esCeeDirecto ? 'Ver el encargo' : 'Ver el expediente' };
+    const conCarpeta = veInterno && !esExt && (!esOportunidad || esAdmin);
+
+    // ── Las DOS vistas, con `EnvolventeView` en el MISMO sitio del árbol ────
+    // (logic/vistaEnvolvente.js). Lo que cambia de una a otra es el marco: la
+    // cabecera (hijo 0) y lo que rodea al `<main>`; la vista va siempre en
+    // `div[1] > main > [1]`, así que al pulsar el conmutador React NO la desmonta
+    // y no se pierde nada —ni el plano, ni el deshacer, ni lo que se estaba
+    // guardando— y no hace falta recargar.
+    //: Lo que en la vista completa son dos bandas fijas sobre el plano va
+    //: donde importa en la sencilla: junto al botón que escribe el certificado.
+    const nota = !sencilla ? null : esOportunidad ? (
+            <p className="rounded-lg border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-[13px] leading-snug text-sky-200">
+                Es todavía una oportunidad sin aceptar: lo que señales se guarda en ella y pasa al
+                expediente al aceptarla.
+            </p>
+        ) : esExt ? (
+            <p className="rounded-lg border border-amber-400/30 bg-amber-400/10 px-3 py-2 text-[13px] leading-snug text-amber-100">
+                Lo que cambies a mano en CE3X no vuelve a esta pantalla: corrígelo aquí y vuelve a
+                actualizar el certificado.
+            </p>
+        ) : null;
+    const marcoSencilla = (
+        <BarraSuperior titulo={cabecera(expediente).titulo} subtitulo={cabecera(expediente).subtitulo}
+                       aviso={aviso} barra={barra}
+                       textoAvanzada={esExt ? 'Vista avanzada (más herramientas)' : 'Vista avanzada'}>
+            {conCarpeta && (
+                <button type="button" onClick={irALaCarpeta} disabled={abriendo}
+                        aria-label="Abrir la carpeta local"
+                        title="Abrir en el Explorador la carpeta de este expediente"
+                        className={`${CONTROL_NEUTRO} shrink-0`}>
+                    <FolderOpen size={16} aria-hidden="true" />
+                </button>
+            )}
+            {!esExt && <ThemeToggle collapsed className="!h-9 !w-9 shrink-0" />}
+            {vuelta && (
+                <a href={vuelta.href} className={`${CONTROL_NEUTRO} shrink-0`} title={vuelta.texto}
+                   aria-label={vuelta.texto.replace(/^← /, '')}>
+                    {esExt ? <ArrowLeft size={16} aria-hidden="true" />
+                           : <ExternalLink size={16} aria-hidden="true" />}
+                    <span className="hidden 2xl:inline">{vuelta.texto.replace(/^← /, '')}</span>
+                </a>
+            )}
+        </BarraSuperior>
+    );
+
     return (
-        <div className="min-h-screen bg-bkg-base text-white"
-             style={{ '--alto-cabecera': `${altoCabecera}px` }}>
+        <div className={sencilla ? 'flex h-screen flex-col overflow-hidden bg-bkg-base text-white'
+                                 : 'min-h-screen bg-bkg-base text-white'}
+             style={sencilla ? undefined : { '--alto-cabecera': `${altoCabecera}px` }}>
+            {sencilla ? marcoSencilla : (<>
             {/* La cabecera y la barra de apartados van JUNTAS y pegadas arriba:
                 así la barra no necesita saber lo que mide la cabecera, que es
                 el número mágico que se descuadra en cuanto alguien cambia el
@@ -318,6 +388,17 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
                     {/* La app de certificadores va SIEMPRE en claro (estilo
                         «carta de pago», `certificadores.html`) y no monta el
                         proveedor del tema: el botón no haría nada. */}
+                    {/* El CONMUTADOR a la vista sencilla (logic/vistaEnvolvente.js):
+                        al momento, sin recargar ni perder nada. Solo donde cabe. */}
+                    {anchoBasta && (
+                        <button type="button" onClick={() => elegirVista('nueva')}
+                                title="Cambiar a la vista sencilla: el plano grande, una planta cada vez y el asistente abajo"
+                                className="shrink-0 rounded-lg border border-brand/40 px-3 py-2 text-[10px]
+                                           font-black uppercase tracking-widest text-brand
+                                           hover:border-brand hover:bg-brand/10">
+                            Vista sencilla
+                        </button>
+                    )}
                     {!esExt && <ThemeToggle collapsed className="!h-9 !w-9" />}
                     {/* En la app de certificadores, de vuelta a SU ficha de obra
                         (lo decide quien monta la ventana allí); nunca al CRM. */}
@@ -348,11 +429,21 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
                 </header>
                 <PestanasCe3x {...(barra || {})} />
             </div>
+            </>)}
 
-            <main className={`mx-auto px-5 py-5 ${anchoPlano ? 'max-w-[1880px]' : 'max-w-[1400px]'}`}>
+            {/* `contents` en la completa: esta caja no existe para la maqueta
+                (el `<main>` queda como antes, hijo del marco); en la sencilla
+                es la fila carril + lienzo. */}
+            <div className={sencilla ? 'flex min-h-0 flex-1' : 'contents'}>
+            {sencilla ? <Carril barra={barra} /> : null}
+            <main className={sencilla ? 'min-h-0 min-w-0 flex-1 overflow-auto'
+                                      : `mx-auto px-5 py-5 ${anchoPlano ? 'max-w-[1880px]' : 'max-w-[1400px]'}`}>
                 {/* Qué pasa con lo que se hace aquí: sin esto, trabajar sobre una
-                    oportunidad parece trabajar en el aire. */}
-                {esOportunidad && (
+                    oportunidad parece trabajar en el aire. En la sencilla va
+                    junto a «Actualizar certificado» (`nota`). Las dos bandas se
+                    excluyen: van en UN hueco, para que la vista siga en el
+                    segundo. */}
+                {sencilla ? null : esOportunidad ? (
                     <div className="mb-4 rounded-xl border border-sky-500/30 bg-sky-500/10
                                     px-4 py-3 text-[12px] leading-snug text-sky-200">
                         <b>Oportunidad todavía sin aceptar.</b> Todo lo que señales aquí —la
@@ -362,11 +453,10 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
                         de la oportunidad y sin técnico, y al aceptarla se regenera desde el
                         expediente.
                     </div>
-                )}
-                {/* La obra de un certificador externo: la envolvente es la
-                    RECETA del .cex, y lo que se toque a mano en CE3X se queda
-                    en el fichero (docs/conocimiento/certificadores-app). */}
-                {esExt && (
+                ) : esExt ? (
+                    /* La obra de un certificador externo: la envolvente es la
+                       RECETA del .cex, y lo que se toque a mano en CE3X se queda
+                       en el fichero (docs/conocimiento/certificadores-app). */
                     <div className="mb-4 rounded-xl border border-amber-400/30 bg-amber-400/10
                                     px-4 py-3 text-[12px] leading-snug text-amber-100">
                         <b>Lo que cambies a mano en el .cex con CE3X no vuelve a esta ventana.</b>{' '}
@@ -374,10 +464,11 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
                         instalaciones— y vuelve a generar el .cex: si lo corriges solo en CE3X,
                         al generarlo de nuevo desde aquí se pierde.
                     </div>
-                )}
+                ) : null}
                 <EnvolventeView expediente={expediente} onAviso={setAviso}
-                                onPestanas={setBarra} />
+                                onPestanas={setBarra} notaActualizar={nota} />
             </main>
+            </div>
         </div>
     );
 }
@@ -404,6 +495,24 @@ function subtitulo(expediente) {
         && String(dir.calle || '').toUpperCase().includes(String(dir.municipio).toUpperCase());
     const sitio = [dir.calle, yaLoLleva ? null : dir.municipio].filter(Boolean).join(', ');
     return [expediente.numero_expediente, cliente, sitio].filter(Boolean).join(' · ');
+}
+
+/**
+ * La barra de la VISTA SENCILLA dice primero DÓNDE (la dirección de la obra, que
+ * es lo que se reconoce) y debajo «nº · titular». Mismas fuentes que `subtitulo`.
+ */
+function cabecera(expediente) {
+    const cliente = expediente.cliente?.nombre_razon_social
+        || expediente.clientes?.nombre_razon_social;
+    const dir = buildInstalacionAddress(expediente) || {};
+    const yaLoLleva = dir.municipio
+        && String(dir.calle || '').toUpperCase().includes(String(dir.municipio).toUpperCase());
+    const sitio = [dir.calle, yaLoLleva ? null : dir.municipio].filter(Boolean).join(', ');
+    const numero = expediente.numero_expediente;
+    return {
+        titulo: sitio || numero || 'Envolvente térmica',
+        subtitulo: [sitio ? numero : null, cliente].filter(Boolean).join(' · '),
+    };
 }
 
 function Centro({ children }) {

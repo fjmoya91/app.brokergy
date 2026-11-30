@@ -3,6 +3,11 @@
 
 ### La pantalla se parece a CE3X, y el plano a un plano de obra (2026-09-13)
 
+> **Desde el 30/11/2026 existe la VISTA SENCILLA** (`?vista=nueva`), que en su pintado sustituye las
+> seis pestañas por cuatro secciones y el 3D en SVG por uno de three.js. Lo que sigue vale para la
+> VISTA COMPLETA, que no cambia. Ver «La VISTA SENCILLA: la envolvente es para RETOCAR un certificado
+> ya hecho» ([la-vista-sencilla-para-retocar.md](docs/conocimiento/envolvente-ce3x/la-vista-sencilla-para-retocar.md)).
+
 Quien usa esto lleva veinte años tecleando certificados en CE3X y mirando planos
 de obra. La pantalla no se rediseña por gusto: se rediseña para que no haya que
 aprenderse otra forma de ordenar lo mismo.

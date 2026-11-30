@@ -37,24 +37,10 @@
 //   · Una ORDEN sola («genéralo», «déjalo listo») no pasa por Claude: no hay
 //     nada que entender. Antes «genera el CEE» a secas se quedaba en nada.
 // ─────────────────────────────────────────────────────────────────────────────
-import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { postEnvolvente } from '../logic/pedirEnvolvente';
-import { ejemplosPara, paredesAmbiguas, pideGenerar, pideListo, resumenCompacto, soloOrden,
-         validarOperaciones } from '../logic/asistenteEnvolvente';
-import { MAX_REINTENTOS_SOLOS, operacionesDeRumbos, textoDelFallo } from '../logic/arreglarGenerar';
-import { EVENTO_ABRIR_ASISTENTE } from '../logic/atajosPared';
-import axios from 'axios';
-
-const Reconocedor = typeof window !== 'undefined'
-    ? (window.SpeechRecognition || window.webkitSpeechRecognition || null) : null;
-const puedeGrabar = typeof window !== 'undefined' && !!window.MediaRecorder
-    && !!navigator.mediaDevices?.getUserMedia;
-
-const CLAVE_DIRECTO = 'envolvente:asistente-directo';
-const leerDirecto = () => {
-    try { return localStorage.getItem(CLAVE_DIRECTO) !== 'no'; } catch { return true; }
-};
+import { ejemplosPara } from '../logic/asistenteEnvolvente';
+import { MAX_REINTENTOS_SOLOS } from '../logic/arreglarGenerar';
+import { puedeHablar, TEXTO_SI, useAsistenteEnvolvente } from '../logic/useAsistenteEnvolvente';
 
 //: El micrófono y la chispa, dibujados (un emoji sale distinto en cada sistema).
 const Microfono = () => (
@@ -76,331 +62,20 @@ const usd = (n) => (Number.isFinite(n) ? `${n < 0.01 ? n.toFixed(4) : n.toFixed(
 const nombreModelo = (m) => m?.replace('claude-', '').replace(/-(\d)-(\d)$/, ' $1.$2') || '';
 const NOMBRE_RUMBO = { N: 'Norte', NE: 'Noreste', E: 'Este', SE: 'Sureste',
                        S: 'Sur', SO: 'Suroeste', O: 'Oeste', NO: 'Noroeste' };
-//: Una propuesta o un arreglo que se quedó sin contestar, al decir otra cosa, se descarta.
-const descartar = (c) => c.map(m => (m.estado === 'propuesto' || m.estado === 'esperando' ? { ...m, estado: 'no' } : m));
-//: Lo que se ha pedido además de corregir: volver a escribir el .cex o dejarlo listo para firmar.
-const TEXTO_SI = { generar: 'Sí, y generar el CEE', listo: 'Sí, y dejarlo listo para firmar' };
 
 /**
- * `contexto()` da lo que hace falta para el resumen y para validar, en el momento
- * de preguntar (no al pintar): plantas, muros, zonas, t, catalogo, elegidas,
- * fase, defecto, sel. `onAplicar(pasos, { generar, listo, fase })` lo aplica la
- * ventana y resuelve al ACABAR (`{ medido, listo }`: medido false si no se pudo
- * volver a medir; listo, lo que dijo el visto bueno), y `onDeshacer()` vuelve a
- * como estaba antes del último aplicado. `trabajando` es lo que la ventana está
- * haciendo («Volviendo a medir…»), y con `oculto` (un popup suyo delante) el
- * asistente se aparta. `incidencia`: el `.cex` no ha salido (ver cabecera);
- * `onIr(item)` lleva a lo que hay que arreglar.
+ * La VENTANA EMERGENTE del asistente (vista completa). Todo su estado vive en
+ * `useAsistenteEnvolvente` (el mismo que usa la barra de la vista sencilla); aquí
+ * solo se pinta. Las props son las del hook, más `oculto`: con un popup de la
+ * ventana delante, el asistente se aparta.
  */
-export function AsistenteEnvolvente({ urlAsistente, urlVoz, contexto, onAplicar, onDeshacer = null,
-                                      puedeGenerar = true, puedeListo = false, ocupado = false,
-                                      trabajando = null, oculto = false, incidencia = null, onIr = null }) {
-    const [abierto, setAbierto] = useState(false);
-    const [directo, setDirecto] = useState(leerDirecto);
-    const [texto, setTexto] = useState('');
-    const [oyendo, setOyendo] = useState(null);       // 'dictado' | 'grabando' | null
-    const [pidiendo, setPidiendo] = useState(false);
-    const [aplicando, setAplicando] = useState(false);
-    const [transcribiendo, setTranscribiendo] = useState(false);
-    const [fallo, setFallo] = useState(null);
-    //: La conversación, solo para enseñarla: a Claude no viaja (ver cabecera).
-    //: { id, quien: 'yo', texto } | { id, quien: 'ia', entendido, pasos, errores,
-    //:   avisos, seguro, pregunta, coste, modelo, estado, objetivo, nota, resultado }
-    //: | { id, quien: 'ia', tipo: 'incidencia', error, preguntas, otros, respuestas, … }
-    //: estado: 'propuesto' · 'esperando' · 'aplicando' · 'hecho' · 'no' · 'deshecho' · 'respuesta'
-    const [chat, setChat] = useState([]);
-    //: Cada mensaje por su id: el resultado de un aplicado llega cuando ya puede
-    //: haber otro detrás (el fallo del generar que ha provocado).
-    const nId = useRef(0);
-    const nuevoId = () => { nId.current += 1; return nId.current; };
-    const rec = useRef(null);
-    const grabadora = useRef(null);
-    //: Si el asistente PREGUNTÓ: lo que se le había pedido, su pregunta y lo que
-    //: se quería hacer después. Lo que se escriba después es la respuesta y
-    //: viaja con las dos delante.
-    const preguntaPrevia = useRef(null);   // { pedido, pregunta, objetivo }
-    //: El motivo de un fallo que hay que preguntarle a Claude, a la espera de que
-    //: acabe lo que se esté haciendo (el fallo llega a mitad de un aplicado).
-    const [porPreguntar, setPorPreguntar] = useState(null);   // { texto, objetivo }
-    const incidenciaVista = useRef(null);
-    const caja = useRef(null);
-    const fin = useRef(null);
+export function AsistenteEnvolvente({ oculto = false, ...props }) {
+    const { puedeGenerar = true, puedeListo = false, onDeshacer = null, onIr = null, contexto } = props;
+    const a = useAsistenteEnvolvente(props);
+    const { abierto, setAbierto, directo, cambiarDirecto, texto, setTexto, oyendo, pidiendo, aplicando,
+            fallo, chat, ultimo, ocupadoTodo, haciendo, caja, fin, dictar, preguntar, aplicar, elegirRumbo,
+            seguirTrasFallo, ir, deshacer, nueva, decirNo } = a;
 
-    // Al desmontar, que no se quede el micrófono abierto.
-    useEffect(() => () => {
-        try { rec.current?.abort?.(); } catch { /* ya parado */ }
-        try { grabadora.current?.stream?.getTracks?.().forEach(t => t.stop()); } catch { /* idem */ }
-    }, []);
-    useEffect(() => { fin.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }); }, [chat, pidiendo]);
-    useEffect(() => { if (abierto) caja.current?.focus(); }, [abierto]);
-    // La tecla «A» del plano (`logic/atajosPared.js`) lo abre.
-    useEffect(() => {
-        const abrir = () => setAbierto(true);
-        window.addEventListener(EVENTO_ABRIR_ASISTENTE, abrir);
-        return () => window.removeEventListener(EVENTO_ABRIR_ASISTENTE, abrir);
-    }, []);
-    useEffect(() => {
-        if (!abierto) return undefined;
-        const tecla = (e) => { if (e.key === 'Escape') setAbierto(false); };
-        window.addEventListener('keydown', tecla);
-        return () => window.removeEventListener('keydown', tecla);
-    }, [abierto]);
-
-    // El `.cex` no ha salido: se abre y dice qué hay que arreglar. Lo que el
-    // plano ya sabe (rumbos, lo que bloquea) va en botones, sin Claude; si no
-    // lo explica, se le pregunta a Claude con el motivo del motor.
-    useEffect(() => {
-        if (!incidencia?.id || incidenciaVista.current === incidencia.id) return;
-        incidenciaVista.current = incidencia.id;
-        const preguntas = incidencia.preguntas || [];
-        const otros = incidencia.otros || [];
-        const nada = !preguntas.length && !otros.length;
-        const agotado = nada && (incidencia.intento || 0) >= MAX_REINTENTOS_SOLOS;
-        setAbierto(true);
-        setFallo(null);
-        preguntaPrevia.current = null;
-        setChat(c => [...descartar(c), {
-            id: nuevoId(), quien: 'ia', tipo: 'incidencia', error: incidencia.error, preguntas, otros,
-            objetivo: incidencia.objetivo, fase: incidencia.fase, respuestas: {}, agotado,
-            pasos: [], errores: [], avisos: [], seguro: true, estado: nada ? 'respuesta' : 'esperando',
-        }]);
-        if (nada && !agotado) setPorPreguntar({ texto: textoDelFallo(incidencia.error), objetivo: incidencia.objetivo });
-    }, [incidencia?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
-
-    // Lo que hay que preguntarle a Claude por un fallo, en cuanto la ventana acaba.
-    useEffect(() => {
-        if (!porPreguntar || pidiendo || aplicando || ocupado) return;
-        const p = porPreguntar;
-        setPorPreguntar(null);
-        preguntar(p.texto, { objetivo: p.objetivo });
-    }, [porPreguntar, pidiendo, aplicando, ocupado]);   // eslint-disable-line react-hooks/exhaustive-deps
-
-    function cambiarDirecto(v) {
-        setDirecto(v);
-        try { localStorage.setItem(CLAVE_DIRECTO, v ? 'si' : 'no'); } catch { /* sin almacenamiento */ }
-    }
-
-    function dictar() {
-        if (oyendo) { parar(); return; }
-        setFallo(null);
-        if (Reconocedor) {
-            const r = new Reconocedor();
-            r.lang = 'es-ES';
-            r.interimResults = true;
-            r.continuous = true;
-            const base = texto ? `${texto.trim()} ` : '';
-            r.onresult = (ev) => {
-                let dicho = '';
-                for (let i = 0; i < ev.results.length; i++) dicho += ev.results[i][0].transcript;
-                setTexto(base + dicho.trim());
-            };
-            r.onerror = (ev) => {
-                if (ev.error !== 'aborted' && ev.error !== 'no-speech') {
-                    setFallo(ev.error === 'not-allowed'
-                        ? 'El navegador no deja usar el micrófono: dale permiso en el candado de la barra de direcciones.'
-                        : `El dictado ha fallado (${ev.error}).`);
-                }
-            };
-            r.onend = () => setOyendo(null);
-            rec.current = r;
-            r.start();
-            setOyendo('dictado');
-            return;
-        }
-        if (puedeGrabar) grabar();
-        else setFallo('Este navegador no deja dictar: escríbelo.');
-    }
-
-    async function grabar() {
-        try {
-            const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-            const mr = new MediaRecorder(stream);
-            const trozos = [];
-            mr.ondataavailable = (e) => { if (e.data?.size) trozos.push(e.data); };
-            mr.onstop = async () => {
-                stream.getTracks().forEach(t => t.stop());
-                setOyendo(null);
-                const blob = new Blob(trozos, { type: mr.mimeType || 'audio/webm' });
-                if (!blob.size) return;
-                setPidiendo(true); setTranscribiendo(true);
-                try {
-                    const fd = new FormData();
-                    fd.append('audio', blob, 'voz.webm');
-                    const { data } = await axios.post(urlVoz, fd);
-                    setTexto(t => (t ? `${t.trim()} ` : '') + (data.texto || ''));
-                } catch (e) {
-                    setFallo(e.response?.data?.error || 'No se ha podido transcribir el audio: escríbelo.');
-                } finally { setPidiendo(false); setTranscribiendo(false); }
-            };
-            mr.stream = stream;
-            grabadora.current = mr;
-            mr.start();
-            setOyendo('grabando');
-        } catch {
-            setFallo('El navegador no deja usar el micrófono: dale permiso, o escríbelo.');
-        }
-    }
-
-    function parar() {
-        try { rec.current?.stop?.(); } catch { /* ya parado */ }
-        try { if (grabadora.current?.state === 'recording') grabadora.current.stop(); } catch { /* idem */ }
-    }
-
-    const cambia = (id, cambio) => setChat(c => c.map(m => (m.id === id ? { ...m, ...cambio } : m)));
-
-    //: «Hecho» solo cuando ESTÁ hecho: si el cambio movió una zona, al acabar de
-    //: volver a medir (20 s–1 min), y si no se ha podido medir, se dice; con el
-    //: visto bueno, cuando lo ha dado o ha dicho por qué no.
-    //: `objetivo`: null (solo aplicar) · 'generar' · 'listo'.
-    async function aplicar(msg, objetivo = null) {
-        setAplicando(true); setFallo(null);
-        const antes = msg.estado;
-        cambia(msg.id, { estado: 'aplicando' });
-        try {
-            const r = (await onAplicar(msg.pasos, { generar: objetivo === 'generar', listo: objetivo === 'listo',
-                                                    fase: msg.fase || null })) || {};
-            cambia(msg.id, { estado: 'hecho', generar: objetivo === 'generar' && r.medido !== false,
-                             pidioGenerar: !!objetivo, listo: objetivo === 'listo', resultado: r.listo || null,
-                             sinMedir: r.medido === false });
-            preguntaPrevia.current = null;
-        } catch (e) {
-            cambia(msg.id, { estado: antes });
-            setFallo(e.mensaje || e.message || 'No se ha podido aplicar.');
-        } finally { setAplicando(false); }
-    }
-
-    //: Una ORDEN sin nada que cambiar en el plano: generar o dejarlo listo.
-    async function ordenar(objetivo, msg = null) {
-        const m = msg || {
-            id: nuevoId(), quien: 'ia', pasos: [], errores: [], avisos: [], seguro: true, objetivo,
-            estado: 'respuesta',
-            entendido: objetivo === 'listo'
-                ? 'Lo genero si hace falta y le doy el visto bueno: queda listo para firmar.'
-                : 'Vuelvo a escribir el .cex con lo que hay en el plano.',
-        };
-        if (!msg) setChat(c => [...c, m]);
-        await aplicar(m, objetivo);
-    }
-
-    //: `dado`: un texto que no ha escrito la persona (el motivo de un fallo del
-    //: generar), con lo que se estaba haciendo (`objetivo`).
-    async function preguntar(dado = null, { objetivo: objetivoDado = null } = {}) {
-        const dicho = String(dado ?? texto).trim();
-        if (!dicho || pidiendo || aplicando) return;
-        if (oyendo) parar();
-        setFallo(null);
-        const objetivoDe = (t) => (puedeListo && pideListo(t) ? 'listo' : puedeGenerar && pideGenerar(t) ? 'generar' : null);
-        // Solo la orden («dale el visto bueno»), sin nada que corregir: no es la
-        // respuesta a nada ni hay que preguntarle a Claude.
-        const orden = !dado && objetivoDe(dicho) && soloOrden(dicho) ? objetivoDe(dicho) : null;
-        // Si la vez anterior PREGUNTÓ, lo de ahora es la respuesta: va con lo
-        // que se había pedido, o «el este» solo no dice a qué.
-        const previa = dado || orden ? null : preguntaPrevia.current;
-        const pedido = previa ? `${previa.pedido} — ${dicho}` : dicho;
-        const objetivo = objetivoDado || orden || previa?.objetivo || objetivoDe(pedido);
-        setChat(c => [...descartar(c), ...(dado ? [] : [{ id: nuevoId(), quien: 'yo', texto: dicho }])]);
-        if (!dado) setTexto('');
-        if (orden) {
-            if (ocupado) { setFallo('Espera a que acabe lo que se está haciendo y vuelve a pedírmelo.'); return; }
-            preguntaPrevia.current = null;
-            await ordenar(orden);
-            return;
-        }
-        setPidiendo(true);
-        try {
-            const ctx = contexto();
-            const resumen = resumenCompacto(ctx);
-            const conPregunta = previa
-                ? `LO QUE PIDIÓ: «${previa.pedido}»
-TU PREGUNTA: «${previa.pregunta}»
-SU RESPUESTA: ${dicho}`
-                : dicho;
-            let data = await postEnvolvente(urlAsistente, { texto: conPregunta, resumen },
-                                            { haciendo: 'preguntar al asistente', repetible: true });
-            let v = validarOperaciones(data.operaciones, ctx);
-            let coste = data.coste_usd || 0;
-            // Nada de lo propuesto casa con el plano y no pregunta: UNA vuelta
-            // más, con el modelo mayor y el motivo delante.
-            if (!v.pasos.length && v.errores.length && !data.pregunta) {
-                data = await postEnvolvente(urlAsistente,
-                    { texto: conPregunta, resumen, reintento: v.errores.join(' ') },
-                    { haciendo: 'preguntar al asistente', repetible: true });
-                v = validarOperaciones(data.operaciones, ctx);
-                coste += data.coste_usd || 0;
-            }
-            preguntaPrevia.current = data.pregunta && !v.pasos.length
-                ? { pedido, pregunta: data.pregunta, objetivo } : null;
-            const avisos = v.pasos.length ? [...v.avisos, ...paredesAmbiguas(dicho, ctx.muros)] : [];
-            const seguro = data.seguro !== false;
-            const claro = v.pasos.length > 0 && !v.errores.length && !avisos.length && seguro && !data.pregunta;
-            const ahora = claro && directo && !ocupado;
-            const msg = {
-                id: nuevoId(), quien: 'ia', entendido: data.entendido, pasos: v.pasos, errores: v.errores, avisos,
-                seguro, pregunta: data.pregunta, coste, modelo: data.modelo, objetivo,
-                estado: v.pasos.length ? 'propuesto' : 'respuesta',
-                nota: objetivo && !ahora && v.pasos.length ? `Has pedido ${objetivo === 'listo'
-                    ? 'dejarlo listo para firmar' : 'generar'}: dale a «${TEXTO_SI[objetivo]}».` : null,
-            };
-            setChat(c => [...c, msg]);
-            if (ahora) await aplicar(msg, objetivo);
-            // Nada que cambiar en el plano pero sí una orden («y genéralo»): se
-            // hace igual. No tras un fallo del generar: repetirlo sin cambiar
-            // nada daría el mismo «no».
-            else if (!dado && objetivo && !v.pasos.length && !v.errores.length && !data.pregunta && !ocupado) {
-                await ordenar(objetivo, msg);
-            }
-        } catch (e) {
-            setFallo(e.mensaje || e.message || 'No se ha podido preguntar al asistente.');
-        } finally {
-            setPidiendo(false);
-        }
-    }
-
-    //: Las preguntas de un fallo: cada rumbo, con un clic (otro clic lo quita).
-    function elegirRumbo(msg, clave, rumbo) {
-        const r = { ...msg.respuestas };
-        if (r[clave] === rumbo) delete r[clave]; else r[clave] = rumbo;
-        cambia(msg.id, { respuestas: r, errores: [] });
-    }
-
-    //: Con los rumbos contestados (y lo demás arreglado en su sitio): se aplican
-    //: como las operaciones de siempre —un solo «Deshacer»— y se retoma lo que
-    //: se estaba haciendo.
-    async function seguirTrasFallo(msg, objetivo) {
-        const v = validarOperaciones(operacionesDeRumbos(msg.preguntas, msg.respuestas), contexto());
-        if (v.errores.length) { cambia(msg.id, { errores: v.errores }); return; }
-        const conPasos = { ...msg, pasos: v.pasos };
-        cambia(msg.id, { pasos: v.pasos });
-        await aplicar(conPasos, objetivo);
-    }
-
-    function ir(item) {
-        if (!onIr || !item) return;
-        onIr(item);
-        // En el móvil el asistente ocupa la pantalla: se aparta para que se vea.
-        if (typeof window !== 'undefined' && window.innerWidth < 768) setAbierto(false);
-    }
-
-    async function deshacer(msg) {
-        if (!onDeshacer) return;
-        setAplicando(true); setFallo(null);
-        try {
-            await onDeshacer();
-            cambia(msg.id, { estado: 'deshecho' });
-        } catch (e) {
-            setFallo(e.mensaje || e.message || 'No se ha podido deshacer.');
-        } finally { setAplicando(false); }
-    }
-
-    const ocupadoTodo = pidiendo || aplicando || ocupado;
-    const ultimo = chat[chat.length - 1];
-    //: Lo que está haciendo la ventana, dicho: medir y escribir el .cex tardan.
-    const haciendo = transcribiendo ? 'Pasando la voz a texto…' : pidiendo ? 'Mirando el plano…'
-        : trabajando || (aplicando ? 'Aplicando en el plano…' : null);
-
-    // Con un popup de la ventana delante (escribiendo el .cex, «CEE generado»,
-    // las preguntas antes de generar) el asistente se aparta: está por encima y
-    // los taparía, en el móvil enteros. Vuelve solo al cerrarlos.
     if (oculto) return null;
 
     const boton = (
@@ -429,11 +104,11 @@ SU RESPUESTA: ${dicho}`
                 <div className="min-w-0 flex-1">
                     <p className="text-[14px] font-black text-white/90">Asistente</p>
                     <p className="truncate text-[11px] text-white/40">
-                        {haciendo || 'Corrige el plano con tus palabras, o por voz'}
+                        {haciendo || a.avisoCupo || 'Corrige el plano con tus palabras, o por voz'}
                     </p>
                 </div>
                 {chat.length > 0 && (
-                    <button type="button" onClick={() => { setChat([]); preguntaPrevia.current = null; setFallo(null); }}
+                    <button type="button" onClick={nueva}
                             className="text-[10.5px] font-bold uppercase tracking-wider text-white/40 hover:text-white/75">
                         Nueva
                     </button>
@@ -481,7 +156,7 @@ SU RESPUESTA: ${dicho}`
                     <Respuesta key={m.id} m={m} ultima={m === ultimo} ocupado={ocupadoTodo}
                                puedeGenerar={puedeGenerar} puedeListo={puedeListo}
                                onSi={(objetivo) => aplicar(m, objetivo)}
-                               onNo={() => { cambia(m.id, { estado: 'no' }); preguntaPrevia.current = null; }}
+                               onNo={() => decirNo(m)}
                                onDeshacer={onDeshacer ? () => deshacer(m) : null} />
                 )))}
                 {haciendo && (
@@ -494,6 +169,15 @@ SU RESPUESTA: ${dicho}`
                 <div ref={fin} />
             </div>
 
+            {/* Un tope lo ha parado (solo al certificador de la app): amable, en ámbar. */}
+            {a.agotado && (
+                <p role="status" className="border-t border-amber-400/30 bg-amber-400/[0.08] px-4 py-2 text-[12px] leading-snug text-amber-200">
+                    {a.agotado.texto}
+                    {a.agotado.hasta
+                        ? ` Vuelve hacia las ${new Date(a.agotado.hasta).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}.`
+                        : ''}
+                </p>
+            )}
             <div className="border-t border-white/[0.07] px-3 pb-3 pt-2">
                 <label className="mb-1.5 flex cursor-pointer items-center gap-2 text-[10.5px] text-white/45">
                     <input type="checkbox" checked={directo} onChange={e => cambiarDirecto(e.target.checked)}
@@ -504,13 +188,13 @@ SU RESPUESTA: ${dicho}`
                     {/* `case-sensitive`: index.css pone TODO textarea en mayúsculas. */}
                     <textarea ref={caja} value={texto} onChange={e => setTexto(e.target.value)} rows={2}
                               onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); preguntar(); } }}
-                              placeholder={preguntaPrevia.current ? 'Tu respuesta…'
+                              placeholder={a.esperaRespuesta ? 'Tu respuesta…'
                                   : '«La V3 va en la FBE3 y es de PVC»'}
                               disabled={aplicando}
                               className="case-sensitive min-h-[44px] flex-1 resize-none rounded-xl border border-white/10
                                          bg-black/20 px-3 py-2 text-[12.5px] leading-snug text-white
                                          placeholder:text-white/30 focus:border-brand/50 focus:outline-none" />
-                    {(Reconocedor || puedeGrabar) && (
+                    {puedeHablar && (
                         <button type="button" onClick={dictar} disabled={pidiendo || aplicando}
                                 title={oyendo ? 'Parar' : 'Hablar'}
                                 aria-label={oyendo ? 'Parar el micrófono' : 'Hablar'}
@@ -520,7 +204,8 @@ SU RESPUESTA: ${dicho}`
                             {oyendo ? '■' : <Microfono />}
                         </button>
                     )}
-                    <button type="button" onClick={preguntar} disabled={!texto.trim() || ocupadoTodo}
+                    <button type="button" onClick={() => preguntar()}
+                            disabled={!texto.trim() || ocupadoTodo || a.agotado?.tipo === 'texto'}
                             aria-label="Enviar"
                             className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand text-[16px]
                                        font-black text-black disabled:opacity-40">

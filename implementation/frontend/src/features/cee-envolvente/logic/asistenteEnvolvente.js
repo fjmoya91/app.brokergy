@@ -22,9 +22,10 @@ import { MARCOS, VIDRIOS, carpinteriaDe, leerPorcMarco, rotuloMarco, rotuloVidri
 import { mudarHueco } from './huecosEnParedes.js';
 import { direccionDominante, rumboHaciaFuera, centroDePlanta } from './pizarra.js';
 import { tipoDe, admiteHuecos, esFuera } from './tiposPared.js';
-import { nombreDe, rumboDe, nuevoUid, inicialDe } from './senalado.js';
+import { nombreDe, rumboDe, nuevoUid, inicialDe, esNombrePropio } from './senalado.js';
 import { RUMBOS } from './geometriaPlano.js';
 import { ETIQUETA_USO_ZONA } from './zonasFuera.js';
+import { nombresHumanosParedes, nombreHumanoHueco } from './nombresHumanos.js';
 
 //: Lo que le falta a una zona hasta el borde por debajo de esto es el grosor del
 //: trazo, no un trozo de planta.
@@ -143,13 +144,20 @@ export function resumenCompacto(ctx) {
             fase = 'inicial', defecto } = ctx || {};
     const pls = etiquetasPlantas(plantas);
     const lineas = [];
+    //: El nombre de PERSONA de cada pared («Fachada norte 2»), el MISMO que se
+    //: lee en la vista sencilla: viaja como alias para que «la fachada norte» se
+    //: entienda. Las operaciones siguen viajando con el código (2026-11-30).
+    const alias = nombresDe(ctx);
     lineas.push(`PLANTAS: ${pls.map(p => `${p.etiqueta} «${p.nombre}»`).join(' · ') || '—'}`);
-    lineas.push('PAREDES (nombre tipo rumbo largo planta: huecos; ? = medida sin confirmar)');
+    lineas.push('PAREDES (código «nombre de persona» tipo rumbo largo planta: huecos; ? = medida sin confirmar; entrada = la de la puerta de entrada)');
     for (const p of pls) {
         for (const base of p.muros) {
             const m = muros[base.id] || base;
             const huecos = (m.huecos || []).map(h => textoHueco(h, defecto));
-            lineas.push(`${nombreDe(m)} ${tipoDe(m) || '?'} ${rumboDe(m) || '—'} ${f2(m.largo)}m ${p.etiqueta}`
+            const humano = alias.get(m.id);
+            lineas.push(`${nombreDe(m)}${humano && humano !== nombreDe(m) ? ` «${humano}»` : ''}`
+                + ` ${tipoDe(m) || '?'} ${rumboDe(m) || '—'} ${f2(m.largo)}m ${p.etiqueta}`
+                + `${ctx.entrada && ctx.entrada === m.id ? ' entrada' : ''}`
                 + `${esFuera(m) ? ' apartada' : ''}${m.cambia ? ' CAMBIA' : ''}`
                 + `: ${huecos.length ? huecos.join('; ') : '—'}`);
         }
@@ -186,6 +194,7 @@ export function resumenCompacto(ctx) {
  * pared abierta, hablan de ella.
  */
 export function ejemplosPara(ctx) {
+    if (ctx?.persona) return ejemplosDePersona(ctx);
     const { muros = {}, zonas = [], sel, catalogo = [], elegidas = null } = ctx || {};
     const m = sel ? muros[sel] : null;
     const out = [];
@@ -209,10 +218,272 @@ export function ejemplosPara(ctx) {
     return out.slice(0, 4);
 }
 
+// ─── NOMBRES DE PERSONA (2026-11-30, vista sencilla) ─────────────────────────
+//
+// En la vista sencilla las paredes se leen «Fachada norte», «Medianera este 2»
+// (`nombresHumanos.js`) y así se dicen. El resumen los lleva como ALIAS junto al
+// código, `buscaPared` los casa —también «esta pared» (= la elegida), «la de la
+// entrada / la fachada de la calle» (= la de la puerta de entrada) y «la pared
+// del garaje» (= la que da a un local)— y los pasos se enseñan con ellos. Las
+// OPERACIONES siguen viajando con el CÓDIGO: es el que va al `.cex`.
+
+/** id → nombre de persona: el que trae `ctx.nombres` (el de la pantalla) o el mismo cálculo. */
+export function nombresDe(ctx) {
+    if (ctx?.nombres instanceof Map) return ctx.nombres;
+    return nombresHumanosParedes(Object.values(ctx?.muros || {}));
+}
+
+/** El nombre de persona en mitad de una frase: «la fachada norte» (el puesto a mano, tal cual). */
+function enFrase(m, alias) {
+    const n = alias.get(m.id) || nombreDe(m);
+    return esNombrePropio(m) ? n : n.charAt(0).toLowerCase() + n.slice(1);
+}
+const mayuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Los ejemplos de la vista sencilla: con nombres de persona y la frase de RECUENTO. */
+function ejemplosDePersona(ctx) {
+    const { muros = {}, zonas = [], sel, catalogo = [], elegidas = null, entrada = null } = ctx || {};
+    const alias = nombresDe(ctx);
+    const m = sel ? muros[sel] : null;
+    const out = [];
+    const ventanasDe = (x) => (x.huecos || []).filter(h => h.tipo === 'ventana').length;
+    const nVentanas = (n) => (n === 1 ? 'una ventana' : `${n} ventanas`);
+    if (m) {
+        const n = enFrase(m, alias);
+        if (ventanasDe(m)) out.push(`Las ventanas de la ${n} son de PVC con persiana`);
+        if (admiteHuecos(m) && Number(m.largo) >= 2) out.push(`Esta pared tiene ${nVentanas(ventanasDe(m) + 1)}`);
+        out.push(tipoDe(m) === 'FACHADA' ? `La ${n} da al vecino: es medianera` : `La ${n} da a la cochera, sin calefacción`);
+    } else {
+        const lista = Object.values(muros);
+        const con = lista.find(x => ventanasDe(x));
+        const v = con?.huecos.find(h => h.tipo === 'ventana');
+        const otra = lista.find(x => x !== con && admiteHuecos(x));
+        if (v && otra) {
+            out.push(`La ${nombreHumanoHueco(v).toLowerCase()} no va en la ${enFrase(con, alias)} sino en la ${enFrase(otra, alias)}`);
+        }
+        const ent = entrada && muros[entrada];
+        const cuenta = ent && admiteHuecos(ent) && Number(ent.largo) >= 2 ? ent
+            : lista.find(x => admiteHuecos(x) && Number(x.largo) >= 3);
+        if (cuenta) {
+            out.push(`${cuenta === ent ? 'La fachada de la entrada' : `La ${enFrase(cuenta, alias)}`} tiene ${nVentanas(ventanasDe(cuenta) + 1)}`);
+        }
+    }
+    const z = zonas[0];
+    out.push(z ? `El ${String(ETIQUETA_USO_ZONA[z.uso] || z.uso).toLowerCase()} llega hasta el fondo de la casa`
+               : 'Hay un garaje en la planta baja, pegado al sur, de 5 m de fondo');
+    const puestas = elegidas || catalogo.filter(x => x.porDefecto).map(x => x.id);
+    const falta = catalogo.find(x => x.disponible !== false && !puestas.includes(x.id));
+    if (falta) out.push(`Pon también la medida de ${String(falta.titulo).toLowerCase()}`);
+    return out.slice(0, 4);
+}
+
+//: Lo que se dice delante del nombre y no cuenta: «en la fachada norte».
+const ARTICULOS = /^(?:(?:en|de|a|para|sobre|con)\s+)?(?:(?:la|el|las|los|lo)\s+)?/;
+
+/**
+ * Las paredes que encajan con lo DICHO a la manera de una persona, o `null` si
+ * no suena a eso (entonces manda el código). Devuelve { ids, como }.
+ */
+export function paredesDichas(dicho, ctx) {
+    const muros = ctx?.muros || {};
+    const t = llano(dicho).replace(/[«»"'.,;:¿?!¡]/g, ' ').replace(/\s+/g, ' ').trim().replace(ARTICULOS, '');
+    if (!t) return null;
+    const todos = Object.values(muros);
+    // «Esta pared», «aquí», «la seleccionada»: la que tiene abierta.
+    if (/^(esta|este|aqui|esta pared|esta fachada|esta medianera|este muro|pared seleccionada|seleccionada|la seleccionada)$/.test(t)) {
+        return { ids: ctx?.sel && muros[ctx.sel] ? [ctx.sel] : [], como: 'la pared elegida' };
+    }
+    // «La de la entrada», «la fachada de la calle», «la fachada principal».
+    if (/entrada|fachada principal|(fachada|pared|muro) (de|a|que da a) (la )?calle/.test(t)) {
+        return { ids: ctx?.entrada && muros[ctx.entrada] ? [ctx.entrada] : [], como: 'la pared de la entrada' };
+    }
+    // Por su nombre de persona, el de la pantalla.
+    const alias = nombresDe(ctx);
+    const porNombre = (n) => todos.filter(m => llano(alias.get(m.id) || '') === n);
+    let ids = porNombre(t).map(m => m.id);
+    // «Fachada norte 1» es la que se lee «Fachada norte».
+    if (!ids.length && / 1$/.test(t)) ids = porNombre(t.replace(/ 1$/, '')).map(m => m.id);
+    if (ids.length) {
+        // La misma en dos plantas: la de la planta que se está mirando.
+        if (ids.length > 1 && ctx?.planta) {
+            const aqui = ids.filter(id => muros[id]?.planta === ctx.planta);
+            if (aqui.length === 1) return { ids: aqui, como: 'la de la planta que se ve' };
+        }
+        return { ids, como: 'por su nombre' };
+    }
+    // «La pared del garaje», «la que da a la cochera»: las que dan a un local.
+    if (/garaje|cochera|trastero|local/.test(t) && /pared|muro|tabique|medianera|fachada|la que da|^(del?|al?) /.test(`${t} `)) {
+        const locales = todos.filter(m => tipoDe(m) === 'PARTICION_VERTICAL' || m.como_particion);
+        const aqui = ctx?.planta ? locales.filter(m => m.planta === ctx.planta) : [];
+        return { ids: (aqui.length === 1 ? aqui : locales).map(m => m.id), como: 'la pared del garaje o local' };
+    }
+    return null;
+}
+
+/** Cómo se enseña una pared en una opción: «Fachada norte (FBN1)». */
+function rotuloOpcion(m, alias) {
+    const h = alias.get(m.id);
+    return h && h !== nombreDe(m) ? `${h} (${nombreDe(m)})` : nombreDe(m);
+}
+
+/**
+ * Las OPCIONES de una pregunta, para contestarla con un botón: las paredes y
+ * los huecos del plano que nombra, o los lados («¿el este o el norte?»). Menos
+ * de dos opciones = se contesta escribiendo.
+ */
+export function opcionesDePregunta(pregunta, ctx) {
+    const muros = ctx?.muros || {};
+    const alias = nombresDe(ctx);
+    const P = String(pregunta || '');
+    const sale = (code) => new RegExp(`(^|[^A-Za-z0-9])${code.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^A-Za-z0-9]|$)`, 'i').test(P);
+    const out = [];
+    const vistos = new Set();
+    const todos = Object.values(muros);
+    // Paredes: por su código o por su nombre de persona, en el orden en que salen.
+    const conSitio = todos.map((m) => {
+        const code = nombreDe(m);
+        let i = sale(code) ? P.toUpperCase().indexOf(code.toUpperCase()) : -1;
+        const h = alias.get(m.id);
+        if (i < 0 && h && llano(P).includes(llano(h)) && !todos.some(o => o !== m && llano(alias.get(o.id) || '').startsWith(`${llano(h)} `) && llano(P).includes(llano(alias.get(o.id))))) {
+            i = llano(P).indexOf(llano(h));
+        }
+        return { m, i };
+    }).filter(x => x.i >= 0).sort((a, b) => a.i - b.i);
+    for (const { m } of conSitio) {
+        if (vistos.has(m.id)) continue;
+        vistos.add(m.id);
+        out.push({ valor: nombreDe(m), texto: rotuloOpcion(m, alias) });
+    }
+    // Huecos.
+    if (out.length < 2) {
+        for (const m of todos) {
+            for (const h of m.huecos || []) {
+                if (h.nombre && sale(h.nombre) && !vistos.has(h.nombre)) {
+                    vistos.add(h.nombre);
+                    out.push({ valor: h.nombre, texto: `${nombreHumanoHueco(h)} (${h.nombre})`, i: P.indexOf(h.nombre) });
+                }
+            }
+        }
+        out.sort((a, b) => (a.i ?? 0) - (b.i ?? 0));
+    }
+    // Lados de la planta.
+    if (out.length < 2) {
+        out.length = 0;
+        const L = llano(P);
+        for (const [palabra, r] of [['norte', 'norte'], ['sur', 'sur'], ['este', 'este'], ['oeste', 'oeste']]) {
+            const i = L.search(new RegExp(`\\b(el|al|del|por el) ${palabra}\\b`));
+            if (i >= 0) out.push({ valor: `Por el ${r}`, texto: `Por el ${r}`, i });
+        }
+        out.sort((a, b) => a.i - b.i);
+    }
+    return out.length >= 2 ? out.slice(0, 4).map(({ valor, texto }) => ({ valor, texto })) : [];
+}
+
+/**
+ * Lo que la persona ha DICHO con nombre de persona y encaja con dos o más
+ * paredes («la fachada norte» con una en cada planta, «la pared del garaje» con
+ * dos): como `paredesAmbiguas`, pero con sus OPCIONES para contestar con un clic.
+ */
+export function dudasDeParedes(texto, ctx) {
+    const alias = nombresDe(ctx);
+    const L = llano(texto);
+    const dudas = [];
+    const vistos = new Set();
+    const frases = L.match(/\b(fachada|medianera|pared a local)( (norte|sur|este|oeste|noreste|noroeste|sureste|suroeste))?( \d+)?\b|\b(pared|muro|tabique) (del?|al?|que da a la|que da al) (garaje|cochera|trastero|local)\b/g) || [];
+    for (const f of frases) {
+        if (vistos.has(f)) continue;
+        vistos.add(f);
+        const r = paredesDichas(f, ctx);
+        if (!r || r.ids.length < 2) continue;
+        const ms = r.ids.map(id => ctx.muros[id]);
+        dudas.push({ dicho: f, opciones: ms.map(m => ({ valor: nombreDe(m), texto: rotuloOpcion(m, alias) })) });
+    }
+    return dudas;
+}
+
+/**
+ * El texto de un paso con NOMBRES DE PERSONA («Ventana 3: Fachada este →
+ * Fachada norte»): se cambia cada código de pared por su nombre y cada hueco
+ * por «Ventana 3». `antes` y `despues` son los muros de antes y de después de
+ * aplicar: un cambio de tipo cambia el código (MBE1 → FBE1).
+ */
+export function textoDePersona(texto, antes, despues, ctx = {}, paso = null) {
+    const dic = new Map();
+    // Primero las paredes del PROPIO paso: dos paredes pueden acabar con el
+    // mismo código (una medianera que pasa a fachada) y el paso dice cuál es.
+    const aliasAntes = nombresDe({ ...ctx, muros: antes });
+    const aliasDespues = nombresDe({ ...ctx, nombres: null, muros: despues });
+    const pon = (mapa, al, id) => {
+        const m = mapa?.[id];
+        const code = m && nombreDe(m);
+        if (code && !dic.has(code) && al.get(id) && al.get(id) !== code) dic.set(code, al.get(id));
+    };
+    if (paso) {
+        pon(antes, aliasAntes, paso.origen || (paso.op === 'cambiar_pared' ? paso.pared : null));
+        pon(despues, aliasDespues, paso.destino || paso.pared);
+    }
+    for (const mapa of [antes, despues]) {
+        const alias = nombresDe({ ...ctx, nombres: mapa === antes ? ctx.nombres : null, muros: mapa });
+        for (const m of Object.values(mapa || {})) {
+            const code = nombreDe(m);
+            if (code && !dic.has(code) && alias.get(m.id) && alias.get(m.id) !== code) dic.set(code, alias.get(m.id));
+        }
+    }
+    let t = String(texto || '');
+    // «Nueva ventana V2 en FBE1» → «Ventana 2 nueva en …».
+    t = t.replace(/^Nueva (ventana|puerta) ([VPL]\d+)/, (_, tipo, n) => `${nombreHumanoHueco(n)} nueva`);
+    const codigos = [...dic.keys()].sort((a, b) => b.length - a.length);
+    if (codigos.length) {
+        const esc = codigos.map(c => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+        const re = new RegExp(`(^|[^A-Za-z0-9«])(${esc.join('|')})(?![A-Za-z0-9»])`, 'g');
+        t = t.replace(re, (_, pre, c) => `${pre}${dic.get(c)}`);
+    }
+    t = t.replace(/(^|[^A-Za-z0-9«])([VPL]\d+)(?![A-Za-z0-9»])/g, (_, pre, n) => `${pre}${nombreHumanoHueco(n)}`);
+    return mayuscula(t);
+}
+
+/** La pared a la que lleva un paso de la conversación (para «ir a ella»). */
+export function paredDePaso(p) {
+    if (!p) return null;
+    return p.destino || p.pared || null;
+}
+
+/**
+ * Lo que un aplicado ha TOCADO, para resaltarlo en el plano: las paredes (por
+ * id) y los huecos (por `uid`). Las zonas y las medidas no son de una pared.
+ */
+export function tocadoPorPasos(pasos) {
+    const paredes = new Set();
+    const huecos = new Set();
+    for (const p of pasos || []) {
+        if (p.op === 'mover_hueco') { paredes.add(p.origen); paredes.add(p.destino); huecos.add(p.uid); }
+        else if (p.op === 'cambiar_hueco' || p.op === 'quitar_hueco') { paredes.add(p.pared); if (p.op === 'cambiar_hueco') huecos.add(p.uid); }
+        else if (p.op === 'anadir_hueco') { paredes.add(p.pared); if (p.hueco?.uid) huecos.add(p.hueco.uid); }
+        else if (p.op === 'cambiar_pared') paredes.add(p.pared);
+    }
+    paredes.delete(undefined); huecos.delete(undefined);
+    return { paredes: [...paredes], huecos: [...huecos] };
+}
+
 // ─── 2. VALIDAR: de nombres a cosas, y en palabras ────────────────────────────
 
-/** Busca una pared por como la dicen. Exacto, o la única que encaja «FB3» ≈ FBE3. */
-function buscaPared(muros, dicho) {
+/**
+ * Busca una pared por como la dicen. Exacto, o la única que encaja «FB3» ≈ FBE3;
+ * y, si no es un código, por su nombre de PERSONA («la fachada norte», «esta
+ * pared», «la de la entrada»), con `ctx` (`paredesDichas`).
+ */
+function buscaPared(muros, dicho, ctx = null) {
+    const r = buscaParedPorCodigo(muros, dicho);
+    if (!r.error || !ctx || /puede ser/.test(r.error) || r.error === 'falta la pared') return r;
+    const d = paredesDichas(dicho, { ...ctx, muros });
+    if (!d) return r;
+    if (d.ids.length === 1) return { m: muros[d.ids[0]], aprox: true };
+    if (!d.ids.length) return { error: `no sé cuál es ${d.como} («${dicho}»)` };
+    return { error: `«${dicho}» puede ser ${d.ids.map(id => nombreDe(muros[id])).join(' o ')}`,
+             opciones: d.ids };
+}
+
+function buscaParedPorCodigo(muros, dicho) {
     const n = norm(dicho);
     if (!n) return { error: 'falta la pared' };
     const todos = Object.values(muros || {});
@@ -359,12 +630,21 @@ export function validarOperaciones(operaciones, ctx) {
     let mapa = muros;
     const pls = etiquetasPlantas(plantas);
     const marcadas = new Set(elegidas || catalogo.filter(m => m.porDefecto).map(m => m.id));
+    //: Una pared dicha que encaja con dos o más: la pregunta, con sus opciones.
+    const dudas = [];
+    const alias = nombresDe(ctx);
+    const duda = (r, dicho) => {
+        if (r?.opciones?.length > 1) {
+            dudas.push({ dicho, opciones: r.opciones.map(id => ({ valor: nombreDe(mapa[id]), texto: rotuloOpcion(mapa[id], alias) })) });
+        }
+    };
 
     for (const op of operaciones || []) {
         switch (op.op) {
         case 'mover_hueco': {
             const h = buscaHueco(mapa, op.hueco);
-            const d = buscaPared(mapa, op.pared);
+            const d = buscaPared(mapa, op.pared, ctx);
+            duda(d, op.pared);
             if (h.error || d.error) { errores.push(`Mover ${op.hueco || '?'}: ${h.error || d.error}.`); break; }
             if (h.m.id === d.m.id) { errores.push(`${h.h.nombre} ya está en ${nombreDe(d.m)}.`); break; }
             if (!admiteHuecos(d.m)) {
@@ -422,7 +702,8 @@ export function validarOperaciones(operaciones, ctx) {
             break;
         }
         case 'anadir_hueco': {
-            const d = buscaPared(mapa, op.pared);
+            const d = buscaPared(mapa, op.pared, ctx);
+            duda(d, op.pared);
             if (d.error) { errores.push(`Añadir: ${d.error}.`); break; }
             if (!admiteHuecos(d.m)) {
                 const x = pasaAExterior(mapa, d.m, plantas);
@@ -461,7 +742,8 @@ export function validarOperaciones(operaciones, ctx) {
             break;
         }
         case 'cambiar_pared': {
-            const d = buscaPared(mapa, op.pared);
+            const d = buscaPared(mapa, op.pared, ctx);
+            duda(d, op.pared);
             if (d.error) { errores.push(`Pared: ${d.error}.`); break; }
             const m = d.m;
             const cambios = {};
@@ -600,7 +882,10 @@ export function validarOperaciones(operaciones, ctx) {
             errores.push(`No sé hacer «${op.op}».`);
         }
     }
-    return { pasos, errores, avisos };
+    // Cada paso, también en palabras de PERSONA (la vista sencilla enseña ese y
+    // el código en pequeño). `texto` sigue siendo el de siempre.
+    for (const p of pasos) p.textoPersona = textoDePersona(p.texto, muros, mapa, ctx || {}, p);
+    return { pasos, errores, avisos, dudas };
 }
 
 const llano = (t) => sinTildes(t).toLowerCase().trim();
@@ -754,3 +1039,49 @@ export function medidasCambiadas(pasos) {
 
 /** ¿Hay algo que aplicar en el plano (sin contar zonas ni medidas)? */
 export const tocaMuros = (pasos) => (pasos || []).some(p => !['ajustar_zona', 'nueva_zona', 'quitar_zona', 'medidas'].includes(p.op));
+
+// ─── Los TOPES, vistos desde el navegador (2026-11-30) ──────────────────────
+//
+// El servidor manda (services/asistenteEnvolventeTopes.js); aquí solo se ahorra
+// una petición que de todas formas se rechazaría, y se dice lo que queda.
+
+//: Lo más largo que se le puede decir de una vez (ASISTENTE_ENV_MAX_CHARS en el servidor).
+export const MAX_CHARS_FRASE = 600;
+//: Desde cuántas peticiones restantes se le dice al certificador lo que le queda.
+export const AVISO_CUPO_DESDE = 20;
+//: Los códigos con los que el servidor dice que el asistente no contesta (por ahora).
+export const CODIGOS_AGOTADO = ['ASISTENTE_CUPO_DIA', 'ASISTENTE_CUPO_HORA', 'ASISTENTE_ENV_TOPE_MES'];
+
+/** Lo que impide mandar una frase sin preguntar a nadie, o null. */
+export function problemaDeFrase(texto, max = MAX_CHARS_FRASE) {
+    const t = String(texto ?? '').trim();
+    if (!t) return null;   // vacía: el botón ya está apagado
+    if (!/\p{L}/u.test(t)) return 'Eso no se entiende: dime con palabras qué quieres cambiar del plano.';
+    if (t.length > max) {
+        return `Es demasiado largo para el asistente (${t.length} caracteres; como mucho ${max}). `
+             + 'Dilo en frases más cortas, una cosa cada vez.';
+    }
+    return null;
+}
+
+/** «Te quedan 12 peticiones hoy», solo cuando queda poco; null si no hay que decirlo. */
+export function textoCupo(cupo, desde = AVISO_CUPO_DESDE) {
+    const n = Number(cupo?.restantes);
+    if (!cupo || !Number.isFinite(n) || n > desde || n <= 0) return null;
+    return n === 1 ? 'Te queda 1 petición hoy' : `Te quedan ${n} peticiones hoy`;
+}
+
+/**
+ * El asistente no contesta por un tope: el aviso ámbar (con lo que dijo el
+ * servidor) y hasta cuándo, o null si ese error no es de topes.
+ * `tipo`: 'texto' (no se puede escribir) o 'voz' (solo el micrófono).
+ */
+export function agotadoDe(datos, tipo = 'texto', ahora = Date.now()) {
+    if (!datos || !CODIGOS_AGOTADO.includes(datos.code)) return null;
+    const s = Number(datos.reintentar_en_s);
+    return {
+        tipo, code: datos.code, texto: datos.error || 'El asistente no está disponible ahora.',
+        //: Pasada la hora se vuelve a intentar solo; lo del día y el mes, al recargar.
+        hasta: datos.code === 'ASISTENTE_CUPO_HORA' && Number.isFinite(s) && s > 0 ? ahora + s * 1000 : null,
+    };
+}

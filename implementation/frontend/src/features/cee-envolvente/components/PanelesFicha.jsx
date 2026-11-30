@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { X } from 'lucide-react';
+import { ConGlifo, Glifo } from './Glifo';
 import { CampoDecimal } from '../../../components/CampoDecimal';
 import { aerotermiaGenericaLibre, cruceMedidasObra, equiposDeLibre } from '../logic/medidasObra';
 import { ProduccionFotovoltaica } from '../../expedientes/components/ProduccionFotovoltaica';
@@ -275,7 +277,7 @@ function Administrativos31({ version, terciario, tecnico, puestos = {}, onCambia
                                     className={`rounded-md border px-2 py-0.5 text-[11px] font-bold
                                         ${partes.includes(x) ? 'border-brand/60 text-brand'
                                                              : 'border-white/10 text-white/45'}`}>
-                                {partes.includes(x) ? '✓ ' : ''}{x}
+                                {partes.includes(x) ? <><Glifo g="✓" size={12} />{' '}</> : ''}{x}
                             </button>
                         ))}
                     </dd>
@@ -349,7 +351,7 @@ function GrupoFicha({ titulo, campos, valores, puede, onGuardar, pie, children }
         <button onClick={abrir}
                 className="text-[10px] font-bold uppercase tracking-widest
                            text-white/35 hover:text-brand">
-            ✎ Editar
+            <Glifo g="✎" size={12} /> Editar
         </button>
     );
 
@@ -642,7 +644,7 @@ function Construcciones({ lista, onCambiar, guardando }) {
                                                  onChange={() => alternar(c)}
                                                  aria-label={`contar ${c.uso} de ${c.planta}`}
                                                  className="h-3.5 w-3.5 accent-[var(--brand)]" />
-                                        : (c.cuenta ? '✔' : '')}
+                                        : (c.cuenta ? <Glifo g="✔" /> : '')}
                                 </td>
                                 <td className="py-1 font-semibold">{c.uso || '—'}</td>
                                 <td className="py-1">{c.planta ?? '—'}</td>
@@ -666,14 +668,14 @@ function Construcciones({ lista, onCambiar, guardando }) {
             )}
             {porDefecto && (
                 <p className="mt-2 text-[10.5px] leading-relaxed text-amber-200/80">
-                    ⚠ Catastro no declara ninguna vivienda en esta finca (todo consta como{' '}
+                    <Glifo g="⚠" size={12} /> Catastro no declara ninguna vivienda en esta finca (todo consta como{' '}
                     {[...new Set(lista.map(c => c.uso).filter(Boolean))].join(' / ') || 'otro uso'}),
                     así que se mide el edificio ENTERO. Desmarca lo que no sea vivienda.
                 </p>
             )}
             {corregidas.length > 0 && (
                 <p className="mt-2 text-[10.5px] leading-relaxed text-amber-200/80">
-                    ⚠ {corregidas.map(c => (
+                    <Glifo g="⚠" size={12} /> {corregidas.map(c => (
                         `${c.uso} de ${c.planta ?? `nivel ${c.nivel}`} `
                         + (c.cuenta ? 'CUENTA aunque Catastro no lo tenga por habitable'
                                     : 'NO cuenta aunque Catastro lo tenga por habitable')
@@ -710,7 +712,7 @@ function Imagenes({ imagenes, trayendo, onTraer, onSustituir, onQuitar }) {
                         className="ml-auto rounded-lg border border-white/10 px-2.5 py-1
                                    text-[10px] font-bold uppercase tracking-wider text-white/45
                                    hover:border-white/30 hover:text-white disabled:opacity-40">
-                    {trayendo ? 'Trayéndolas…' : '↻ Refrescar'}
+                    {trayendo ? 'Trayéndolas…' : <><Glifo g="↻" size={12} /> Refrescar</>}
                 </button>
             </div>
 
@@ -791,7 +793,7 @@ function Foto({ titulo, cual, b64, puesta, cargando, fallo, onSustituir, onQuita
                     : fallo
                         ? <p className="rounded-lg border border-amber-500/25 bg-amber-500/[0.05]
                                         px-2.5 py-3 text-[11px] leading-relaxed text-amber-200/80">
-                              Catastro no ha respondido ahora mismo. Pulsa <b>↻ Refrescar</b>
+                              Catastro no ha respondido ahora mismo. Pulsa <b><Glifo g="↻" size={12} /> Refrescar</b>
                               en un rato — o pon la tuya aquí abajo.
                           </p>
                         : <p className="rounded-lg border border-amber-500/25 bg-amber-500/[0.05]
@@ -991,7 +993,7 @@ function IluminacionTerciario({ datos, ajustes = {}, onCambiar, onCambiarNivel }
 
             {!defecto && (
                 <p className="mt-2 text-[11px] leading-relaxed text-amber-200/85">
-                    ⚠ Sin actividad no se escribe la iluminación, y CE3X no calcula un terciario
+                    <Glifo g="⚠" size={12} /> Sin actividad no se escribe la iluminación, y CE3X no calcula un terciario
                     sin ella.
                 </p>
             )}
@@ -1085,9 +1087,9 @@ function Equipo({ eq, abierta, onAbrir, onBorrar, origen, children }) {
                 <span className="text-[10px] uppercase tracking-wider text-white/25">{origen}</span>
                 <div className="ml-auto flex shrink-0 items-center gap-1.5">
                     {onBorrar && (
-                        <button onClick={onBorrar} aria-label="quitar este equipo"
+                        <button onClick={onBorrar} aria-label="quitar este equipo" title="Quitar este equipo"
                                 className="px-1 text-[15px] leading-none text-white/30
-                                           hover:text-red-400">×</button>
+                                           hover:text-red-400"><Glifo g="×" Icono={X} size={14} /></button>
                     )}
                     <button onClick={onAbrir}
                             className="rounded-md border border-white/10 px-2 py-1 text-[10px]
@@ -1498,7 +1500,7 @@ function AiresAcondicionados({ aires, extras = [], superficie, onPoner }) {
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border
                             border-white/[0.07] px-3 py-2">
                 <span className="text-[12px] text-white/70">
-                    ❄️ <b className="text-white/85">Aires acondicionados</b>
+                    <Glifo g="❄️" /> <b className="text-white/85">Aires acondicionados</b>
                     {puestos.length > 0
                         ? ` · ${puestos.length} declarados (${
                             puestos[0].slot === 'climatizacion' ? 'frío y calor' : 'solo frío'})`
@@ -1517,7 +1519,7 @@ function AiresAcondicionados({ aires, extras = [], superficie, onPoner }) {
     return (
         <div className={`rounded-xl border px-3 py-3 ${pendiente
             ? 'border-amber-400/50 bg-amber-400/[0.06]' : 'border-white/[0.1] bg-white/[0.02]'}`}>
-            <p className="text-[12.5px] font-bold text-white/85">❄️ Aires acondicionados existentes</p>
+            <p className="text-[12.5px] font-bold text-white/85"><Glifo g="❄️" /> Aires acondicionados existentes</p>
             {dijo && (
                 <p className={`mt-0.5 text-[11.5px] ${pendiente ? 'text-amber-200' : 'text-white/60'}`}>
                     {dijo}{pendiente ? ' Aún no están declarados.' : ''}
@@ -1711,9 +1713,9 @@ export function SelloCex({ estado, huella = null, fase = 'inicial' }) {
                 </span>
             </div>
             {avisos.length ? avisos.map(([tono, t]) => (
-                <p key={t} className={`mt-1 text-[11.5px] font-semibold leading-snug ${tono}`}>⚠ {t}</p>
+                <p key={t} className={`mt-1 text-[11.5px] font-semibold leading-snug ${tono}`}><Glifo g="⚠" size={12} /> {t}</p>
             )) : (
-                <p className="mt-1 text-[11.5px] font-semibold text-emerald-300">✓ Al día con lo que se ve aquí</p>
+                <p className="mt-1 text-[11.5px] font-semibold text-emerald-300"><Glifo g="✓" size={12} /> Al día con lo que se ve aquí</p>
             )}
             <ul className="mt-1.5 space-y-0.5">
                 {(s.medidas || []).length ? s.medidas.map((m, i) => (
@@ -1768,14 +1770,14 @@ export function VistoBuenoCex({ vb, puedeDar, onDar, enCurso = false, deshabilit
     return (
         <div className="rounded-lg border border-emerald-400/25 bg-emerald-400/[0.04] px-3 py-2.5">
             <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-200/70">Visto bueno de BROKERGY</p>
-            {linea && <p className={`mt-1 text-[11.5px] font-semibold leading-snug ${linea[0]}`}>{linea[1]}</p>}
+            {linea && <p className={`mt-1 text-[11.5px] font-semibold leading-snug ${linea[0]}`}><ConGlifo size={12}>{linea[1]}</ConGlifo></p>}
             {puedeDar && (
                 <div className="mt-2 flex flex-wrap items-center gap-3">
                     <button onClick={onDar} disabled={deshabilitado || enCurso} title={motivo || undefined}
                             className="rounded-xl bg-emerald-400 px-4 py-2.5 text-xs font-black uppercase
                                        tracking-widest text-black disabled:cursor-not-allowed disabled:opacity-40
                                        hover:brightness-110">
-                        {enCurso ? 'Dando el visto bueno…' : vb?.vigente ? '↻ Volver a dar el visto bueno' : '✓ Visto bueno: listo para firmar'}
+                        <ConGlifo size={12}>{enCurso ? 'Dando el visto bueno…' : vb?.vigente ? '↻ Volver a dar el visto bueno' : '✓ Visto bueno: listo para firmar'}</ConGlifo>
                     </button>
                     <span className="max-w-[28rem] text-[11px] leading-snug text-white/45">
                         {motivo || 'Si lo que ves está bien: se genera si hace falta, CE3X lo califica y se le entrega '
@@ -1968,7 +1970,7 @@ export function PanelMedidas({ catalogo, elegidas, onElegir, fase = 'inicial', o
                                                                 uppercase tracking-wider ${verPvgis
                                                         ? 'border-amber-400/50 bg-amber-400/10 text-amber-300'
                                                         : 'border-amber-400/25 text-amber-300/80 hover:border-amber-400/50'}`}>
-                                                ☀️ {verPvgis ? 'Ocultar PVGIS' : 'kWp con PVGIS'}
+                                                <Glifo g="☀️" size={12} /> {verPvgis ? 'Ocultar PVGIS' : 'kWp con PVGIS'}
                                             </button>
                                         )}
                                     </div>
@@ -2037,11 +2039,11 @@ function PedidasObra({ cruce, sugeridas, onPonerAerotermia }) {
                 {cruce.map(c => (
                     <li key={c.id} className="text-[11.5px] leading-snug">
                         <span className={c.va ? 'text-emerald-300/90' : 'text-amber-300/90'}>
-                            {c.va ? '✓' : '⚠'}
+                            <Glifo g={c.va ? '✓' : '⚠'} size={12} />
                         </span>{' '}
                         <span className="font-semibold text-white/75">{c.etiqueta}</span>
                         <span className="text-white/45">
-                            {c.va ? ` → en el .cex como ${c.como}` : ` · ${c.falta}`}
+                            {c.va ? <> <Glifo g="→" size={12} /> en el .cex como {c.como}</> : ` · ${c.falta}`}
                         </span>
                         {c.componible && onPonerAerotermia && (
                             <button type="button" onClick={onPonerAerotermia}

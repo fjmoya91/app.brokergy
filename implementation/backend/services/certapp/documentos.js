@@ -57,9 +57,13 @@ function claseDe(f) {
     return null;
 }
 
-/** Quién lo dejó, por el nombre (sin el _OLD que le pone el archivo). */
+/**
+ * Quién lo dejó, por el nombre (sin el _OLD que le pone el archivo, ni la
+ * versión y la fecha con las que va a OLD desde el 30/11/2026: « - V2 - 2026-11-30 14H32»).
+ */
 function autorDe(f) {
-    const n = N(f).replace(/_OLD\d*(\.[A-Z0-9.]+)$/, '$1');
+    const n = N(f).replace(/_OLD\d*(\.[A-Z0-9.]+)$/, '$1')
+        .replace(/ - V\d+ - \d{4}-\d\d-\d\d \d\dH\d\d(?: \(\d+\))?(\.[A-Z0-9.]+)$/, '$1');
     if (n.endsWith('.CEX.CUARENTENA') || /_FDO\.PDF$/.test(n) || / - CEE\.(XML|PDF)$/.test(n)
         || /JUSTIFICANTE|ETIQUETA/.test(n)) return 'certificador';
     if (/_REVISAR\.|CROQUIS/.test(n)) return 'IA';

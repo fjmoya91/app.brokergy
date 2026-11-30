@@ -82,7 +82,7 @@ import { paredesResaltadas } from '../logic/cambiosAlMedir';
 //: y no en token porque el tema no tiene un rosa: se elige uno que contraste en
 //: los dos modos (4,6:1 sobre el fondo claro, 5,1:1 sobre el oscuro) y que no se
 //: confunda con el ámbar de «por confirmar» ni con el rojo de error.
-const COLOR_TIPO = {
+export const COLOR_TIPO = {
     FACHADA: 'var(--success)',
     MEDIANERA: 'var(--info)',
     PARTICION_VERTICAL: '#e0559b',
@@ -293,7 +293,23 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                               //: la PANTALLA —vale para todas las plantas y la
                               //: cubierta—, así que su tira la pinta la vista.
                               equipos = [], equipoEnMano = null, onEquipoEnMano = null,
-                              onPonerEquipo = null }) {
+                              onPonerEquipo = null,
+                              //: La VISTA SENCILLA (`views/EnvolventeSencilla.jsx`): el
+                              //: lienzo llena su caja y los mandos van FUERA, flotando
+                              //: (sin barra, sin tiras salvo con un modo encendido).
+                              //: `mandos` es un ref que este plano rellena con
+                              //: zoom/encuadre/modos, y `onEstadoMandos` le cuenta qué
+                              //: modo propio tiene encendido. `huecoEnMano`
+                              //: ('ventana'|'puerta'): un clic en una pared pone el
+                              //: hueco (el MISMO `sueltaHueco` que el arrastre).
+                              //: `verNombres` en falso rotula solo la elegida y la que
+                              //: está bajo el ratón; `nombreRotulo`, el nombre que se
+                              //: lee; `sinPendientes`, las «sin mirar» en su color;
+                              //: `fichaSel(m)`, la ficha flotante junto a la elegida.
+                              sencilla = false, mandos = null, onEstadoMandos = null,
+                              huecoEnMano = null, verNombres = true, nombreRotulo = null,
+                              sinPendientes = false, fichaSel = null,
+                              resaltar = null }) {
     const { muros, entrada, sel, elegir, esCandidata, esMedianera, mueveHueco,
             muevePared, dibujaPared, estadoDe, nombreDe, tipoDe } = plano;
 
@@ -324,13 +340,13 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
     const colorDe = (m) => {
         const estado = estadoDe(m);
         if (estado === 'fuera') return APAGADO;
-        if (estado === 'falta') return GRIS;
+        if (estado === 'falta' && !sinPendientes) return GRIS;
         return COLOR_TIPO[tipoEfectivo(m)] || GRIS;
     };
     const tramaDe = (m) => {
         const estado = estadoDe(m);
         if (estado === 'fuera') return 'fuera';
-        if (estado === 'falta') return 'gris';
+        if (estado === 'falta' && !sinPendientes) return 'gris';
         return { FACHADA: 'fachada', MEDIANERA: 'medianera',
                  PARTICION_VERTICAL: 'particion' }[tipoEfectivo(m)] || 'gris';
     };
@@ -816,6 +832,14 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
         }
         if (dibujarPoligono && !es3d) setCursor(aDibujo(e.clientX, e.clientY));
         const d = arrastre.current;
+        //: Con una VENTANA o PUERTA en la mano (vista sencilla), se resalta la
+        //: pared que la recibiría, como al arrastrarla desde la paleta.
+        if (huecoEnMano && !es3d && (!d || !d.movido)) {
+            const p = aDibujo(e.clientX, e.clientY);
+            const c = paredMasCercana(murosDe(planta), p.x, p.y, tolerancias(tam * 2, iman).hueco);
+            const id = c?.m?.id || null;
+            setSoltando(s => (s?.id === id && s?.tipo === huecoEnMano ? s : { id, tipo: huecoEnMano, clic: true }));
+        }
         if (!d) return;
         if (d.gesto === 'pellizco') {
             if (dedos.current.size < 2) return;
@@ -885,6 +909,17 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
         }
         const d = arrastre.current;
         arrastre.current = null;
+        //: Herramienta VENTANA o PUERTA (vista sencilla): un clic sin arrastrar
+        //: pone el hueco en la pared más cercana (`sueltaHueco`, el mismo camino
+        //: que soltarla desde la paleta: `ponHuecoEnPared`).
+        if (huecoEnMano && !es3d && d && !d.movido && (d.gesto === 'mover' || d.gesto === 'hueco')) {
+            const p = aDibujo(e.clientX, e.clientY);
+            const r = plano.sueltaHueco?.(planta.id, p.x, p.y, huecoEnMano, { tam: tam * 2, iman });
+            if (r) setAvisoSuelta({ ...r, at: Date.now() });
+            arrastrado.current = true;
+            setTimeout(() => { arrastrado.current = false; }, 0);
+            return;
+        }
         if (d?.gesto === 'pizarra') {
             setTrazoPizarra(null);
             const r = plano.trazoPizarra(planta.id, d.pts, lapizPizarra, { tam, iman });
@@ -1034,6 +1069,42 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
         return enlacesMapas(lienzoALatLon(georef, l.ancho / 2, l.alto / 2));
     }, [georef, plano.lienzo]);
 
+    // ── La VISTA SENCILLA: mandos desde fuera ────────────────────────────────
+    //: ⚠ Por ENCIMA del `return` de «esta planta no tiene plano» (regla 62).
+    //: El ref se rellena en cada pintado: lee siempre el encuadre de ESTE.
+    useEffect(() => {
+        if (!mandos) return undefined;
+        mandos.current = {
+            zoom: (f) => escalar(f),
+            encuadrar: () => { setVb(null); setCamara(CAMARA_ISO); },
+            dibujar: (si) => { setDibujando(!!si); setTrazo(null); setCorto(false);
+                               if (si) { setLapizPizarra(null); onEquipoEnMano?.(null); } },
+            pizarra: (si) => { setLapizPizarra(si ? 'FACHADA' : null); setAvisoPizarra(null);
+                               if (si) { setDibujando(false); setTrazo(null); onEquipoEnMano?.(null); } },
+            tiras: (si) => setTirasAbiertas(!!si),
+        };
+        return undefined;
+    });
+    useEffect(() => () => { if (mandos) mandos.current = null; }, [mandos]);
+    useEffect(() => {
+        onEstadoMandos?.({ dibujando, pizarra: pizarraActiva, tiras: tirasAbiertas });
+    }, [onEstadoMandos, dibujando, pizarraActiva, tirasAbiertas]);
+    //: Lo que mide la caja del lienzo, para poner la ficha flotante sobre la
+    //: pared elegida (de metros a píxeles, deshaciendo el `meet`).
+    const [tamCaja, setTamCaja] = useState(null);
+    const conCaja = !es3d && ancho > 0 && alto > 0;
+    useEffect(() => {
+        if (!sencilla || !conCaja) return undefined;
+        const el = cajaRef.current;
+        if (!el || typeof ResizeObserver === 'undefined') return undefined;
+        const ro = new ResizeObserver(([e]) => {
+            const r = e.contentRect;
+            setTamCaja(t => (t && t.w === r.width && t.h === r.height ? t : { w: r.width, h: r.height }));
+        });
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, [sencilla, conCaja]);
+
     // ── lo que se dibuja ─────────────────────────────────────────────────────
     if (!es3d && (!(ancho > 0) || !(alto > 0))) return <SinPlano planta={planta} />;
 
@@ -1050,13 +1121,20 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
     const marcas = es3d ? [] : marcasDelPlano(equipos, tam);
     const colocados = es3d ? null : colocarRotulosPlano({
         equipos: marcas.map(m => ({ id: m.e.tipo, caja: cajaDeMarca(m) })),
-        muros: capa2d, sel, entrada, tam, entorno, nombreDe, hacia,
+        muros: capa2d, sel, entrada, tam, entorno, nombreDe: nombreRotulo || nombreDe, hacia,
         interior: esInterior, fuera: m => estadoDe(m) === 'fuera',
         zonas: fantasmaZonas ? [] : zonas,
         cuerpos: dibujando ? [] : cuerposAqui, cuerpoSobre,
         croquis: fantasmaZonas ? croquis : [],
+        // La vista sencilla dice las zonas en palabras («Garaje · no es vivienda»).
+        frases: sencilla,
     }, memoriaRotulos.current);
-    const rotulos = colocados ? colocados.paredes : [];
+    //: En la vista sencilla, sin «Ver nombres», solo la de debajo del ratón
+    //: lleva su nombre (la elegida ya lo lleva en su ficha flotante, y dos
+    //: veces el mismo nombre se pisan); las cotas, siempre.
+    const rotulos = !colocados ? []
+        : verNombres ? colocados.paredes.filter(r => !(fichaSel && r.id === sel))
+        : colocados.paredes.filter(r => (r.id === sel && !fichaSel) || (r.id === tip?.id && r.id !== sel));
     const caras = es3d
         ? construirCaras({ capas, murosDe, alturaPlanta, sel, colorDe, estadoDe, proy })
         : [];
@@ -1091,10 +1169,38 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
     // sí) y la baja suele llevar más tiras (el garaje, el adosado). Y comparar
     // las dos plantas —¿esta pared sigue hacia arriba?— es para lo que está
     // «Las dos».
+    //: La ficha flotante de la pared ELEGIDA (vista sencilla): su punto medio,
+    //: de metros a píxeles de la caja.
+    const murosSel = sencilla && fichaSel && sel && tamCaja ? capa2d.find(m => m.id === sel) : null;
+    //: Va HACIA DENTRO del edificio, por la normal de la pared: fuera está su
+    //: cota y en los extremos sus tiradores, y encima de la pared los pisaba.
+    const sitioFicha = murosSel ? (() => {
+        const s = Math.max(vista.ancho / tamCaja.w, vista.alto / tamCaja.h) || 1;
+        const px = ([a, b]) => [tamCaja.w / 2 + (a - (vista.x + vista.ancho / 2)) / s,
+                                tamCaja.h / 2 + (b - (vista.y + vista.alto / 2)) / s];
+        const [x, y] = px(puntoMedio(murosSel.svg));
+        if (x < 0 || y < 0 || x > tamCaja.w || y > tamCaja.h) return null;
+        const pts = murosSel.svg || [];
+        const [ax, ay] = px(pts[0] || [0, 0]);
+        const [bx, by] = px(pts[pts.length - 1] || [0, 0]);
+        const largo = Math.hypot(bx - ax, by - ay) || 1;
+        let nx = -(by - ay) / largo, ny = (bx - ax) / largo;
+        const medios = capa2d.filter(m => (m.svg || []).length >= 2).map(m => px(puntoMedio(m.svg)));
+        const cx = medios.reduce((t, q) => t + q[0], 0) / (medios.length || 1);
+        const cy = medios.reduce((t, q) => t + q[1], 0) / (medios.length || 1);
+        if (nx * (cx - x) + ny * (cy - y) < 0) { nx = -nx; ny = -ny; }
+        const W = 300, H = 42;   // lo que ocupa la ficha, más o menos
+        const d = Math.abs(nx) * W / 2 + Math.abs(ny) * H / 2 + 14;
+        return { x: Math.min(tamCaja.w - W / 2 - 8, Math.max(W / 2 + 8, x + nx * d)),
+                 y: Math.min(tamCaja.h - H / 2 - 64, Math.max(H / 2 + 64, y + ny * d)) };
+    })() : null;
+    const verTiras = !sencilla || pizarraActiva || !tirasPlegadas || dibujarRecorte;
+
     return (
-        <div className={`rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3
+        <div className={sencilla ? 'relative h-full w-full'
+                         : `rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3
                          ${alinear ? 'row-span-3 grid grid-rows-subgrid gap-y-0' : ''}`}>
-            <Controles
+            {!sencilla && <Controles
                 titulo={es3d && capas.length > 1
                     ? `EDIFICIO · ${capas.length} PLANTAS`
                     : planta.nombre}
@@ -1127,11 +1233,15 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                 trayendoCatastro={trayendoCatastro} falloCatastro={falloCatastro}
                 satelite={satelite} onSatelite={georef && !mandosFuera ? onSatelite : null}
                 avisoSatelite={orto?.aviso || null}
-                enlaces={mandosFuera ? [] : enlaces} />
+                enlaces={mandosFuera ? [] : enlaces} />}
 
             {/* Las TIRAS de esta planta, en un solo bloque: es la fila del medio
-                cuando la tarjeta se alinea con la de al lado (`alinear`). */}
-            <div>
+                cuando la tarjeta se alinea con la de al lado (`alinear`). En la
+                vista sencilla FLOTAN sobre el lienzo y solo con un modo puesto. */}
+            {verTiras && (
+            <div className={sencilla
+                ? 'absolute left-[64px] right-[176px] top-3 z-20 max-h-[60%] overflow-y-auto rounded-xl border border-white/10 bg-bkg-surface/95 px-3 pt-2 shadow-xl backdrop-blur'
+                : ''}>
             {/* La PIZARRA: la paleta de lápices, lo último que se ha entendido y
                 la salida para confirmarlo. Va bajo la barra de SU plano, como la
                 cubierta: el mando tiene que estar donde se dibuja. */}
@@ -1160,7 +1270,7 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                                 onMovil={onRecorteMovil
                                     ? () => { setVertices([]); onRecorteMovil(); } : null} />
             )}
-            {!es3d && tirasPlegadas && !tapaTiras && (onZonaModo || onRecorteModo || onCubiertaModo) && (
+            {!sencilla && !es3d && tirasPlegadas && !tapaTiras && (onZonaModo || onRecorteModo || onCubiertaModo) && (
                 <ResumenTiras zonas={zonas} recorte={onRecorteModo ? recorte : null}
                               cubierta={onCubiertaModo ? (cubierta || {}) : null}
                               lucernarios={plano.lucernarios?.[planta.id]?.length || 0}
@@ -1218,22 +1328,25 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                 </div>
             )}
             </div>
+            )}
 
             {/* El PLANO y su leyenda: la última fila. */}
-            <div>
+            <div className={sencilla ? 'h-full' : undefined}>
 
             {/* `position:relative` porque el globo del ratón va colgado del
                 contenedor y no del SVG: dentro del SVG habría que colocarlo en
                 metros y se deformaría con el zoom. */}
             <div ref={cajaRef}
-                 className={`relative overflow-hidden rounded-xl border border-white/[0.05]
-                             ${croquisMovil ? 'ring-2 ring-violet-400/60' : ''}`}
+                 className={`relative overflow-hidden
+                             ${sencilla ? 'h-full' : 'rounded-xl border border-white/[0.05]'}
+                             ${croquisMovil ? 'ring-2 ring-inset ring-violet-400/60' : ''}`}
                  style={{ background: PAPEL }}>
                 {/* Con el croquis abierto en el móvil, la mirada está en el plano,
                     no en la barra: aquí se dice que lo que aparece llega en directo. */}
                 {croquisMovil && (
-                    <span className="croquis-chip pointer-events-none absolute left-3 top-3 z-10 flex items-center gap-1.5
-                                     rounded-full bg-violet-600/90 px-2.5 py-1 text-[11px] font-bold text-white shadow">
+                    <span className={`croquis-chip pointer-events-none absolute z-10 flex items-center gap-1.5
+                                     rounded-full bg-violet-600/90 px-2.5 py-1 text-[11px] font-bold text-white shadow
+                                     ${sencilla ? 'bottom-3 left-1/2 -translate-x-1/2' : 'left-3 top-3'}`}>
                         <span className={`inline-block h-1.5 w-1.5 rounded-full bg-white
                                           ${croquisMovil.enCurso ? 'animate-pulse' : ''}`} />
                         {croquisMovil.conectado ? 'En directo desde el móvil' : 'Esperando al móvil'}
@@ -1244,11 +1357,11 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                     planta en azul de selección. */}
                 <svg ref={svgRef}
                      viewBox={`${vista.x} ${vista.y} ${vista.ancho} ${vista.alto}`}
-                     className={`block w-full select-none
+                     className={`block w-full select-none ${sencilla ? 'h-full' : ''}
                                  ${espacioPulsado ? 'cursor-grab'
                                    : es3d ? 'cursor-grab'
                                    : lapizPizarra === 'mano' ? 'cursor-grab' : 'cursor-crosshair'}`}
-                     style={{ touchAction: 'none', ...altoLienzo }}
+                     style={{ touchAction: 'none', ...(sencilla ? { height: '100%' } : altoLienzo) }}
                      onPointerDown={onDown} onPointerMove={onMove}
                      onPointerUp={onUp} onPointerCancel={onUp}
                      onDoubleClick={() => { if (dibujarPoligono) cerrarCubierta(); }}
@@ -1277,6 +1390,7 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                          // es salir del plano, y cortaría el pellizco.
                          if (e.pointerType === 'touch') { dedos.current.delete(e.pointerId); return; }
                          arrastre.current = null; setTip(null); setCursor(null);
+                         if (huecoEnMano) setSoltando(null);
                      }}>
                     <defs>
                         {/* La trama de lo que SE REFORMA: ámbar y más abierta que
@@ -1507,6 +1621,7 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                                                     + `, ${m.orientacion}, ${fmt(m.largo)} metros`}
                                         onClick={() => pulsar(m.id)}
                                         onPointerMove={enPared(m)}
+                                        onPointerLeave={sencilla ? () => setTip(null) : undefined}
                                         onKeyDown={e => {
                                             if (e.key === 'Enter' || e.key === ' ') {
                                                 e.preventDefault(); elegir(m.id);
@@ -1574,6 +1689,42 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                                 ));
                             })()}
 
+                            {/* Lo que acaba de tocar el ASISTENTE (paredes y huecos),
+                                resaltado unos segundos: si no, el cambio no se veía.
+                                Un HALO FINO del color de marca que se desvanece
+                                (`.halo-cambio` en index.css): dice QUÉ ha cambiado
+                                sin tapar la pared ni sus cotas (2026-11-30; antes,
+                                aros gruesos que tapaban el plano). */}
+                            {resaltar && murosDe(planta).map(w => {
+                                const pared = resaltar.paredes?.has?.(w.id);
+                                const huecos = resaltar.huecos?.size
+                                    ? colocaHuecos(w).filter(c => resaltar.huecos.has(c.h.uid)) : [];
+                                if (!pared && !huecos.length) return null;
+                                return (
+                                    <g key={`asis-${w.id}-${resaltar.at || 0}`} className="halo-cambio" pointerEvents="none">
+                                        {pared && (
+                                            <polyline points={w.svg.map(([x, y]) => `${x},${y}`).join(' ')}
+                                                      fill="none" stroke="var(--brand-primary)"
+                                                      strokeWidth={grosorDe(w) + tam * 0.45}
+                                                      strokeLinecap="round" strokeLinejoin="round"
+                                                      opacity="0.32" />
+                                        )}
+                                        {/* El hueco, marcado SOBRE su tramo de muro (sin
+                                            aros: dos ventanas juntas eran dos círculos
+                                            que tapaban la pared y sus cotas). */}
+                                        {huecos.map(c => {
+                                            const a = at(w.svg, Math.max(0, c.L * c.pos - c.ancho / 2));
+                                            const b = at(w.svg, Math.min(c.L, c.L * c.pos + c.ancho / 2));
+                                            return (
+                                                <line key={c.h.uid} x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+                                                      stroke="var(--brand-primary)" strokeLinecap="butt"
+                                                      strokeWidth={grosorDe(w) + tam * 0.3} opacity="0.6" />
+                                            );
+                                        })}
+                                    </g>
+                                );
+                            })}
+
                             {/* La pared a la que va la ventana que se arrastra. */}
                             {soltando?.id && (() => {
                                 const w = murosDe(planta).find(x => x.id === soltando.id);
@@ -1589,14 +1740,15 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                 </svg>
 
                 {(soltando || avisoSuelta) && !es3d && (
-                    <p className={`pointer-events-none absolute bottom-3 left-3 right-3 z-10 rounded-lg px-3 py-2
+                    <p className={`pointer-events-none absolute z-10 rounded-lg px-3 py-2
                                    text-[11.5px] font-semibold shadow
+                                   ${sencilla ? 'bottom-16 left-1/2 max-w-[60%] -translate-x-1/2' : 'bottom-3 left-3 right-3'}
                                    ${soltando ? 'bg-black/75 text-white'
                                      : avisoSuelta.ok ? 'bg-emerald-600/90 text-white' : 'bg-amber-500/95 text-black'}`}>
                         {soltando
                             ? (soltando.id
-                                ? `Suelta para poner la ${soltando.tipo} en ${nombreDe(muros[soltando.id] || { id: soltando.id })}`
-                                : `Acércala a una pared para poner la ${soltando.tipo}`)
+                                ? `${soltando.clic ? 'Haz clic' : 'Suelta'} para poner la ${soltando.tipo} en ${(nombreRotulo || nombreDe)(muros[soltando.id] || { id: soltando.id })}`
+                                : `Acércate a una pared para poner la ${soltando.tipo}`)
                             : avisoSuelta.texto}
                     </p>
                 )}
@@ -1605,10 +1757,10 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                     (2026-10-29): debajo de las tarjetas quedaba fuera de la
                     vista, justo cuando se miraba el plano. Arriba a la derecha:
                     abajo están la brújula y la atribución de la ortofoto. */}
-                <LeyendaFlotante es3d={es3d} />
+                {!sencilla && <LeyendaFlotante es3d={es3d} />}
 
                 {es3d && (
-                    <Brujula proy={proy}
+                    <Brujula proy={proy} sitio={sencilla ? 'bottom-[60px] right-3' : undefined}
                              onNorte={() => setCamara(c => ({ ...c, az: 0 }))} />
                 )}
 
@@ -1617,7 +1769,8 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                     izquierda. */}
                 {orto?.teselas && (
                     <AtribucionOrtofoto total={orto.teselas.length} carga={carga}
-                                        vuelo={infoVuelo} />
+                                        vuelo={infoVuelo}
+                                        sitio={sencilla ? 'bottom-3 left-1/2 -translate-x-1/2' : undefined} />
                 )}
 
                 {/* Bajo el ratón puede haber una pared o un HUECO de esa
@@ -1626,19 +1779,42 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
                     más que se puede arrastrar, que si no nadie lo prueba. */}
                 {hover && (tip.h != null && (hover.huecos || [])[tip.h] ? (
                     <GloboHueco h={hover.huecos[tip.h]} pared={nombreDe(hover)} tip={tip} />
-                ) : (
+                ) : sencilla ? null : (
                     <Globo m={hover} tip={tip}
                            clase={estadoDe(hover) === 'falta' ? 'text-white/45'
                                : CLASE_TIPO[tipoEfectivo(hover)] || 'text-white/45'}
                            tipo={etiquetaTipo(tipoEfectivo(hover))}
                            estado={estadoDe(hover)} />
                 ))}
+                {/* La ficha flotante de la pared ELEGIDA (vista sencilla): su
+                    nombre y lo frecuente (+ Ventana · + Puerta), junto a ella. */}
+                {sitioFicha && (
+                    <div className="absolute z-20 -translate-x-1/2 -translate-y-1/2"
+                         style={{ left: sitioFicha.x, top: sitioFicha.y }}>
+                        {fichaSel(murosSel)}
+                    </div>
+                )}
             </div>
 
-            <AyudaDibujo dibujando={dibujando} dibujandoCubierta={dibujarPoligono && !es3d} />
+            {!sencilla && <AyudaDibujo dibujando={dibujando} dibujandoCubierta={dibujarPoligono && !es3d} />}
             </div>
         </div>
     );
+}
+
+/** El punto que queda a MEDIO recorrido de una polilínea (en metros). */
+function puntoMedio(pts = []) {
+    if (pts.length < 2) return pts[0] || [0, 0];
+    const largos = pts.slice(1).map((q, i) => Math.hypot(q[0] - pts[i][0], q[1] - pts[i][1]));
+    let resto = largos.reduce((a, b) => a + b, 0) / 2;
+    for (let i = 0; i < largos.length; i++) {
+        if (resto <= largos[i] || i === largos.length - 1) {
+            const t = largos[i] ? Math.min(1, resto / largos[i]) : 0;
+            return [pts[i][0] + (pts[i + 1][0] - pts[i][0]) * t, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * t];
+        }
+        resto -= largos[i];
+    }
+    return pts[0];
 }
 
 //: Los ESCALONES de la barra de mandos, del más rico al más corto:
@@ -2357,13 +2533,13 @@ function OrtofotoSuelo({ teselas, proy, onCarga }) {
 }
 
 /** De quién es la foto, y cómo va la carga — con lo que ha fallado dicho. */
-function AtribucionOrtofoto({ total, carga, vuelo }) {
+function AtribucionOrtofoto({ total, carga, vuelo, sitio = 'bottom-2 right-2' }) {
     const llegadas = carga.bien + carga.mal;
     const cargando = llegadas < total;
     return (
-        <span className="pointer-events-none absolute bottom-2 right-2 z-10 rounded-md
+        <span className={`pointer-events-none absolute ${sitio} z-10 rounded-md
                          bg-bkg-surface/85 px-2 py-1 text-[10px] font-semibold
-                         text-white/70 backdrop-blur">
+                         text-white/70 backdrop-blur`}>
             {cargando ? `Cargando la ortofoto · ${llegadas} de ${total} · ` : ''}
             {carga.mal > 0 && !cargando
                 ? <span className="text-amber-400">{carga.mal} tesela{carga.mal > 1 ? 's' : ''} sin cargar · </span>
@@ -2707,7 +2883,7 @@ function Globo({ m, tip, clase, tipo, estado }) {
  * Se pulsa para poner el norte arriba, que es lo que hace la brújula de
  * cualquier programa de arquitectura.
  */
-function Brujula({ proy, onNorte }) {
+function Brujula({ proy, onNorte, sitio = 'bottom-2 left-2' }) {
     const R = 20;
     // `rumbo` viene a la escala de la proyección; dividiendo por ella, un rumbo
     // cae justo sobre la elipse de radio R — que es el círculo del suelo visto
@@ -2724,9 +2900,9 @@ function Brujula({ proy, onNorte }) {
 
     return (
         <button type="button" onClick={onNorte} title="Poner el norte arriba"
-                className="absolute bottom-2 left-2 rounded-full border border-white/10
+                className={`absolute ${sitio} rounded-full border border-white/10
                            bg-bkg-surface/80 p-1 backdrop-blur transition-colors
-                           hover:border-white/30">
+                           hover:border-white/30`}>
             {/* El lienzo va más holgado que el círculo: la «N» se sale de él a
                 propósito —es lo que la hace legible— y con la caja justa se
                 recortaba por la mitad al girar. */}
@@ -2853,12 +3029,20 @@ function Zonas({ zonas, vertices, cursor, tam, fantasma = false, rotulos = null 
                     // cabe entera, la versión compacta.
                     const r = rotulos?.get(z.indice ?? i);
                     const c = caja(z.lienzo, 0);
+                    // Si su etiqueta no cabe dentro (vista sencilla), va
+                    // escondida y sale al PASAR el ratón por la zona
+                    // (`.zona-al-pasar` en index.css), en vez de pisar una cota.
+                    const alPasar = !!r?.escondido;
                     return (
-                        <g key={z.indice ?? i}>
+                        <g key={z.indice ?? i} className={alPasar ? 'zona-al-pasar' : undefined}>
                             <polygon points={puntos(z.lienzo)} fill={color} fillOpacity={0.08}
                                      stroke={color} strokeWidth={tam * 0.1}
-                                     strokeDasharray={`${tam * 0.6} ${tam * 0.35}`} strokeLinejoin="round" />
+                                     strokeDasharray={`${tam * 0.6} ${tam * 0.35}`} strokeLinejoin="round"
+                                     style={alPasar ? { pointerEvents: 'fill' } : undefined}>
+                                {alPasar && <title>{[r.titulo, r.sub].filter(Boolean).join(' · ')}</title>}
+                            </polygon>
                             {!fantasma && (
+                                <g className={alPasar ? 'rotulo-al-pasar' : undefined}>
                                 <EtiquetaMancha cx={r ? r.cx : c.x + c.ancho / 2}
                                                 cy={r ? r.cy : c.y + c.alto / 2}
                                                 tam={tam} escala={r ? r.escala : 0.85}
@@ -2866,6 +3050,7 @@ function Zonas({ zonas, vertices, cursor, tam, fantasma = false, rotulos = null 
                                                     : `${(ETIQUETA_USO_ZONA[z.uso] || 'No habitable').toUpperCase()} · NO CUENTA`}
                                                 sub={r ? r.sub : `${fmt(z.area_real ?? z.area_m2 ?? 0)} m²`}
                                                 color={color} papel={PAPEL} tinta={color} tintaSub={color} />
+                                </g>
                             )}
                         </g>
                     );

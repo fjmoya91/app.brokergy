@@ -43,6 +43,27 @@ driveService.archiveExistingToOld = async (carpeta, id, nombre) => {
     return nuevo;
 };
 driveService.getFileContent = async (id) => buscar(id)?.bytes || null;
+// Lo que usan las VERSIONES (2026-11-30): sin esto irían al Drive de verdad.
+driveService.findSubfolderByName = async (_c, nombre) => (nombre === 'OLD' ? 'OLD' : null);
+driveService.getOrCreateSubfolder = async (_c, nombre) => (nombre === 'OLD' ? 'OLD' : null);
+driveService.findFilesByName = async (carpeta, nombre) =>
+    (carpetas[carpeta] || []).filter(f => f.name === nombre).map(f => f.id);
+driveService.getFileMetadata = async (id) => ({ id, modifiedTime: '2026-11-30T09:00:00Z' });
+driveService.renameFolder = async (id, nombre) => {
+    for (const l of Object.values(carpetas)) for (const f of l) if (f.id === id) f.name = nombre;
+    return true;
+};
+driveService.moveFolder = async (id, destino) => {
+    const f = buscar(id);
+    if (!f) return false;
+    carpetas[f.carpeta] = carpetas[f.carpeta].filter(x => x.id !== id);
+    carpetas[destino].push({ id: f.id, name: f.name, bytes: f.bytes });
+    return true;
+};
+driveService.deleteFile = async (id) => {
+    for (const k of Object.keys(carpetas)) carpetas[k] = carpetas[k].filter(f => f.id !== id);
+    return true;
+};
 
 (async () => {
     const oportunidad = { es_oportunidad: true, numero_expediente: '26RES060_OP235' };
@@ -69,7 +90,10 @@ driveService.getFileContent = async (id) => buscar(id)?.bytes || null;
     comprueba('queda UNO solo en la carpeta',
               carpetas['CEE INICIAL'].map(f => f.name), ['26RES060_223 - CEE INICIAL_REVISAR.cex']);
     comprueba('el de la oportunidad, archivado (nunca borrado)',
-              carpetas.OLD.map(f => f.name), ['26RES060_OP235 - CEE INICIAL_REVISAR_OLD.cex']);
+              carpetas.OLD.filter(f => /\.cex$/i.test(f.name)).map(f => f.name),
+              ['26RES060_OP235 - CEE INICIAL_REVISAR_OLD.cex']);
+    comprueba('y en OLD, su historial de versiones',
+              carpetas.OLD.filter(f => f.name === 'HISTORIAL DE VERSIONES.txt').length, 1);
     comprueba('y se dice', g2.archivados_otros, ['26RES060_OP235 - CEE INICIAL_REVISAR.cex']);
 
     const partida2 = await cex.leerCexDeFase(ctxEx, 'inicial');
@@ -80,6 +104,8 @@ driveService.getFileContent = async (id) => buscar(id)?.bytes || null;
     await cex.guardarEnDrive(ctxEx, Buffer.from('ex-inicial-2'), 'inicial');
     comprueba('sigue en su sitio',
               carpetas['CEE INICIAL'].some(f => f.name === '26RES060_223 - CEE INICIAL.cex'), true);
+    comprueba('y el inicial anterior va a OLD como versión 1 (con su fecha)',
+              carpetas.OLD.some(f => /^26RES060_223 - CEE INICIAL_REVISAR - v1 - 2026-11-30 10h00\.cex$/.test(f.name)), true);
 
     console.log(fallos ? `\n✗ ${fallos} fallo(s)` : '\n✓ todo en orden');
     process.exit(fallos ? 1 : 0);

@@ -16,6 +16,7 @@ import { claveExtras, claveInstalacion, equipoNuevo, esTerciarioCe3x, etiquetaTi
 import { TipoEdificioModal } from '../components/TipoEdificioModal';
 import { useDeshacer } from '../logic/useDeshacer';
 import { MidiendoElEdificio } from '../components/MidiendoElEdificio';
+import { ArranqueSencillo } from '../components/sencilla/ArranqueSencillo';
 import { ETIQUETA_USO_ZONA } from '../logic/zonasFuera';
 import { useCroquisMovil } from '../logic/useCroquisMovil';
 import { cuerposDeHoy, deltaLienzo } from '../logic/trabajoGuardado';
@@ -63,7 +64,14 @@ import { lineaTrabajo, haceCuanto } from '../../cee-ia/logic/ceeIa';
 import { postEnvolvente, soloLista } from '../logic/pedirEnvolvente';
 //: El ASISTENTE: se le dice lo que está mal y devuelve los cambios en palabras.
 import { AsistenteEnvolvente } from '../components/AsistenteEnvolvente';
-import { medidasCambiadas, tocaMuros, transformarMuros, zonasAjustadas } from '../logic/asistenteEnvolvente';
+import { useVistaSencilla } from '../logic/vistaEnvolvente';
+import { EnvolventeSencilla } from './EnvolventeSencilla';
+import { ChevronDown, ChevronRight, X } from 'lucide-react';
+import { ConGlifo, Glifo, VistaSencilla } from '../components/Glifo';
+import { DialogoActualizar } from '../components/sencilla/DialogoActualizar';
+import { medidasCambiadas, tocaMuros, tocadoPorPasos, transformarMuros, zonasAjustadas } from '../logic/asistenteEnvolvente';
+import { nombresHumanosParedes } from '../logic/nombresHumanos';
+import { avisoDeVersion, cambiosEntre, fotoDelTrabajo } from '../logic/versionesCex';
 
 //: Qué FONDO lleva el plano en este navegador: 'catastro' · 'satelite' ·
 //: 'ninguno'. Es una comodidad de pantalla, no un dato del expediente.
@@ -108,7 +116,7 @@ function pvgisParaGuardar(e) {
              lat, lon, fuente, base_radiacion, anios, consultado: new Date().toISOString().slice(0, 10) };
 }
 
-export function EnvolventeView({ expediente, onAviso, onPestanas }) {
+export function EnvolventeView({ expediente, onAviso, onPestanas, notaActualizar = null }) {
     const id = expediente?.id;
     // Quién puede CORREGIR los administrativos, que se escriben en su fuente
     // (`clientes` y `prescriptores`), no aquí. Se repite en el backend: esto
@@ -1098,6 +1106,18 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
     }, [id, fichaFase, refrescoEstado]);
     //: La huella de lo que se VE ahora, solo si la ficha es de esta fase.
     const huellaVista = ficha?.fase === fichaFase ? (ficha?.huella || null) : null;
+    //: Lo que CAMBIA respecto a la versión escrita (`logic/versionesCex.js`):
+    //: la foto de lo que se ve contra la que se guardó en el sello al escribirla.
+    //: Se calcula aquí, en el navegador, ANTES de pulsar «Actualizar».
+    const selloVista = estadoCex[fichaFase]?.sello || null;
+    const cambiosAhora = useMemo(() => {
+        if (!huellaVista || !ficha?.ficha || !selloVista?.foto) return null;
+        try {
+            return cambiosEntre(selloVista.foto, fotoDelTrabajo({
+                ficha: ficha.ficha, geometria: geo?.geometria,
+                zonas: Array.isArray(geo?.zonas_fuera) ? geo.zonas_fuera : null }));
+        } catch { return null; }
+    }, [huellaVista, ficha, selloVista, geo]);
 
     //: El VISTO BUENO de BROKERGY a una obra de la app (`darVistoBueno`, abajo).
     //: Mientras el PC la califica se vuelve a mirar cada 30 s: así se ve cuándo
@@ -1300,12 +1320,48 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
     // ── EL ASISTENTE ─────────────────────────────────────────────────────────
     // Lo que el asistente necesita para el resumen y para validar, en el momento
     // de preguntar (no en cada pintado: el resumen se compone solo al pulsar).
-    const contextoAsistente = () => ({
-        plantas: plano.plantas, muros: plano.muros, zonas: plano.zonasFuera || [],
-        t: geo?.georef ? lienzoAMundo(geo.georef) : null,
-        catalogo: ficha?.medidas || [], elegidas: medidasSel, fase: fichaFase,
-        defecto: huecosDefecto(ajustes), sel: plano.sel,
-    });
+    //: Las plantas que se están VIENDO: en la sencilla, una; en la completa, las
+    //: de «Ver» (`aLaVez`). `sencilla` se lee al llamar, no al pintar.
+    const plantasALaVista = () => (sencilla
+        ? [plantas[Math.max(0, Math.min(soloPlanta ?? 0, plantas.length - 1))]].filter(Boolean)
+        : aLaVez);
+    const contextoAsistente = () => {
+        const vista = plantasALaVista();
+        return {
+            plantas: plano.plantas, muros: plano.muros, zonas: plano.zonasFuera || [],
+            t: geo?.georef ? lienzoAMundo(geo.georef) : null,
+            catalogo: ficha?.medidas || [], elegidas: medidasSel, fase: fichaFase,
+            defecto: huecosDefecto(ajustes), sel: plano.sel,
+            // Nombres de PERSONA («Fachada norte 2»), los MISMOS de la vista
+            // sencilla; la pared de la entrada; y la planta que se ve («la
+            // fachada norte» con una en cada planta = la de la que se ve).
+            nombres: nombresHumanosParedes(Object.values(plano.muros || {})),
+            entrada: plano.entrada || null,
+            planta: vista.length === 1 ? vista[0].id : null,
+        };
+    };
+    //: Lo que acaba de cambiar el asistente se RESALTA en el plano unos segundos
+    //: (hermano de «al volver a medir», `cambiosMedida`): paredes y huecos.
+    const [resaltoAsistente, setResaltoAsistente] = useState(null);   // { paredes: Set, huecos: Set, at }
+    useEffect(() => {
+        if (!resaltoAsistente) return undefined;
+        const t = setTimeout(() => setResaltoAsistente(null), 12000);
+        return () => clearTimeout(t);
+    }, [resaltoAsistente]);
+    //: Si lo tocado no está en la planta que se ve, se pasa a la suya.
+    const llevarAPlantaDe = (ids) => {
+        const vista = plantasALaVista();
+        const pls = ids.map(id => plano.muros?.[id]?.planta).filter(x => x != null);
+        if (!pls.length || pls.some(pl => vista.some(p => p.id === pl))) return;
+        const i = plantas.findIndex(p => p.id === pls[0]);
+        if (i >= 0) setEleccionPlanta(i);
+    };
+    //: Pulsar un paso de la conversación lleva a su pared.
+    const irAParedAsistente = (pid) => {
+        if (!plano.muros?.[pid]) return;
+        llevarAPlantaDe([pid]);
+        plano.setSel(pid);
+    };
     //: Lo que queda por hacer DESPUÉS de aplicar en el plano: volver a medir con
     //: las zonas nuevas y/o generar. Va por estado y un efecto porque `volverAMedir`
     //: y `generarCex` leen el plano de SU pintado: llamadas en el mismo clic
@@ -1338,6 +1394,7 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
         const a = antesAsistente.current;
         if (!a) throw new Error('No hay nada que deshacer.');
         antesAsistente.current = null;
+        setResaltoAsistente(null);
         plano.restaurar(a.trabajo);
         setAjustes(a.ajustes || {});
         if (a.zonas && !(await volverAMedir({ zonas_fuera: a.zonas }))) {
@@ -1355,7 +1412,15 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
                 zonas: zonasAjustadas(plano.zonasFuera || [], pasos) ? (plano.zonasFuera || []) : null,
             };
         }
-        if (tocaMuros(pasos)) plano.aplicaAsistente(v => transformarMuros(v, pasos));
+        if (tocaMuros(pasos)) {
+            plano.aplicaAsistente(v => transformarMuros(v, pasos));
+            // Lo que cambia se VE: resaltado, y en su planta si no es la que se ve.
+            const t = tocadoPorPasos(pasos);
+            if (t.paredes.length) {
+                setResaltoAsistente({ paredes: new Set(t.paredes), huecos: new Set(t.huecos), at: Date.now() });
+                llevarAPlantaDe(t.paredes);
+            }
+        }
         const med = medidasCambiadas(pasos);
         if (med) {
             // Por SU fase, que puede no ser la que se previsualiza.
@@ -1425,6 +1490,9 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
                 // las medidas que se eligieron para el contrario.
                 medidas: fase === fichaFase ? medidasSel : null,
                 ajustes: cfg, fase,
+                // Lo que no es vivienda, por planta: solo para la FOTO de la
+                // versión (decir qué cambió en la siguiente). No va al motor.
+                zonas: Array.isArray(geo?.zonas_fuera) ? geo.zonas_fuera : null,
                 ...(forzar ? { forzar: true } : {}),
             }, { haciendo: 'generar el .cex' });
             setGuardado(data);
@@ -1434,7 +1502,9 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
             // pasa al certificador. Sale solo, y no en una línea al pie de la
             // pantalla que hay que ir a buscar.
             if (!conVistoBueno) setReciénGenerado(data);
-            onAviso?.(`${data.nombre} guardado en la carpeta del expediente.`);
+            // La VERSIÓN (30/11/2026): «Versión 3 guardada» y lo que cambia
+            // respecto a la 2. El anterior no se pierde: queda en OLD.
+            onAviso?.(avisoDeVersion(data));
             intentoArreglo.current = 0;
             return data;
         } catch (e) {
@@ -1534,9 +1604,6 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
     const pestanas = useMemo(
         () => (geo ? construirPestanas({ ficha, resumen, entrada, medidas: medidasSel }) : []),
         [geo, ficha, resumen, entrada, medidasSel]);
-    const barra = useMemo(() => ({ pestanas, activa, onIr: ir, deshacer: deshacerCex }),
-                          [pestanas, activa, ir, deshacerCex]);
-    useEffect(() => { onPestanas?.(barra); }, [barra, onPestanas]);
     //: Lo que cambió al volver a medir se resalta en el plano y se dice en una
     //: línea durante unos segundos; después se va solo (o con su ✕).
     const cambiosAt = plano.cambiosMedida?.at || null;
@@ -1748,24 +1815,83 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
                            onElegir={elegirTipo} onCerrar={cerrarTipo} />
     );
 
+    // ── La VISTA SENCILLA: lo que la barra de arriba necesita saber ─────────
+    // (logic/vistaEnvolvente.js). Va AQUÍ, por encima del `return` de «sin
+    // geometría» (regla 62), y todo lo que viaja por `onPestanas` es ESTABLE
+    // (48.h): un literal nuevo en cada pintado repinta la ventana sin fin.
+    const sencilla = useVistaSencilla();
+    const [verAvisos, setVerAvisos] = useState(false);
+    const [verActualizar, setVerActualizar] = useState(false);
+    //: Cuántos avisos hay: las MISMAS bandas que la vista completa pinta sobre
+    //: el plano, juntas en «Avisos (N)».
+    const nAvisos = (error ? 1 : 0) + (revision ? 1 : 0)
+        + (plano.pizarra?.cambios?.length ? 1 : 0)
+        + (ceeIa.trabajando && fichaFase !== 'final' ? 1 : 0)
+        + (!ceeIa.trabajando && ceeIa.estado?.ia?.hecho && !selloAgente(expediente, fichaFase)
+           && fichaFase !== 'final' ? 1 : 0)
+        + (cuerposSospechosos.length ? 1 : 0) + (plano.cambiosMedida ? 1 : 0)
+        + (plano.huerfanos?.length ? 1 : 0) + (plano.lucernariosSinCubierta?.length || 0);
+    //: El estado del certificado en palabras, del SELLO del .cex de Drive (139).
+    const selloFase = estadoCex[fichaFase]?.sello || null;
+    const estadoCert = !selloFase ? 'sin'
+        : (huellaVista && selloFase.huella && huellaVista !== selloFase.huella ? 'cambios' : 'aldia');
+    //: «N por comprobar»: lo que nació estimado y lo que impide generar.
+    const nComprobar = falta.items.filter(i => i.grupo === 'medida' || i.grupo === 'bloquea').length;
+    const alternarAvisos = useCallback(() => setVerAvisos(v => !v), []);
+    const abrirActualizar = useCallback(() => setVerActualizar(true), []);
+    //: «N por comprobar» de la barra lleva a la PRIMERA: lo que bloquea antes
+    //: que las medidas. Por ref, para que la función que viaja sea estable (48.h).
+    const irAComprobarRef = useRef(null);
+    irAComprobarRef.current = () => {
+        const it = falta.items.find(i => i.grupo === 'bloquea')
+            || falta.items.find(i => i.grupo === 'medida');
+        if (it) { setActiva('envolvente'); irAPendiente(it); }
+    };
+    const irAComprobar = useCallback(() => irAComprobarRef.current?.(), []);
+    const datosSencilla = useMemo(() => (sencilla ? {
+        estadoCert, nAvisos, nComprobar, estadoGuardado, generando: !!generando,
+        avisosAbiertos: verAvisos, onAvisos: alternarAvisos, onActualizar: abrirActualizar,
+        onComprobar: irAComprobar, conPlano: !!geo,
+    } : null), [sencilla, estadoCert, nAvisos, nComprobar, estadoGuardado, generando,
+                verAvisos, alternarAvisos, abrirActualizar, irAComprobar, geo]);
+    const barra = useMemo(() => ({ pestanas, activa, onIr: ir, deshacer: deshacerCex,
+                                   sencilla: datosSencilla }),
+                          [pestanas, activa, ir, deshacerCex, datosSencilla]);
+    useEffect(() => { onPestanas?.(barra); }, [barra, onPestanas]);
+    //: En la sencilla no hay pestaña «Generar .cex»: es «Actualizar certificado»,
+    //: que abre lo mismo en un diálogo. Quien pida ir allí (el popup de «CEE
+    //: generado») abre el diálogo.
+    useEffect(() => {
+        if (!sencilla || activa !== 'cex') return;
+        setVerActualizar(true);
+        setActiva('envolvente');
+    }, [sencilla, activa]);
+
     if (!geo) {
         // Mientras se mide, el popup: son entre veinte segundos y un minuto, y
         // una pantalla quieta durante ese rato se lee como que se ha colgado.
         // Con trabajo previo la geometría se pide sola, así que esto es lo
         // ÚNICO que se ve — la pantalla de «traer la envolvente» queda para
         // cuando hay que decidirlo, que es caro y no se dispara solo.
+        //: En la vista sencilla, lo mismo con su acabado y en palabras de quien
+        //: certifica (`ArranqueSencillo`, `MidiendoElEdificio sencilla`).
         if (cargando) {
-            return <MidiendoElEdificio expediente={expediente?.numero_expediente} />;
+            return <MidiendoElEdificio expediente={expediente?.numero_expediente} sencilla={sencilla} />;
         }
+        const traer = () => (tipoInfo.elegido ? traerGeometria() : setVerTipo('traer'));
         return (<>
             {/* `onTraer` va ENVUELTO: sin el envoltorio, React le pasa su EVENTO
                 como primer argumento y acaba dentro del cuerpo del POST —que es
                 lo que rompió este botón del 16 al 18/09/2026—. `traerGeometria`
                 ya se defiende sola, pero aquí tampoco se le manda.
                 Sin tipo elegido, antes de medir se pregunta como CE3X. */}
-            <Arranque rc={rc} cargando={cargando} error={error}
-                      onTraer={() => (tipoInfo.elegido ? traerGeometria() : setVerTipo('traer'))}
-                      retomando={!!trabajoPrevio && !error} />
+            {sencilla ? (
+                <ArranqueSencillo rc={rc} cargando={cargando} error={error} onTraer={traer}
+                                  retomando={!!trabajoPrevio && !error} conDetalle={esStaff} />
+            ) : (
+                <Arranque rc={rc} cargando={cargando} error={error} onTraer={traer}
+                          retomando={!!trabajoPrevio && !error} />
+            )}
             {modalTipo}
         </>);
     }
@@ -1952,6 +2078,613 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
         || String(expediente?.alcance || 'UNICO').toUpperCase() === 'DOBLE');
     const fase = { fase: fichaFase, onFase: cambiarFicha, dosFases };
 
+    //: Lo que recibe el plano 2D de UNA planta. Lo usan las DOS vistas (la
+    //: completa, una tarjeta por planta; la sencilla, la planta que se ve), así
+    //: que cada modo y cada gesto llama a la misma función en las dos.
+    const propsDePlano = (p) => ({
+        planta: p, plano,
+        // Lo que acaba de cambiar el asistente, resaltado (como al volver a medir).
+        resaltar: resaltoAsistente,
+        // Y comparten filas (barra · tiras · plano):
+        // así los dos planos arrancan a la misma altura.
+        alinear: nTarjetas > 1,
+        equipos: equiposPuestos.filter(e => e.nivel === p.nivel),
+        equipoEnMano,
+        onEquipoEnMano: cambiarEquipoEnMano,
+        onPonerEquipo: (pt) => ponerEquipo(p.nivel, pt),
+        onAsiEsComoEsta: () => setVerAsiEs(true),
+        cuerpos, onCuerpo: setCuerpoSel,
+        entorno, onEntorno: setEntorno,
+        modo: '2d', altura: alturaPlanta, mandosFuera: true,
+        cubierta: plano.cubiertas?.[p.id] || null,
+        carpinteriaDefecto: huecosDefecto(ajustes),
+        dibujarCubierta: dibujandoCubierta === p.id,
+        onCubierta: (poly) => {
+            if (poly) plano.ponCubierta(p.id, { poligono: poly });
+            setDibujandoCubierta(null);
+        },
+        onCubiertaModo: conCubierta.has(p.id)
+            ? (si => { setDibujandoZona(null);
+                       setDibujandoRecorte(null);
+                       if (si) setEquipoEnMano(null);
+                       setDibujandoCubierta(si ? p.id : null); })
+            : null,
+        onCubiertaEntera: () => { setDibujandoCubierta(null);
+                                  plano.ponCubierta(p.id, { entera: true }); },
+        onCubiertaQuitar: () => { setDibujandoCubierta(null);
+                                  plano.quitaCubierta(p.id); },
+        recorte: recorteLienzo,
+        dibujarRecorte: dibujandoRecorte === p.id,
+        onRecorte: cerrarRecorte,
+        onRecorteModo: p.id === plantaRecorte
+            ? (si => { setDibujandoCubierta(null);
+                       setDibujandoZona(null);
+                       if (si) setEquipoEnMano(null);
+                       setDibujandoRecorte(si ? p.id : null); })
+            : null,
+        // Delimitar con el DEDO: el QR se abre en la
+        // pestaña «Vivienda» del teléfono. Con el
+        // móvil ya conectado a esta planta, no hace
+        // falta otro QR: allí está la pestaña.
+        onRecorteMovil: p.id === plantaRecorte
+            ? (() => { setDibujandoRecorte(null);
+                       abrirCroquisMovil(p, { modo: 'vivienda' }); })
+            : null,
+        contornoMovil: movil.sesion?.planta?.id === p.id ? contornoMovil : null,
+        zonas: zonasLienzo.filter(z => z.nivel === p.nivel),
+        dibujarZona: dibujandoZona === p.id,
+        usoZona, onUsoZona: setUsoZona,
+        onZona: (poly) => cerrarZona(p, poly),
+        onZonaModo: si => { setDibujandoCubierta(null);
+                            setDibujandoRecorte(null);
+                            setCroquisPlanta(null);
+                            if (si) setEquipoEnMano(null);
+                            setDibujandoZona(si ? p.id : null); },
+        croquis: trazosCroquis[p.id] || [],
+        dibujarCroquis: croquisPlanta === p.id,
+        usoCroquis, onUsoCroquis: setUsoCroquis,
+        onCroquisTrazo: (pts) => setTrazosCroquis(c => ({
+            ...c, [p.id]: [...(c[p.id] || []), { uso: usoCroquis, pts }] })),
+        onCroquisModo: si => { setDibujandoCubierta(null);
+                               setDibujandoRecorte(null);
+                               setDibujandoZona(null);
+                               if (si) setEquipoEnMano(null);
+                               if (!si) setNotasPropuesta(n => ({ ...n, [p.id]: null }));
+                               setCroquisPlanta(si ? p.id : null); },
+        propuestaCroquis: propuestaCroquis[p.id] || null,
+        notasPropuesta: croquisPlanta === p.id ? notasPropuesta[p.id] : null,
+        onVerPropuesta: () => {
+            const pr = propuestaCroquis[p.id];
+            if (!pr?.length) return;
+            setDibujandoCubierta(null);
+            setDibujandoRecorte(null);
+            setDibujandoZona(null);
+            setTrazosCroquis(c => ({ ...c, [p.id]: pr.map(t => ({ uso: t.uso, pts: t.pts })) }));
+            setNotasPropuesta(n => ({ ...n, [p.id]: pr }));
+            setCroquisPlanta(p.id);
+        },
+        onCroquisAjustar: (aj) => ajustarCroquisDesdeAqui(p, aj),
+        onCroquisMovil: () => abrirCroquisMovil(p),
+        croquisMovil: movil.sesion?.planta?.id === p.id
+            ? { conectado: movil.estado.conectado,
+                enCurso: movil.estado.enCurso
+                    ? trazosAlLienzo([movil.estado.enCurso],
+                                     movil.sesion.planta.marco)[0]
+                    : null }
+            : null,
+        abriendoMovil: movil.abriendo,
+        onCroquisMovilQr: () => setVerQrMovil(true),
+        onCroquisMovilCerrar: () => { movil.cerrar(); setVerQrMovil(false);
+                                      setTrazosCroquis(c => ({ ...c, [p.id]: [] })); },
+        onCroquisDeshacer: () => setTrazosCroquis(c => ({
+            ...c, [p.id]: (c[p.id] || []).slice(0, -1) })),
+        onCroquisBorrar: () => setTrazosCroquis(c => ({ ...c, [p.id]: [] })),
+        catastroPlanta: (geo?.construcciones || [])
+            .filter(c => c.nivel === p.nivel && !c.cuenta),
+        onZonaQuitar: quitarZona,
+        onRecorteQuitar: quitarRecorte,
+        recorteSugerido: p.id === plantaRecorte && muchasParedes && !recorteLienzo,
+        midiendo: cargando,
+        catastro: quiereCatastro ? catastro : null,
+        quiereCatastro,
+        onCatastro: verCatastro,
+        trayendoCatastro,
+        falloCatastro,
+        georef: geo?.georef, satelite: verSatelite,
+        onSatelite: ponSatelite,
+    });
+
+    // ── Los trozos de pantalla que pintan las DOS vistas ─────────────────────
+    // La vista completa los pone donde siempre; la sencilla, en su marco. Son
+    // los MISMOS elementos: ninguna de las dos tiene un camino propio.
+    const bandaRevision = (
+        <BandaRevision revision={revision} onRecargar={recargarTrabajo}
+                       onAbrir={() => setVerAsiEs(true)} sinClaude={esExterno} />
+    );
+    const bandaPizarra = !!plano.pizarra?.cambios?.length && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-400/40
+                        bg-violet-500/[0.07] px-3 py-2 text-[12.5px] text-violet-100">
+            <span><Glifo g="✏️" size={13} /> <b>{plano.pizarra.cambios.length}</b>{' '}
+                {plano.pizarra.cambios.length === 1 ? 'cambio dibujado' : 'cambios dibujados'} a mano
+                en la pizarra, sin confirmar.</span>
+            <button onClick={() => setVerAsiEs(true)}
+                    className="ml-auto min-h-[36px] rounded-lg bg-emerald-600 px-3 text-[12.5px] font-black
+                               text-white hover:bg-emerald-500">
+                <Glifo g="✓" size={13} /> Así es como está
+            </button>
+        </div>
+    );
+    const modalAsiEs = (
+        <AsiEsComoEstaModal abierto={verAsiEs} cambios={plano.pizarra?.cambios || []}
+                            fase={fichaFase} puedeClaude={veInterno} sinClaude={esExterno}
+                            onCerrar={() => setVerAsiEs(false)} onConfirmar={confirmarAsiEs} />
+    );
+    const bandasIa = (<>
+        {/* La IA trabajando en ESTE CEE (cola del PC, botón CE3X): lo que
+            se cambie aquí lo puede pisar cuando escriba. */}
+        {ceeIa.trabajando && fichaFase !== 'final' && (
+            <div className="rounded-lg border border-violet-400/40 bg-violet-400/[0.08] px-3 py-2 text-[12px] text-violet-100">
+                <b><Glifo g="🤖" size={13} /> La IA está generando este CEE</b> · {lineaTrabajo(ceeIa.estado.trabajo)}.
+                <span className="text-white/60"> No lo toques hasta que acabe: al escribir, lo suyo sustituye a lo de aquí. Esta línea se actualiza sola.</span>
+            </div>
+        )}
+        {/* Hecho por la IA en una OPORTUNIDAD: no tiene sello del agente
+            (no hay certificador), así que la píldora no sale; se dice aquí. */}
+        {!ceeIa.trabajando && ceeIa.estado?.ia?.hecho && !selloAgente(expediente, fichaFase) && fichaFase !== 'final' && (
+            <div className="rounded-lg border border-violet-400/30 bg-violet-400/[0.05] px-3 py-1.5 text-[12px] text-violet-100/90">
+                <Glifo g="🤖" size={13} /> Este CEE lo generó la IA {haceCuanto(ceeIa.estado.ia.at)}{ceeIa.estado.ia.pdf ? ' · con XML y PDF' : ''}.
+                <span className="text-white/55"> Lo que cambies aquí y vuelvas a generar deja de ser suyo.</span>
+            </div>
+        )}
+    </>);
+    const bandasPlano = (<>
+        {/* Lo que Catastro dice que no es vivienda y sigue contando. Se
+            PROPONE con el botón al lado: en un certificado la envolvente
+            es la de la vivienda, pero quién decide es quien ha estado
+            delante del edificio. */}
+        {!!cuerposSospechosos.length && (
+            <AvisoCuerpos cuerpos={cuerposSospechosos} cobertura={coberturaCuerpos}
+                          onQuitar={(id) => cambiarCuerpo(id, true)}
+                          onQuitarTodos={(ids) => quitarCuerpos(ids)}
+                          ocupado={cargando} />
+        )}
+
+        {/* Huecos que se han quedado SIN PARED al volver a medir: antes
+            desaparecían sin decir nada. */}
+        {plano.cambiosMedida && (
+            <div className="flex items-center gap-2 rounded-lg border border-brand/40 bg-brand/[0.08]
+                            px-3 py-1.5 text-[12px] text-white/85">
+                <b className="text-brand">Al volver a medir:</b>
+                <span className="min-w-0">{textoCambios(plano.cambiosMedida)}</span>
+                <span className="text-white/45">· resaltado en el plano</span>
+                <button type="button" onClick={plano.olvidaCambiosMedida}
+                        aria-label="Cerrar este aviso" title="Cerrar este aviso"
+                        className="ml-auto text-white/50 hover:text-white/80">
+                    <Glifo g="✕" Icono={X} size={14} />
+                </button>
+            </div>
+        )}
+        {!!plano.huerfanos?.length && (
+            <AvisoHuerfanos huerfanos={plano.huerfanos} muros={plano.muros}
+                            nombreDe={plano.nombreDe}
+                            onRecuperar={plano.recuperaHuerfanos}
+                            onDescartar={plano.descartaHuerfanos} />
+        )}
+
+        {/* Lucernarios cuya planta ya NO tiene tejado en la geometría:
+            no se escriben (un hueco en un cerramiento que no existe
+            abortaría el .cex), pero tampoco desaparecen sin decirlo. */}
+        {(plano.lucernariosSinCubierta || []).map(o => (
+            <div key={o.planta}
+                 className="flex flex-wrap items-center gap-2 rounded-lg border
+                            border-amber-400/40 bg-amber-400/[0.07] px-3 py-2 text-[12px]
+                            text-amber-100/90">
+                <span>
+                    {o.huecos.length === 1 ? 'El lucernario ' : 'Los lucernarios '}
+                    <b className="font-black">{o.huecos.map(h => h.nombre).join(', ')}</b>
+                    {' '}estaba{o.huecos.length === 1 ? '' : 'n'} en la cubierta de{' '}
+                    <b className="font-black">{o.planta}</b>, que ya no tiene tejado en la
+                    geometría: no se escribe{o.huecos.length === 1 ? '' : 'n'} en el .cex.
+                </span>
+                <button onClick={() => plano.quitaLucernariosDe(o.planta)}
+                        className="ml-auto rounded-md border border-amber-400/50 px-2 py-1
+                                   text-[11px] font-bold text-amber-200 hover:bg-amber-400/15">
+                    Quitarlo{o.huecos.length === 1 ? '' : 's'}
+                </button>
+            </div>
+        ))}
+    </>);
+    //: El ASISTENTE: las MISMAS props para sus dos pintados (el estado vive en
+    //: `useAsistenteEnvolvente`): la ventana emergente en la vista completa y la
+    //: barra fija al pie del lienzo en la sencilla, que no monta la emergente.
+    const propsAsistente = geo?.geometria ? {
+        urlAsistente: api(id, 'asistente'),
+        urlVoz: api(id, 'asistente/voz'),
+        contexto: contextoAsistente,
+        onAplicar: aplicarAsistente,
+        onDeshacer: deshacerAsistente,
+        onIr: irAPendiente,
+        onIrAPared: irAParedAsistente,
+        incidencia: incidenciaCex,
+        puedeListo: enExt && fichaFase === 'inicial' && esStaff,
+        ocupado: generando || cargando || !!tareaAsistente || vistoBuenoEnCurso,
+        trabajando: cargando ? 'Volviendo a medir el edificio…'
+            : vistoBuenoEnCurso ? 'Generando el .cex y dando el visto bueno…'
+            : generando ? 'Escribiendo el .cex…' : null,
+        oculto: !!(generando || reciénGenerado || preguntando || verTipo || tocadoCex || verActualizar),
+    } : null;
+    const asistente = !!propsAsistente && <AsistenteEnvolvente {...propsAsistente} />;
+    const modalesPlano = (<>
+        {verQrMovil && movil.sesion && (
+            <CroquisMovilModal sesion={movil.sesion} conectado={movil.estado.conectado}
+                               onCerrar={() => setVerQrMovil(false)}
+                               onTerminar={() => { movil.cerrar(); setVerQrMovil(false); }} />
+        )}
+
+        {verVentanasAhora && (
+            <VentanasViviendaModal
+                ventanas={ajustes.ventanas} muros={plano.muros}
+                nombreDe={plano.nombreDe} esFuera={plano.esFuera}
+                defecto={huecosDefecto(ajustes)}
+                primeraVez={primeraVez}
+                onGuardar={(v, opts = {}) => {
+                    const marca = opts.cambia === true || opts.cambia === false
+                        ? { cambia: opts.cambia } : {};
+                    if (opts.ambito === 'algunas') {
+                        // Solo las marcadas: cada una recibe lo suyo y deja
+                        // de heredar de la vivienda.
+                        plano.ponCarpinteria(opts.objetivos, {
+                            vidrio: v.vidrio, marco: v.marco, persiana: !!v.persiana, ...marca,
+                        });
+                    } else {
+                        cambiarAjuste('ventanas', v);
+                        if (opts.quitarExcepciones) plano.quitaCarpinteriaPropia();
+                        if (opts.cambia === true || opts.cambia === false) {
+                            const todas = Object.values(plano.muros).flatMap(m =>
+                                (m.huecos || []).filter(h => h.tipo !== 'puerta' && h.uid)
+                                    .map(h => ({ pared: m.id, uid: h.uid })));
+                            plano.ponCarpinteria(todas, marca);
+                        }
+                    }
+                    setVerVentanas(false);
+                }}
+                // Cerrar sin contestar NO puede volver a abrirlo en el
+                // render siguiente: se sella «no lo he contestado, y ya lo
+                // sé» para que el popup no se convierta en una pared.
+                onCerrar={() => { setVerVentanas(false);
+                                  if (primeraVez) cambiarAjuste('ventanas_luego', true); }} />
+        )}
+
+        {cuerpoAbierto && (
+            <CuerpoModal cuerpo={cuerpoAbierto} ocupado={cargando}
+                         onCerrar={() => setCuerpoSel(null)}
+                         onQuitar={() => cambiarCuerpo(cuerpoAbierto.id, true)}
+                         onDevolver={() => cambiarCuerpo(cuerpoAbierto.id, false)}
+                         onApartarParedes={() => apartarParedes(cuerpoAbierto.id)} />
+        )}
+    </>);
+    const panelAdministrativos = (
+        ficha
+            ? <PanelAdministrativos
+                  datos={ficha} fuente={ficha.fuente}
+                  // En la obra de un certificador externo no hay ficha de
+                  // `clientes` ni de `prescriptores` que corregir: el
+                  // titular es de la obra y el técnico, su perfil (app).
+                  puedeCliente={esStaff && !enExt}
+                  puedeTecnico={!enExt && (esStaff || suFicha)}
+                  obraExt={enExt}
+                  onGuardarCliente={guardarFuente(
+                      'cliente', 'Ficha del cliente actualizada.')}
+                  onGuardarTecnico={guardarFuente(
+                      'tecnico', 'Datos del técnico actualizados.')}
+                  version={versionVista}
+                  terciario={esTerciarioCe3x(tipoInfo.tipo)}
+                  ce3x31Puestos={ajustes.ce3x31 || {}}
+                  onCambiarCe3x31={cambiarCe3x31} />
+            : <Cargando />
+    );
+    const panelGenerales = (
+        ficha
+            ? <PanelGenerales datos={ficha} puestos={ajustes}
+                              tipoCe3x={tipoInfo}
+                              onCambiarTipo={() => setVerTipo('cambiar')}
+                              version={versionVista} onCambiarVersion={cambiarVersion}
+                              ce3x31Puestos={ajustes.ce3x31 || {}}
+                              onCambiarCe3x31={cambiarCe3x31}
+                              retocadas={ajustes.transmitancias || {}}
+                              onCambiarDato={cambiarAjuste} onCambiarU={cambiarU}
+                              construcciones={geo?.construcciones}
+                              onCambiarConstrucciones={cambiarConstrucciones}
+                              guardandoConstrucciones={guardandoConstrucciones || cargando}
+                              imagenes={imagenes} traendoImagenes={trayendoImagenes}
+                              onTraerImagenes={traerImagenes}
+                              onSustituirImagen={sustituirImagen}
+                              onQuitarImagen={quitarImagen} />
+            : <Cargando />
+    );
+    const panelInstalaciones = (
+        <PanelInstalaciones {...fase}
+                            // El PRINCIPAL aunque aún no se pueda escribir
+                            // (sin potencia, p. ej.): `instalaciones[0]`
+                            // sería entonces el primer añadido, y la
+                            // tarjeta «del expediente» enseñaría el termo.
+                            equipo={ficha?.equipos?.principal
+                                    ?? ficha?.ficha?.instalaciones?.[0]}
+                            conservados={ficha?.equipos?.conservados || []}
+                            aires={ficha?.aires || null}
+                            version={versionInfo.version}
+                            superficie={superficieDelEdificio}
+                            ajustes={ajustes[claveInstalacion(fichaFase)] || {}}
+                            onAjuste={cambiarInstalacion}
+                            extras={ajustes[claveExtras(fichaFase)] || []}
+                            onExtra={cambiarEquipoExtra}
+                            onAnadir={anadirEquipo} onBorrar={borrarEquipo}
+                            // Solo en un TERCIARIO: ahí la iluminación
+                            // es una instalación más, por planta.
+                            iluminacion={esTerciarioCe3x(tipoInfo.tipo) ? {
+                                datos: ficha?.ficha?.iluminacion,
+                                ajustes,
+                                onCambiar: cambiarIluminacion,
+                                onCambiarNivel: cambiarIluminacionNivel,
+                            } : null}>
+            {/* `puedeLeerPlaca`: en un CEE directo no hay `instalacion`
+                donde escribir lo leído —ese es justo el motivo de que sea
+                otra tabla—, así que el equipo se teclea. Un botón que da
+                404 es peor que no tenerlo. */}
+            <Instalacion equipo={ficha?.ficha?.instalaciones?.[0]} placa={placa}
+                         fase={fichaFase} leyendo={leyendoPlaca} onLeer={leerPlaca}
+                         puedeLeerPlaca={!enCeeSuelto && !enOportunidad} />
+        </PanelInstalaciones>
+    );
+    const panelMedidas = (
+        <PanelMedidas catalogo={ficha?.medidas} elegidas={medidasSel}
+                      onElegir={setMedidasSel} {...fase}
+                      sello={<SelloCex estado={estadoCex[fichaFase]} huella={huellaVista} fase={fichaFase} />}
+                      generica={ajustes.aerotermia_generica === true}
+                      onGenerica={(v) => cambiarAjuste('aerotermia_generica', v ? true : null)}
+                      textos={ajustes.medidas_texto || {}}
+                      onTexto={cambiarTextoMedida}
+                      // Las LIBRES de la receta (las deja el PC) y lo que
+                      // pidió la obra de la app de certificadores.
+                      libres={ajustes.medidas_libres || []}
+                      quitadas={ajustes.medidas_libres_quitadas || []}
+                      onLibres={(vivas, quitadas) => setAjustes(a => {
+                          const n = { ...a, medidas_libres: vivas, medidas_libres_quitadas: quitadas };
+                          if (!vivas.length) delete n.medidas_libres;
+                          if (!quitadas.length) delete n.medidas_libres_quitadas;
+                          return n;
+                      })}
+                      obra={expediente?.medidas_obra || null}
+                      superficie={superficieDelEdificio}
+                      autoconsumoKwh={ajustes.autoconsumo_kwh ?? null}
+                      onAutoconsumo={(n) => cambiarAjuste('autoconsumo_kwh', n)}
+                      // PVGIS es una ruta interna (`internalOnly`): al
+                      // certificador externo le daría un 403. Sin la
+                      // consulta, el backend la hace al generar.
+                      ubicacionFv={esExterno ? null : ubicacionFv}
+                      onAutoconsumoPvgis={(e) => cambiarAjuste('autoconsumo_pvgis', pvgisParaGuardar(e))} />
+    );
+    const contenidoCex = (<>
+        {/* En una OPORTUNIDAD también se genera (decisión del
+            2026-09-28): va a la carpeta de la oportunidad —que es la
+            del futuro expediente— con el número de la oportunidad, y
+            sin técnico, que aún no lo hay. Se dice aquí, al lado del
+            botón, para que nadie lo tome por el definitivo. */}
+        {enOportunidad && (
+            <p className="text-[12px] leading-snug text-sky-200/85">
+                Es todavía una <b>oportunidad</b>: el .cex sale con su número y
+                <b> sin los datos del técnico</b> (aún no hay certificador). Al
+                aceptarla, vuelve a generarlo desde el expediente y el de la
+                oportunidad pasa solo a OLD.
+            </p>
+        )}
+        {/* Con qué PROGRAMA de CE3X se escribe, al lado del botón: es
+            lo primero que se ve al abrir el fichero, y equivocarlo
+            obliga a rehacerlo entero. Sin elegir, se pregunta al pulsar. */}
+        <TipoAlGenerar tipo={tipoInfo} onCambiar={() => setVerTipo('cambiar')} />
+        {/* Y con qué VERSIÓN: la 3.1 es la vigente desde el
+            01/10/2026. Un final se puede hacer con la 3.1 sobre un
+            inicial de la 2.3: se convierte al copiarlo. */}
+        <VersionCe3x version={versionVista} onCambiar={cambiarVersion} compacto />
+        {/* Lo que lleva el .cex que YA está en Drive, y si está al
+            día con lo que se ve aquí. */}
+        <SelloCex estado={estadoCex[fichaFase]} huella={huellaVista} fase={fichaFase} />
+        {/* El visto bueno de BROKERGY a una obra de la app: un clic y
+            queda listo para firmar (el botón, solo el equipo). */}
+        {enExt && fichaFase === 'inicial' && (
+            <VistoBuenoCex vb={estadoCex.inicial?.visto_bueno || null} puedeDar={esStaff}
+                           onDar={darVistoBueno} enCurso={vistoBuenoEnCurso}
+                           deshabilitado={!entrada || generando || !huellaVista}
+                           motivo={!entrada ? 'Señala primero por dónde se entra.'
+                               : !huellaVista ? 'Cargando lo que se va a generar…' : null}
+                           resultado={vistoBuenoRes} />
+        )}
+        {tocadoCex && (
+            <div className="rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2.5">
+                <p className="text-[12px] leading-snug text-amber-200/90">{tocadoCex.texto}</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                    <button onClick={() => generarCex(tocadoCex.fase, tocadoCex.respuestas, true)}
+                            className="rounded-lg bg-amber-400/90 px-3 py-1.5 text-[11px] font-black
+                                       uppercase tracking-widest text-black hover:brightness-110">
+                        Generar igualmente
+                    </button>
+                    <button onClick={() => setTocadoCex(null)}
+                            className="rounded-lg border border-white/15 px-3 py-1.5 text-[11px]
+                                       font-bold uppercase tracking-widest text-white/60 hover:bg-white/5">
+                        No, lo dejo
+                    </button>
+                </div>
+            </div>
+        )}
+        {/* El FINAL no se levanta de cero: se COPIA el inicial y se le
+            cambia el generador, que es como se hace a mano. Verificado
+            sobre 26RES060_186 contra el .cex que guardó el certificador
+            desde CE3X: de los 15 pickles solo cambia el de
+            instalaciones, y sus 10 campos salen idénticos. */}
+        <div className="flex flex-wrap items-center gap-3">
+            <button
+                onClick={() => pedirGenerar('inicial')}
+                disabled={!entrada || generando}
+                className="rounded-xl bg-brand px-5 py-3 text-xs font-black uppercase
+                           tracking-widest text-black disabled:opacity-40
+                           disabled:cursor-not-allowed hover:brightness-110">
+                <ConGlifo size={13}>{generandoFase === 'inicial' ? 'Generando…'
+                    : guardado?.fase === 'inicial' ? '↻ Volver a generar el INICIAL'
+                    : '⚡ Generar el .cex INICIAL'}</ConGlifo>
+            </button>
+            {dosFases && (
+            <button
+                onClick={() => pedirGenerar('final')}
+                disabled={!entrada || generando}
+                className="rounded-xl border border-brand/50 px-5 py-3 text-xs font-black
+                           uppercase tracking-widest text-brand disabled:opacity-40
+                           disabled:cursor-not-allowed hover:bg-brand/10">
+                <ConGlifo size={13}>{generandoFase === 'final' ? 'Generando…'
+                    : guardado?.fase === 'final' ? '↻ Volver a generar el FINAL'
+                    : '⚡ Generar el .cex FINAL'}</ConGlifo>
+            </button>
+            )}
+            <span className="max-w-[26rem] text-[11px] leading-snug text-white/40">
+                {!entrada ? 'Señala primero por dónde se entra.'
+                    : enExt
+                        ? 'Esta obra es de UN solo certificado: el .cex va a la carpeta '
+                          + 'de Drive de la obra como «… - CEE_REVISAR.cex», para abrirlo '
+                          + 'en CE3X y comprobarlo.'
+                    : !dosFases
+                        ? 'Este encargo es de UN solo certificado: el .cex va a su '
+                          + 'carpeta «1. CEE» como «… - CEE_REVISAR.cex», para abrirlo '
+                          + 'en CE3X y comprobarlo.'
+                        : 'El INICIAL lleva la caldera que se sustituye y va a 1. CEE / CEE '
+                          + 'INICIAL. El FINAL se hace SOBRE ÉL —se copia y se le cambia el '
+                          + 'generador por la aerotermia— y va a CEE FINAL.'}
+            </span>
+        </div>
+
+        {guardado && <Guardado g={guardado} />}
+        {/* Lo que hay que mirar ANTES de generar se mira AQUÍ, en la
+            ventana del botón: los de la última generación si los hay,
+            y si no los de la ficha, que dicen lo que va a salir. */}
+        {avisos?.length > 0
+            ? <Avisos lista={avisos} />
+            : ficha?.avisos?.length > 0 && (
+                <Avisos lista={ficha.avisos}
+                        titulo="Lo que hay que mirar antes de generar" />)}
+    </>);
+    //: El MISMO generar, dicho para la vista sencilla (`DialogoActualizar`):
+    //: mismas funciones, otras palabras y lo técnico plegado en «Opciones».
+    const contenidoActualizar = sencilla ? (
+        <DialogoActualizar
+            dosFases={dosFases} estados={estadoCex} faseVista={fichaFase} huella={huellaVista}
+            puede={!!entrada} generando={!!generando} generandoFase={generandoFase}
+            onGenerar={pedirGenerar}
+            tocado={tocadoCex ? { texto: tocadoCex.texto,
+                                  onSi: () => generarCex(tocadoCex.fase, tocadoCex.respuestas, true),
+                                  onNo: () => setTocadoCex(null) } : null}
+            guardado={guardado}
+            cambiosAhora={cambiosAhora}
+            versiones={estadoCex[fichaFase]?.versiones || []}
+            avisos={avisos?.length ? avisos : (ficha?.avisos || [])}
+            opciones={<>
+                <TipoAlGenerar tipo={tipoInfo} onCambiar={() => setVerTipo('cambiar')} />
+                <VersionCe3x version={versionVista} onCambiar={cambiarVersion} compacto />
+            </>}
+            extra={enExt && fichaFase === 'inicial' ? (
+                <VistoBuenoCex vb={estadoCex.inicial?.visto_bueno || null} puedeDar={esStaff}
+                               onDar={darVistoBueno} enCurso={vistoBuenoEnCurso}
+                               deshabilitado={!entrada || generando || !huellaVista}
+                               motivo={!entrada ? 'Señala primero por dónde se entra.'
+                                   : !huellaVista ? 'Cargando lo que se va a generar…' : null}
+                               resultado={vistoBuenoRes} />
+            ) : null} />
+    ) : null;
+    const modalesGenerar = (<>
+        {preguntando && (
+            <PreguntasPrevias
+                preguntas={preguntando.faltan}
+                onCerrar={() => setPreguntando(null)}
+                onGenerar={(resp) => generarCex(preguntando.fase, resp)} />
+        )}
+
+        {/* Generar tarda —la ficha, dos imágenes del Catastro, quince
+            pickles y la subida a Drive— y una espera larga delante de una
+            pantalla quieta se lee como que se ha colgado. */}
+        {generando && (
+            <EscribiendoElCex key={generandoFase || 'inicial'}
+                              expediente={expediente?.numero_expediente}
+                              fase={generandoFase || 'inicial'} />
+        )}
+
+        {reciénGenerado && (
+            <CexGenerado g={reciénGenerado} avisos={avisos || []}
+                         onCerrar={() => setReciénGenerado(null)}
+                         onVerAvisos={() => ir('cex')}
+                         onRegenerar={(fase) => generarCex(fase || 'inicial')} />
+        )}
+    </>);
+
+    // ── La VISTA SENCILLA ────────────────────────────────────────────────────
+    // Otro pintado del MISMO estado (logic/vistaEnvolvente.js). Recibe los datos
+    // y las funciones de aquí; no guarda nada suyo salvo lo de PANTALLA (qué
+    // herramienta tiene en la mano, qué capa se ve).
+    if (sencilla) {
+        return (
+            // Las piezas compartidas cambian sus glifos por iconos (`Glifo`).
+            <VistaSencilla.Provider value>
+            <EnvolventeSencilla
+                activa={activa} onIr={ir} error={error}
+                plano={plano} plantas={plantas}
+                plantaIdx={Math.max(0, Math.min(soloPlanta ?? 0, plantas.length - 1))}
+                onPlanta={setEleccionPlanta}
+                propsDePlano={propsDePlano}
+                modo={modo} onModo={cambiarModo} alturaPlanta={alturaPlanta}
+                entorno={entorno} onEntorno={setEntorno}
+                fondo={{ catastro: quiereCatastro, onCatastro: verCatastro,
+                         trayendo: trayendoCatastro, fallo: falloCatastro,
+                         satelite: verSatelite, onSatelite: ponSatelite,
+                         georef: geo?.georef || null, lienzo: plano.lienzo }}
+                equipos={{ enMano: equipoEnMano, onEnMano: cambiarEquipoEnMano,
+                           tira: equipoEnMano && modo !== '3d' ? (
+                               <EquiposControl enMano={equipoEnMano} onEnMano={cambiarEquipoEnMano}
+                                               equipos={plano.equiposPlano || []} plantas={plantas}
+                                               verCubierta={conCubiertaEquipos}
+                                               cubiertaFija={enCubierta.length > 0}
+                                               onVerCubierta={setVerCubiertaEquipos}
+                                               onQuitar={plano.quitaEquipoPlano}
+                                               onCerrar={() => setEquipoEnMano(null)} />) : null,
+                           cubierta: conCubiertaEquipos ? (
+                               <PlanoCubierta faldones={faldones} contexto={plano.contexto}
+                                              equipos={enCubierta} plantas={plantas}
+                                              enMano={equipoEnMano}
+                                              onPoner={equipoEnMano ? ponerEquipo : null} />) : null }}
+                onVentanas={() => setVerVentanas(true)}
+                onCroquisPdf={verCroquis} croquisPdf={croquis}
+                pared={{ transmitancias: ficha?.ficha?.termicas,
+                         carpinteriaDefecto: huecosDefecto(ajustes),
+                         expedienteId: id, onIrAPared: irAPared }}
+                falta={falta} onIrAPendiente={irAPendiente}
+                secciones={{
+                    instalaciones: panelInstalaciones,
+                    medidas: <>{panelMedidas}<PanelEconomico /></>,
+                    administrativos: <>{panelAdministrativos}{panelGenerales}</>,
+                }}
+                avisos={verAvisos ? (<>
+                    {error && <Franja tono="red">{error}</Franja>}
+                    {bandaRevision}
+                    {bandaPizarra}
+                    {bandasIa}
+                    {bandasPlano}
+                    {!nAvisos && <p className="text-[13px] text-white/55">No hay avisos.</p>}
+                </>) : null}
+                onCerrarAvisos={() => setVerAvisos(false)}
+                actualizar={verActualizar ? contenidoActualizar : null}
+                onCerrarActualizar={() => setVerActualizar(false)}
+                notaActualizar={notaActualizar}
+                asistente={propsAsistente}
+                modales={<>{modalAsiEs}{modalesPlano}{modalTipo}{modalesGenerar}</>} />
+            </VistaSencilla.Provider>
+        );
+    }
+
     return (
         <div className="flex flex-col gap-5">
             {error && <Franja tono="red">{error}</Franja>}
@@ -1962,26 +2695,9 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
                 encuadre, el zoom y la pared que se estaba mirando. Las demas
                 ventanas son formularios y se montan a demanda. */}
             <div className={activa === 'envolvente' ? 'flex flex-col gap-3' : 'hidden'}>
-                {/* La revisión A MANO del plano («Así es como está»): en qué está.
-                    Y si hay cambios dibujados sin confirmar, la salida para hacerlo. */}
-                <BandaRevision revision={revision} onRecargar={recargarTrabajo}
-                               onAbrir={() => setVerAsiEs(true)} sinClaude={esExterno} />
-                {!!plano.pizarra?.cambios?.length && (
-                    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet-400/40
-                                    bg-violet-500/[0.07] px-3 py-2 text-[12.5px] text-violet-100">
-                        <span>✏️ <b>{plano.pizarra.cambios.length}</b>{' '}
-                            {plano.pizarra.cambios.length === 1 ? 'cambio dibujado' : 'cambios dibujados'} a mano
-                            en la pizarra, sin confirmar.</span>
-                        <button onClick={() => setVerAsiEs(true)}
-                                className="ml-auto min-h-[36px] rounded-lg bg-emerald-600 px-3 text-[12.5px] font-black
-                                           text-white hover:bg-emerald-500">
-                            ✓ Así es como está
-                        </button>
-                    </div>
-                )}
-                <AsiEsComoEstaModal abierto={verAsiEs} cambios={plano.pizarra?.cambios || []}
-                                    fase={fichaFase} puedeClaude={veInterno} sinClaude={esExterno}
-                                    onCerrar={() => setVerAsiEs(false)} onConfirmar={confirmarAsiEs} />
+                {bandaRevision}
+                {bandaPizarra}
+                {modalAsiEs}
 
                 <Cabecera resumen={resumen} entrada={entrada}
                           onCambiarEntrada={() => setEntrada(null)}
@@ -2000,22 +2716,7 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
                                                    abierto={verAgente}
                                                    onAlternar={() => setVerAgente(v => !v)} />} />
 
-                {/* La IA trabajando en ESTE CEE (cola del PC, botón CE3X): lo que
-                    se cambie aquí lo puede pisar cuando escriba. */}
-                {ceeIa.trabajando && fichaFase !== 'final' && (
-                    <div className="rounded-lg border border-violet-400/40 bg-violet-400/[0.08] px-3 py-2 text-[12px] text-violet-100">
-                        <b>🤖 La IA está generando este CEE</b> · {lineaTrabajo(ceeIa.estado.trabajo)}.
-                        <span className="text-white/60"> No lo toques hasta que acabe: al escribir, lo suyo sustituye a lo de aquí. Esta línea se actualiza sola.</span>
-                    </div>
-                )}
-                {/* Hecho por la IA en una OPORTUNIDAD: no tiene sello del agente
-                    (no hay certificador), así que la píldora no sale; se dice aquí. */}
-                {!ceeIa.trabajando && ceeIa.estado?.ia?.hecho && !selloAgente(expediente, fichaFase) && fichaFase !== 'final' && (
-                    <div className="rounded-lg border border-violet-400/30 bg-violet-400/[0.05] px-3 py-1.5 text-[12px] text-violet-100/90">
-                        🤖 Este CEE lo generó la IA {haceCuanto(ceeIa.estado.ia.at)}{ceeIa.estado.ia.pdf ? ' · con XML y PDF' : ''}.
-                        <span className="text-white/55"> Lo que cambies aquí y vuelvas a generar deja de ser suyo.</span>
-                    </div>
-                )}
+                {bandasIa}
                 {verAgente && !esExterno && selloAgente(expediente, fichaFase) && (
                     <DetalleAgenteIa sello={selloAgente(expediente, fichaFase)}
                                      onCerrar={() => setVerAgente(false)} />
@@ -2027,58 +2728,7 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
 
                 {!entrada && <PasoEntrada />}
 
-                {/* Lo que Catastro dice que no es vivienda y sigue contando. Se
-                    PROPONE con el botón al lado: en un certificado la envolvente
-                    es la de la vivienda, pero quién decide es quien ha estado
-                    delante del edificio. */}
-                {!!cuerposSospechosos.length && (
-                    <AvisoCuerpos cuerpos={cuerposSospechosos} cobertura={coberturaCuerpos}
-                                  onQuitar={(id) => cambiarCuerpo(id, true)}
-                                  onQuitarTodos={(ids) => quitarCuerpos(ids)}
-                                  ocupado={cargando} />
-                )}
-
-                {/* Huecos que se han quedado SIN PARED al volver a medir: antes
-                    desaparecían sin decir nada. */}
-                {plano.cambiosMedida && (
-                    <div className="flex items-center gap-2 rounded-lg border border-brand/40 bg-brand/[0.08]
-                                    px-3 py-1.5 text-[12px] text-white/85">
-                        <b className="text-brand">Al volver a medir:</b>
-                        <span className="min-w-0">{textoCambios(plano.cambiosMedida)}</span>
-                        <span className="text-white/45">· resaltado en el plano</span>
-                        <button type="button" onClick={plano.olvidaCambiosMedida}
-                                className="ml-auto text-white/50 hover:text-white/80">✕</button>
-                    </div>
-                )}
-                {!!plano.huerfanos?.length && (
-                    <AvisoHuerfanos huerfanos={plano.huerfanos} muros={plano.muros}
-                                    nombreDe={plano.nombreDe}
-                                    onRecuperar={plano.recuperaHuerfanos}
-                                    onDescartar={plano.descartaHuerfanos} />
-                )}
-
-                {/* Lucernarios cuya planta ya NO tiene tejado en la geometría:
-                    no se escriben (un hueco en un cerramiento que no existe
-                    abortaría el .cex), pero tampoco desaparecen sin decirlo. */}
-                {(plano.lucernariosSinCubierta || []).map(o => (
-                    <div key={o.planta}
-                         className="flex flex-wrap items-center gap-2 rounded-lg border
-                                    border-amber-400/40 bg-amber-400/[0.07] px-3 py-2 text-[12px]
-                                    text-amber-100/90">
-                        <span>
-                            {o.huecos.length === 1 ? 'El lucernario ' : 'Los lucernarios '}
-                            <b className="font-black">{o.huecos.map(h => h.nombre).join(', ')}</b>
-                            {' '}estaba{o.huecos.length === 1 ? '' : 'n'} en la cubierta de{' '}
-                            <b className="font-black">{o.planta}</b>, que ya no tiene tejado en la
-                            geometría: no se escribe{o.huecos.length === 1 ? '' : 'n'} en el .cex.
-                        </span>
-                        <button onClick={() => plano.quitaLucernariosDe(o.planta)}
-                                className="ml-auto rounded-md border border-amber-400/50 px-2 py-1
-                                           text-[11px] font-bold text-amber-200 hover:bg-amber-400/15">
-                            Quitarlo{o.huecos.length === 1 ? '' : 's'}
-                        </button>
-                    </div>
-                ))}
+                {bandasPlano}
 
                 {/* El plano y, a su derecha, LA PARED. La columna de la pared es
                     fija y el plano se queda con todo lo demás (`minmax(0,1fr)`:
@@ -2130,114 +2780,7 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
                                          georef={geo?.georef} satelite={verSatelite}
                                          onSatelite={ponSatelite} />
                         ) : aLaVez.map(p => (
-                            <PlanoPlanta key={p.id || p.nombre} planta={p} plano={plano}
-                                         // Y comparten filas (barra · tiras · plano):
-                                         // así los dos planos arrancan a la misma altura.
-                                         alinear={nTarjetas > 1}
-                                         equipos={equiposPuestos.filter(e => e.nivel === p.nivel)}
-                                         equipoEnMano={equipoEnMano}
-                                         onEquipoEnMano={cambiarEquipoEnMano}
-                                         onPonerEquipo={(pt) => ponerEquipo(p.nivel, pt)}
-                                         onAsiEsComoEsta={() => setVerAsiEs(true)}
-                                         cuerpos={cuerpos} onCuerpo={setCuerpoSel}
-                                         entorno={entorno} onEntorno={setEntorno}
-                                         modo="2d" altura={alturaPlanta} mandosFuera
-                                         cubierta={plano.cubiertas?.[p.id] || null}
-                                         carpinteriaDefecto={huecosDefecto(ajustes)}
-                                         dibujarCubierta={dibujandoCubierta === p.id}
-                                         onCubierta={(poly) => {
-                                             if (poly) plano.ponCubierta(p.id, { poligono: poly });
-                                             setDibujandoCubierta(null);
-                                         }}
-                                         onCubiertaModo={conCubierta.has(p.id)
-                                             ? (si => { setDibujandoZona(null);
-                                                        setDibujandoRecorte(null);
-                                                        if (si) setEquipoEnMano(null);
-                                                        setDibujandoCubierta(si ? p.id : null); })
-                                             : null}
-                                         onCubiertaEntera={() => { setDibujandoCubierta(null);
-                                                                   plano.ponCubierta(p.id, { entera: true }); }}
-                                         onCubiertaQuitar={() => { setDibujandoCubierta(null);
-                                                                   plano.quitaCubierta(p.id); }}
-                                         recorte={recorteLienzo}
-                                         dibujarRecorte={dibujandoRecorte === p.id}
-                                         onRecorte={cerrarRecorte}
-                                         onRecorteModo={p.id === plantaRecorte
-                                             ? (si => { setDibujandoCubierta(null);
-                                                        setDibujandoZona(null);
-                                                        if (si) setEquipoEnMano(null);
-                                                        setDibujandoRecorte(si ? p.id : null); })
-                                             : null}
-                                         // Delimitar con el DEDO: el QR se abre en la
-                                         // pestaña «Vivienda» del teléfono. Con el
-                                         // móvil ya conectado a esta planta, no hace
-                                         // falta otro QR: allí está la pestaña.
-                                         onRecorteMovil={p.id === plantaRecorte
-                                             ? (() => { setDibujandoRecorte(null);
-                                                        abrirCroquisMovil(p, { modo: 'vivienda' }); })
-                                             : null}
-                                         contornoMovil={movil.sesion?.planta?.id === p.id ? contornoMovil : null}
-                                         zonas={zonasLienzo.filter(z => z.nivel === p.nivel)}
-                                         dibujarZona={dibujandoZona === p.id}
-                                         usoZona={usoZona} onUsoZona={setUsoZona}
-                                         onZona={(poly) => cerrarZona(p, poly)}
-                                         onZonaModo={si => { setDibujandoCubierta(null);
-                                                             setDibujandoRecorte(null);
-                                                             setCroquisPlanta(null);
-                                                             if (si) setEquipoEnMano(null);
-                                                             setDibujandoZona(si ? p.id : null); }}
-                                         croquis={trazosCroquis[p.id] || []}
-                                         dibujarCroquis={croquisPlanta === p.id}
-                                         usoCroquis={usoCroquis} onUsoCroquis={setUsoCroquis}
-                                         onCroquisTrazo={(pts) => setTrazosCroquis(c => ({
-                                             ...c, [p.id]: [...(c[p.id] || []), { uso: usoCroquis, pts }] }))}
-                                         onCroquisModo={si => { setDibujandoCubierta(null);
-                                                                setDibujandoRecorte(null);
-                                                                setDibujandoZona(null);
-                                                                if (si) setEquipoEnMano(null);
-                                                                if (!si) setNotasPropuesta(n => ({ ...n, [p.id]: null }));
-                                                                setCroquisPlanta(si ? p.id : null); }}
-                                         propuestaCroquis={propuestaCroquis[p.id] || null}
-                                         notasPropuesta={croquisPlanta === p.id ? notasPropuesta[p.id] : null}
-                                         onVerPropuesta={() => {
-                                             const pr = propuestaCroquis[p.id];
-                                             if (!pr?.length) return;
-                                             setDibujandoCubierta(null);
-                                             setDibujandoRecorte(null);
-                                             setDibujandoZona(null);
-                                             setTrazosCroquis(c => ({ ...c, [p.id]: pr.map(t => ({ uso: t.uso, pts: t.pts })) }));
-                                             setNotasPropuesta(n => ({ ...n, [p.id]: pr }));
-                                             setCroquisPlanta(p.id);
-                                         }}
-                                         onCroquisAjustar={(aj) => ajustarCroquisDesdeAqui(p, aj)}
-                                         onCroquisMovil={() => abrirCroquisMovil(p)}
-                                         croquisMovil={movil.sesion?.planta?.id === p.id
-                                             ? { conectado: movil.estado.conectado,
-                                                 enCurso: movil.estado.enCurso
-                                                     ? trazosAlLienzo([movil.estado.enCurso],
-                                                                      movil.sesion.planta.marco)[0]
-                                                     : null }
-                                             : null}
-                                         abriendoMovil={movil.abriendo}
-                                         onCroquisMovilQr={() => setVerQrMovil(true)}
-                                         onCroquisMovilCerrar={() => { movil.cerrar(); setVerQrMovil(false);
-                                                                       setTrazosCroquis(c => ({ ...c, [p.id]: [] })); }}
-                                         onCroquisDeshacer={() => setTrazosCroquis(c => ({
-                                             ...c, [p.id]: (c[p.id] || []).slice(0, -1) }))}
-                                         onCroquisBorrar={() => setTrazosCroquis(c => ({ ...c, [p.id]: [] }))}
-                                         catastroPlanta={(geo?.construcciones || [])
-                                             .filter(c => c.nivel === p.nivel && !c.cuenta)}
-                                         onZonaQuitar={quitarZona}
-                                         onRecorteQuitar={quitarRecorte}
-                                         recorteSugerido={p.id === plantaRecorte && muchasParedes && !recorteLienzo}
-                                         midiendo={cargando}
-                                         catastro={quiereCatastro ? catastro : null}
-                                         quiereCatastro={quiereCatastro}
-                                         onCatastro={verCatastro}
-                                         trayendoCatastro={trayendoCatastro}
-                                         falloCatastro={falloCatastro}
-                                         georef={geo?.georef} satelite={verSatelite}
-                                         onSatelite={ponSatelite} />
+                            <PlanoPlanta key={p.id || p.nombre} {...propsDePlano(p)} />
                         ))}
                         {/* El PLANO DE CUBIERTA: una tarjeta más, con las tejas,
                             para la unidad exterior que va en el tejado. */}
@@ -2260,310 +2803,30 @@ export function EnvolventeView({ expediente, onAviso, onPestanas }) {
                     <PanelPared plano={plano} transmitancias={ficha?.ficha?.termicas}
                                 carpinteriaDefecto={huecosDefecto(ajustes)} expedienteId={id}
                                 onIrAPared={irAPared} />
-                    {/* El ASISTENTE: ventana emergente abajo a la derecha (se
-                        portalea a body), como el de la app. */}
-                    {geo?.geometria && (
-                        <AsistenteEnvolvente urlAsistente={api(id, 'asistente')}
-                                             urlVoz={api(id, 'asistente/voz')}
-                                             contexto={contextoAsistente}
-                                             onAplicar={aplicarAsistente}
-                                             onDeshacer={deshacerAsistente}
-                                             onIr={irAPendiente}
-                                             incidencia={incidenciaCex}
-                                             puedeListo={enExt && fichaFase === 'inicial' && esStaff}
-                                             ocupado={generando || cargando || !!tareaAsistente || vistoBuenoEnCurso}
-                                             trabajando={cargando ? 'Volviendo a medir el edificio…'
-                                                 : vistoBuenoEnCurso ? 'Generando el .cex y dando el visto bueno…'
-                                                 : generando ? 'Escribiendo el .cex…' : null}
-                                             oculto={!!(generando || reciénGenerado || preguntando
-                                                        || verTipo || tocadoCex)} />
-                    )}
+                    {asistente}
                 </div>
             </div>
 
-            {verQrMovil && movil.sesion && (
-                <CroquisMovilModal sesion={movil.sesion} conectado={movil.estado.conectado}
-                                   onCerrar={() => setVerQrMovil(false)}
-                                   onTerminar={() => { movil.cerrar(); setVerQrMovil(false); }} />
-            )}
+            {modalesPlano}
 
-            {verVentanasAhora && (
-                <VentanasViviendaModal
-                    ventanas={ajustes.ventanas} muros={plano.muros}
-                    nombreDe={plano.nombreDe} esFuera={plano.esFuera}
-                    defecto={huecosDefecto(ajustes)}
-                    primeraVez={primeraVez}
-                    onGuardar={(v, opts = {}) => {
-                        const marca = opts.cambia === true || opts.cambia === false
-                            ? { cambia: opts.cambia } : {};
-                        if (opts.ambito === 'algunas') {
-                            // Solo las marcadas: cada una recibe lo suyo y deja
-                            // de heredar de la vivienda.
-                            plano.ponCarpinteria(opts.objetivos, {
-                                vidrio: v.vidrio, marco: v.marco, persiana: !!v.persiana, ...marca,
-                            });
-                        } else {
-                            cambiarAjuste('ventanas', v);
-                            if (opts.quitarExcepciones) plano.quitaCarpinteriaPropia();
-                            if (opts.cambia === true || opts.cambia === false) {
-                                const todas = Object.values(plano.muros).flatMap(m =>
-                                    (m.huecos || []).filter(h => h.tipo !== 'puerta' && h.uid)
-                                        .map(h => ({ pared: m.id, uid: h.uid })));
-                                plano.ponCarpinteria(todas, marca);
-                            }
-                        }
-                        setVerVentanas(false);
-                    }}
-                    // Cerrar sin contestar NO puede volver a abrirlo en el
-                    // render siguiente: se sella «no lo he contestado, y ya lo
-                    // sé» para que el popup no se convierta en una pared.
-                    onCerrar={() => { setVerVentanas(false);
-                                      if (primeraVez) cambiarAjuste('ventanas_luego', true); }} />
-            )}
-
-            {cuerpoAbierto && (
-                <CuerpoModal cuerpo={cuerpoAbierto} ocupado={cargando}
-                             onCerrar={() => setCuerpoSel(null)}
-                             onQuitar={() => cambiarCuerpo(cuerpoAbierto.id, true)}
-                             onDevolver={() => cambiarCuerpo(cuerpoAbierto.id, false)}
-                             onApartarParedes={() => apartarParedes(cuerpoAbierto.id)} />
-            )}
-
-            {activa === 'administrativos' && (
-                ficha
-                    ? <PanelAdministrativos
-                          datos={ficha} fuente={ficha.fuente}
-                          // En la obra de un certificador externo no hay ficha de
-                          // `clientes` ni de `prescriptores` que corregir: el
-                          // titular es de la obra y el técnico, su perfil (app).
-                          puedeCliente={esStaff && !enExt}
-                          puedeTecnico={!enExt && (esStaff || suFicha)}
-                          obraExt={enExt}
-                          onGuardarCliente={guardarFuente(
-                              'cliente', 'Ficha del cliente actualizada.')}
-                          onGuardarTecnico={guardarFuente(
-                              'tecnico', 'Datos del técnico actualizados.')}
-                          version={versionVista}
-                          terciario={esTerciarioCe3x(tipoInfo.tipo)}
-                          ce3x31Puestos={ajustes.ce3x31 || {}}
-                          onCambiarCe3x31={cambiarCe3x31} />
-                    : <Cargando />)}
+            {activa === 'administrativos' && panelAdministrativos}
 
             {modalTipo}
 
-            {activa === 'generales' && (
-                ficha
-                    ? <PanelGenerales datos={ficha} puestos={ajustes}
-                                      tipoCe3x={tipoInfo}
-                                      onCambiarTipo={() => setVerTipo('cambiar')}
-                                      version={versionVista} onCambiarVersion={cambiarVersion}
-                                      ce3x31Puestos={ajustes.ce3x31 || {}}
-                                      onCambiarCe3x31={cambiarCe3x31}
-                                      retocadas={ajustes.transmitancias || {}}
-                                      onCambiarDato={cambiarAjuste} onCambiarU={cambiarU}
-                                      construcciones={geo?.construcciones}
-                                      onCambiarConstrucciones={cambiarConstrucciones}
-                                      guardandoConstrucciones={guardandoConstrucciones || cargando}
-                                      imagenes={imagenes} traendoImagenes={trayendoImagenes}
-                                      onTraerImagenes={traerImagenes}
-                                      onSustituirImagen={sustituirImagen}
-                                      onQuitarImagen={quitarImagen} />
-                    : <Cargando />)}
+            {activa === 'generales' && panelGenerales}
 
-            {activa === 'instalaciones' && (
-                <PanelInstalaciones {...fase}
-                                    // El PRINCIPAL aunque aún no se pueda escribir
-                                    // (sin potencia, p. ej.): `instalaciones[0]`
-                                    // sería entonces el primer añadido, y la
-                                    // tarjeta «del expediente» enseñaría el termo.
-                                    equipo={ficha?.equipos?.principal
-                                            ?? ficha?.ficha?.instalaciones?.[0]}
-                                    conservados={ficha?.equipos?.conservados || []}
-                                    aires={ficha?.aires || null}
-                                    version={versionInfo.version}
-                                    superficie={superficieDelEdificio}
-                                    ajustes={ajustes[claveInstalacion(fichaFase)] || {}}
-                                    onAjuste={cambiarInstalacion}
-                                    extras={ajustes[claveExtras(fichaFase)] || []}
-                                    onExtra={cambiarEquipoExtra}
-                                    onAnadir={anadirEquipo} onBorrar={borrarEquipo}
-                                    // Solo en un TERCIARIO: ahí la iluminación
-                                    // es una instalación más, por planta.
-                                    iluminacion={esTerciarioCe3x(tipoInfo.tipo) ? {
-                                        datos: ficha?.ficha?.iluminacion,
-                                        ajustes,
-                                        onCambiar: cambiarIluminacion,
-                                        onCambiarNivel: cambiarIluminacionNivel,
-                                    } : null}>
-                    {/* `puedeLeerPlaca`: en un CEE directo no hay `instalacion`
-                        donde escribir lo leído —ese es justo el motivo de que sea
-                        otra tabla—, así que el equipo se teclea. Un botón que da
-                        404 es peor que no tenerlo. */}
-                    <Instalacion equipo={ficha?.ficha?.instalaciones?.[0]} placa={placa}
-                                 fase={fichaFase} leyendo={leyendoPlaca} onLeer={leerPlaca}
-                                 puedeLeerPlaca={!enCeeSuelto && !enOportunidad} />
-                </PanelInstalaciones>)}
+            {activa === 'instalaciones' && panelInstalaciones}
 
-            {activa === 'medidas' && (
-                <PanelMedidas catalogo={ficha?.medidas} elegidas={medidasSel}
-                              onElegir={setMedidasSel} {...fase}
-                              sello={<SelloCex estado={estadoCex[fichaFase]} huella={huellaVista} fase={fichaFase} />}
-                              generica={ajustes.aerotermia_generica === true}
-                              onGenerica={(v) => cambiarAjuste('aerotermia_generica', v ? true : null)}
-                              textos={ajustes.medidas_texto || {}}
-                              onTexto={cambiarTextoMedida}
-                              // Las LIBRES de la receta (las deja el PC) y lo que
-                              // pidió la obra de la app de certificadores.
-                              libres={ajustes.medidas_libres || []}
-                              quitadas={ajustes.medidas_libres_quitadas || []}
-                              onLibres={(vivas, quitadas) => setAjustes(a => {
-                                  const n = { ...a, medidas_libres: vivas, medidas_libres_quitadas: quitadas };
-                                  if (!vivas.length) delete n.medidas_libres;
-                                  if (!quitadas.length) delete n.medidas_libres_quitadas;
-                                  return n;
-                              })}
-                              obra={expediente?.medidas_obra || null}
-                              superficie={superficieDelEdificio}
-                              autoconsumoKwh={ajustes.autoconsumo_kwh ?? null}
-                              onAutoconsumo={(n) => cambiarAjuste('autoconsumo_kwh', n)}
-                              // PVGIS es una ruta interna (`internalOnly`): al
-                              // certificador externo le daría un 403. Sin la
-                              // consulta, el backend la hace al generar.
-                              ubicacionFv={esExterno ? null : ubicacionFv}
-                              onAutoconsumoPvgis={(e) => cambiarAjuste('autoconsumo_pvgis', pvgisParaGuardar(e))} />)}
+            {activa === 'medidas' && panelMedidas}
 
             {activa === 'economico' && <PanelEconomico />}
 
             {activa === 'cex' && (
                 <Ventana titulo="Generar el .cex">
-                    {/* En una OPORTUNIDAD también se genera (decisión del
-                        2026-09-28): va a la carpeta de la oportunidad —que es la
-                        del futuro expediente— con el número de la oportunidad, y
-                        sin técnico, que aún no lo hay. Se dice aquí, al lado del
-                        botón, para que nadie lo tome por el definitivo. */}
-                    {enOportunidad && (
-                        <p className="text-[12px] leading-snug text-sky-200/85">
-                            Es todavía una <b>oportunidad</b>: el .cex sale con su número y
-                            <b> sin los datos del técnico</b> (aún no hay certificador). Al
-                            aceptarla, vuelve a generarlo desde el expediente y el de la
-                            oportunidad pasa solo a OLD.
-                        </p>
-                    )}
-                    {/* Con qué PROGRAMA de CE3X se escribe, al lado del botón: es
-                        lo primero que se ve al abrir el fichero, y equivocarlo
-                        obliga a rehacerlo entero. Sin elegir, se pregunta al pulsar. */}
-                    <TipoAlGenerar tipo={tipoInfo} onCambiar={() => setVerTipo('cambiar')} />
-                    {/* Y con qué VERSIÓN: la 3.1 es la vigente desde el
-                        01/10/2026. Un final se puede hacer con la 3.1 sobre un
-                        inicial de la 2.3: se convierte al copiarlo. */}
-                    <VersionCe3x version={versionVista} onCambiar={cambiarVersion} compacto />
-                    {/* Lo que lleva el .cex que YA está en Drive, y si está al
-                        día con lo que se ve aquí. */}
-                    <SelloCex estado={estadoCex[fichaFase]} huella={huellaVista} fase={fichaFase} />
-                    {/* El visto bueno de BROKERGY a una obra de la app: un clic y
-                        queda listo para firmar (el botón, solo el equipo). */}
-                    {enExt && fichaFase === 'inicial' && (
-                        <VistoBuenoCex vb={estadoCex.inicial?.visto_bueno || null} puedeDar={esStaff}
-                                       onDar={darVistoBueno} enCurso={vistoBuenoEnCurso}
-                                       deshabilitado={!entrada || generando || !huellaVista}
-                                       motivo={!entrada ? 'Señala primero por dónde se entra.'
-                                           : !huellaVista ? 'Cargando lo que se va a generar…' : null}
-                                       resultado={vistoBuenoRes} />
-                    )}
-                    {tocadoCex && (
-                        <div className="rounded-lg border border-amber-400/30 bg-amber-400/[0.06] px-3 py-2.5">
-                            <p className="text-[12px] leading-snug text-amber-200/90">{tocadoCex.texto}</p>
-                            <div className="mt-2 flex flex-wrap gap-2">
-                                <button onClick={() => generarCex(tocadoCex.fase, tocadoCex.respuestas, true)}
-                                        className="rounded-lg bg-amber-400/90 px-3 py-1.5 text-[11px] font-black
-                                                   uppercase tracking-widest text-black hover:brightness-110">
-                                    Generar igualmente
-                                </button>
-                                <button onClick={() => setTocadoCex(null)}
-                                        className="rounded-lg border border-white/15 px-3 py-1.5 text-[11px]
-                                                   font-bold uppercase tracking-widest text-white/60 hover:bg-white/5">
-                                    No, lo dejo
-                                </button>
-                            </div>
-                        </div>
-                    )}
-                    {/* El FINAL no se levanta de cero: se COPIA el inicial y se le
-                        cambia el generador, que es como se hace a mano. Verificado
-                        sobre 26RES060_186 contra el .cex que guardó el certificador
-                        desde CE3X: de los 15 pickles solo cambia el de
-                        instalaciones, y sus 10 campos salen idénticos. */}
-                    <div className="flex flex-wrap items-center gap-3">
-                        <button
-                            onClick={() => pedirGenerar('inicial')}
-                            disabled={!entrada || generando}
-                            className="rounded-xl bg-brand px-5 py-3 text-xs font-black uppercase
-                                       tracking-widest text-black disabled:opacity-40
-                                       disabled:cursor-not-allowed hover:brightness-110">
-                            {generandoFase === 'inicial' ? 'Generando…'
-                                : guardado?.fase === 'inicial' ? '↻ Volver a generar el INICIAL'
-                                : '⚡ Generar el .cex INICIAL'}
-                        </button>
-                        {dosFases && (
-                        <button
-                            onClick={() => pedirGenerar('final')}
-                            disabled={!entrada || generando}
-                            className="rounded-xl border border-brand/50 px-5 py-3 text-xs font-black
-                                       uppercase tracking-widest text-brand disabled:opacity-40
-                                       disabled:cursor-not-allowed hover:bg-brand/10">
-                            {generandoFase === 'final' ? 'Generando…'
-                                : guardado?.fase === 'final' ? '↻ Volver a generar el FINAL'
-                                : '⚡ Generar el .cex FINAL'}
-                        </button>
-                        )}
-                        <span className="max-w-[26rem] text-[11px] leading-snug text-white/40">
-                            {!entrada ? 'Señala primero por dónde se entra.'
-                                : enExt
-                                    ? 'Esta obra es de UN solo certificado: el .cex va a la carpeta '
-                                      + 'de Drive de la obra como «… - CEE_REVISAR.cex», para abrirlo '
-                                      + 'en CE3X y comprobarlo.'
-                                : !dosFases
-                                    ? 'Este encargo es de UN solo certificado: el .cex va a su '
-                                      + 'carpeta «1. CEE» como «… - CEE_REVISAR.cex», para abrirlo '
-                                      + 'en CE3X y comprobarlo.'
-                                    : 'El INICIAL lleva la caldera que se sustituye y va a 1. CEE / CEE '
-                                      + 'INICIAL. El FINAL se hace SOBRE ÉL —se copia y se le cambia el '
-                                      + 'generador por la aerotermia— y va a CEE FINAL.'}
-                        </span>
-                    </div>
-
-                    {guardado && <Guardado g={guardado} />}
-                    {/* Lo que hay que mirar ANTES de generar se mira AQUÍ, en la
-                        ventana del botón: los de la última generación si los hay,
-                        y si no los de la ficha, que dicen lo que va a salir. */}
-                    {avisos?.length > 0
-                        ? <Avisos lista={avisos} />
-                        : ficha?.avisos?.length > 0 && (
-                            <Avisos lista={ficha.avisos}
-                                    titulo="Lo que hay que mirar antes de generar" />)}
+                    {contenidoCex}
                 </Ventana>)}
 
-            {preguntando && (
-                <PreguntasPrevias
-                    preguntas={preguntando.faltan}
-                    onCerrar={() => setPreguntando(null)}
-                    onGenerar={(resp) => generarCex(preguntando.fase, resp)} />
-            )}
-
-            {/* Generar tarda —la ficha, dos imágenes del Catastro, quince
-                pickles y la subida a Drive— y una espera larga delante de una
-                pantalla quieta se lee como que se ha colgado. */}
-            {generando && (
-                <EscribiendoElCex key={generandoFase || 'inicial'}
-                                  expediente={expediente?.numero_expediente}
-                                  fase={generandoFase || 'inicial'} />
-            )}
-
-            {reciénGenerado && (
-                <CexGenerado g={reciénGenerado} avisos={avisos || []}
-                             onCerrar={() => setReciénGenerado(null)}
-                             onVerAvisos={() => ir('cex')}
-                             onRegenerar={(fase) => generarCex(fase || 'inicial')} />
-            )}
+            {modalesGenerar}
         </div>
     );
 }
@@ -2791,7 +3054,7 @@ function AvisoCuerpos({ cuerpos, cobertura = {}, onQuitar, onQuitarTodos, ocupad
             {pendientes.length > 0 && (
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                     <b className="font-bold">
-                        ⚠ {pendientes.length === 1
+                        <Glifo g="⚠" size={13} /> {pendientes.length === 1
                             ? 'Un cuerpo que Catastro no cuenta como vivienda sigue dentro:'
                             : `${pendientes.length} cuerpos que Catastro no cuenta como vivienda siguen dentro:`}
                     </b>
@@ -2806,7 +3069,7 @@ function AvisoCuerpos({ cuerpos, cobertura = {}, onQuitar, onQuitarTodos, ocupad
                 <div className={`flex flex-wrap items-center gap-x-2 gap-y-1.5
                                  ${pendientes.length ? 'mt-1.5 border-t border-white/[0.07] pt-1.5 text-white/55' : ''}`}>
                     <span>
-                        <span className="text-emerald-300/80">✓</span>{' '}
+                        <span className="text-emerald-300/80"><Glifo g="✓" size={13} /></span>{' '}
                         Lo que Catastro no cuenta como vivienda ya está fuera como zona del croquis:{' '}
                         {cubiertos.map((c, i) => (
                             <span key={c.id} data-cobertura={Math.round(cobertura[c.id].fraccion * 100)}
@@ -2814,7 +3077,7 @@ function AvisoCuerpos({ cuerpos, cobertura = {}, onQuitar, onQuitarTodos, ocupad
                                          + 'de su huella en esa planta'}>
                                 {i > 0 && ' · '}
                                 <span className="text-white/75">{String(c.construccion?.uso || 'cuerpo').toLowerCase()}</span>
-                                {' '}→ {cobertura[c.id].zonas.map(u => ETIQUETA_USO_ZONA[u] || u).join(' + ')}
+                                {' '}<Glifo g="→" size={12} /> {cobertura[c.id].zonas.map(u => ETIQUETA_USO_ZONA[u] || u).join(' + ')}
                             </span>
                         ))}.
                     </span>
@@ -2870,7 +3133,7 @@ function BotonPorQue({ abierto, onClick }) {
     return (
         <button type="button" onClick={onClick} aria-expanded={abierto}
                 className="ml-auto text-[11px] text-white/45 underline-offset-2 hover:text-white/80 hover:underline">
-            {abierto ? 'por qué ▾' : 'por qué ▸'}
+            por qué <Glifo g={abierto ? '▾' : '▸'} Icono={abierto ? ChevronDown : ChevronRight} size={12} />
         </button>
     );
 }
@@ -3289,13 +3552,15 @@ function Guardado({ g }) {
     return (
         <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/[0.06] px-4 py-3">
             <p className="text-xs font-bold uppercase tracking-widest text-emerald-300">
-                Guardado en el expediente
+                Guardado en el expediente{g.version?.n ? ` · versión ${g.version.n}` : ''}
             </p>
             <p className="mt-1 text-[13px] text-white/80">
                 <code className="text-white">{g.nombre}</code>
                 <span className="text-white/40"> · {g.carpeta}</span>
-                {g.reemplazado && (
-                    <span className="text-white/40"> · el anterior se ha archivado en OLD</span>
+                {(g.reemplazado || g.archivado) && (
+                    <span className="text-white/40"> · {g.version?.anterior
+                        ? `la versión ${g.version.anterior} se ha archivado en OLD`
+                        : 'el anterior se ha archivado en OLD'}</span>
                 )}
             </p>
             <p className="mt-1 text-[11px] leading-relaxed text-white/45">
@@ -3490,7 +3755,7 @@ function Instalacion({ equipo, placa, leyendo, onLeer, fase = 'inicial',
                             ${equipo
                                 ? 'border-white/10 text-white/45 hover:border-white/30 hover:text-white'
                                 : 'border-brand/50 text-brand hover:bg-brand/10'}`}>
-                        {leyendo ? 'Leyendo la foto…' : '📷 Leer la placa'}
+                        <ConGlifo size={13}>{leyendo ? 'Leyendo la foto…' : '📷 Leer la placa'}</ConGlifo>
                     </button>
                 )}
             </div>

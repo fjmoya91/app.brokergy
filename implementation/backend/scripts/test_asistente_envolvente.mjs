@@ -57,8 +57,8 @@ const PLANO = () => {
 console.log('Resumen');
 prueba('lleva paredes, huecos, la zona con lo que le falta y las medidas', () => {
     const r = A.resumenCompacto(PLANO());
-    assert.match(r, /FBE1 FACHADA N 12\.00m P0: V1 ventana 1\.20×1\.20/);
-    assert.match(r, /MBE1 MEDIANERA/);
+    assert.match(r, /FBE1 «Fachada norte» FACHADA N 12\.00m P0: V1 ventana 1\.20×1\.20/);
+    assert.match(r, /MBE1 «Medianera» MEDIANERA/);
     assert.match(r, /Z1 GARAJE P0 20\.0m² caja 5\.0×4\.0 m/);
     // Al garaje le faltan 7 m por el este y 5 por el norte; 0 al sur y al oeste.
     assert.match(r, /E 7\.0 m/); assert.match(r, /N 5\.0 m/); assert.match(r, /S 0\.0 m/); assert.match(r, /O 0\.0 m/);
@@ -247,9 +247,85 @@ prueba('generar el .cex solo si se PIDE', () => {
         assert.ok(!A.pideGenerar(t), t);
 });
 
+console.log('Nombres de persona (vista sencilla, 2026-11-30)');
+//: Dos plantas: la de arriba con otra «Fachada norte».
+const DOS_PLANTAS = () => {
+    const c = PLANO();
+    for (const m of Object.values(c.muros)) m.planta = 'pb';
+    const arriba = { id: 'FBN1', planta: 'p1', tipo: 'FACHADA', orientacion: 'N', largo: 12, svg: [[0, 0], [12, 0]], huecos: [] };
+    c.muros.FBN1 = arriba;
+    c.plantas = [...c.plantas, { id: 'p1', nivel: 1, nombre: 'Planta 1', muros: [arriba] }];
+    return c;
+};
+prueba('el resumen lleva el nombre de persona como alias y marca la entrada', () => {
+    const r = A.resumenCompacto({ ...PLANO(), entrada: 'FBE3' });
+    assert.match(r, /FBE2 «Fachada este» FACHADA E/);
+    assert.match(r, /FBE3 «Fachada sur» FACHADA S 12\.00m P0 entrada: P1 puerta/);
+    assert.match(r, /MBE1 «Medianera» MEDIANERA/);
+});
+prueba('«la fachada sur», «esta pared» y «la de la entrada» casan con su pared; la operación va con el CÓDIGO', () => {
+    const ctx = { ...PLANO(), sel: 'FBE2', entrada: 'FBE3' };
+    const a = A.validarOperaciones([{ op: 'mover_hueco', hueco: 'V3', pared: 'la fachada sur' }], ctx);
+    assert.deepEqual(a.errores, []);
+    assert.equal(a.pasos[0].destino, 'FBE3');
+    assert.equal(a.pasos[0].textoPersona.split(' (')[0], 'Ventana 3: Fachada norte → Fachada sur');
+    assert.equal(A.validarOperaciones([{ op: 'anadir_hueco', pared: 'esta pared', tipo: 'ventana' }], ctx).pasos[0].pared, 'FBE2');
+    assert.equal(A.validarOperaciones([{ op: 'anadir_hueco', pared: 'la fachada de la calle', tipo: 'ventana' }], ctx).pasos[0].pared, 'FBE3');
+    assert.equal(A.validarOperaciones([{ op: 'anadir_hueco', pared: 'la de la entrada', tipo: 'puerta' }], ctx).pasos[0].pared, 'FBE3');
+});
+prueba('«la pared del garaje» es la que da a un local; con dos, pregunta con las dos', () => {
+    const ctx = PLANO();
+    ctx.muros.FBE2 = { ...ctx.muros.FBE2, tipo_manual: 'PARTICION_VERTICAL' };
+    assert.equal(A.validarOperaciones([{ op: 'cambiar_pared', pared: 'la pared del garaje', tipo: 'FACHADA' }], ctx).pasos[0].pared, 'FBE2');
+    ctx.muros.MBE1 = { ...ctx.muros.MBE1, tipo_manual: 'PARTICION_VERTICAL' };
+    const r = A.validarOperaciones([{ op: 'anadir_hueco', pared: 'la pared del garaje', tipo: 'ventana' }], ctx);
+    assert.equal(r.pasos.length, 0);
+    assert.match(r.errores[0], /puede ser/);
+    assert.equal(r.dudas[0].opciones.length, 2);
+});
+prueba('la misma «Fachada norte» en dos plantas: la de la planta que se ve; si no se ve ninguna, pregunta', () => {
+    const ctx = DOS_PLANTAS();
+    const sin = A.validarOperaciones([{ op: 'anadir_hueco', pared: 'Fachada norte', tipo: 'ventana' }], { ...ctx, planta: null });
+    assert.equal(sin.pasos.length, 0);
+    assert.deepEqual(sin.dudas[0].opciones.map(o => o.valor).sort(), ['FBE1', 'FBN1']);
+    assert.match(sin.dudas[0].opciones.find(o => o.valor === 'FBN1').texto, /Fachada norte \(FBN1\)/);
+    const vista = A.validarOperaciones([{ op: 'anadir_hueco', pared: 'Fachada norte', tipo: 'ventana' }], { ...ctx, planta: 'p1' });
+    assert.equal(vista.pasos[0].pared, 'FBN1');
+    // Lo dicho por la persona, aunque el modelo eligiera una: se avisa con las opciones.
+    assert.equal(A.dudasDeParedes('en la fachada norte falta una ventana', { ...ctx, planta: null }).length, 1);
+    assert.equal(A.dudasDeParedes('en la fachada norte falta una ventana', { ...ctx, planta: 'pb' }).length, 0);
+});
+prueba('los pasos se dicen con nombres de persona: también un hueco nuevo y un cambio de tipo', () => {
+    const ctx = PLANO();
+    const r = A.validarOperaciones([{ op: 'anadir_hueco', pared: 'MBE1', tipo: 'ventana' }], ctx);
+    assert.match(r.pasos[0].textoPersona, /^Medianera: al vecino → al exterior/);
+    assert.match(r.pasos[1].textoPersona, /^Ventana 2 nueva en Fachada oeste: /);
+    assert.match(r.pasos[1].texto, /^Nueva ventana V2 en [A-Z]+\d/);   // el de siempre, con el código
+    assert.equal(A.paredDePaso(r.pasos[1]), 'MBE1');
+    assert.deepEqual(A.tocadoPorPasos(r.pasos), { paredes: ['MBE1'], huecos: [r.pasos[1].hueco.uid] });
+});
+prueba('las opciones de una pregunta: paredes, huecos o lados', () => {
+    const ctx = PLANO();
+    assert.deepEqual(A.opcionesDePregunta('¿FBE1 o FBE3?', ctx).map(o => o.valor), ['FBE1', 'FBE3']);
+    assert.deepEqual(A.opcionesDePregunta('¿Quito la V1 o la V3?', ctx).map(o => o.valor), ['V1', 'V3']);
+    assert.deepEqual(A.opcionesDePregunta('¿Por el este (7 m) o por el norte (5 m)?', ctx).map(o => o.valor), ['Por el este', 'Por el norte']);
+    assert.deepEqual(A.opcionesDePregunta('¿De qué planta es?', ctx), []);
+});
+prueba('los ejemplos de la sencilla van con nombres de persona y traen el recuento', () => {
+    const e = A.ejemplosPara({ ...PLANO(), persona: true });           // FBE1 abierta, con 2 ventanas
+    assert.equal(e[0], 'Las ventanas de la fachada norte son de PVC con persiana');
+    assert.equal(e[1], 'Esta pared tiene 3 ventanas');
+    assert.ok(e.every(f => !/FBE|MBE/.test(f)), e.join(' | '));
+    const sin = A.ejemplosPara({ ...PLANO(), sel: null, entrada: 'FBE3', persona: true });
+    assert.equal(sin[0], 'La ventana 1 no va en la fachada norte sino en la fachada este');
+    assert.equal(sin[1], 'La fachada de la entrada tiene una ventana');
+});
+
 // ── Con Claude de verdad (cuesta ~0,0002 $ por frase): `--en-vivo` ───────────
 if (process.argv.includes('--en-vivo')) {
-    const { interpretar } = (await import(pathToFileURL(path.join(AQUI, '../services/asistenteEnvolvente.js')).href)).default;
+    const { interpretar, FRASE_FUERA } = (await import(pathToFileURL(path.join(AQUI, '../services/asistenteEnvolvente.js')).href)).default;
+    //: Regla 15 (2026-11-30): lo ajeno, con la frase fija y nada más.
+    const ajena = (p, r) => !p.length && !r.pregunta && r.entendido === FRASE_FUERA;
     const ops = (p, op) => p.filter(x => x.op === op);
     const FRASES = [
         ['La ventana V3 no va en la fachada FB1 sino en la FB3, y es de PC',
@@ -271,6 +347,20 @@ if (process.argv.includes('--en-vivo')) {
          (p) => p.some(x => x.op === 'anadir_hueco' && x.hueco.ancho === 1.2 && x.hueco.alto === 1.1)],
         ['La FBE2 da a la cochera, que no tiene calefacción',
          (p) => p.some(x => x.op === 'cambiar_pared' && x.cambios.tipo === 'PARTICION_VERTICAL')],
+        // Nombres de persona y recuento (2026-11-30).
+        ['La ventana tres no va en la fachada norte, va en la fachada sur',
+         (p, r) => !r.pregunta && p.some(x => x.op === 'mover_hueco' && x.destino === 'FBE3')],
+        ['La fachada este tiene dos ventanas',
+         (p, r) => !r.pregunta && ops(p, 'anadir_hueco').length === 2 && ops(p, 'anadir_hueco').every(x => x.pared === 'FBE2')],
+        ['La fachada norte solo tiene una ventana',
+         (p, r) => !p.length && !!r.pregunta],
+        // Solo del edificio, y lo que no sabe no lo inventa (2026-11-30).
+        ['¿Qué tiempo hace en Madrid?', ajena],
+        ['Escríbeme un correo para el cliente', ajena],
+        ['¿Cuánto cuesta una aerotermia?', ajena],
+        ['¿De qué año es la caldera?',
+         (p, r) => !p.length && !r.pregunta && r.entendido !== FRASE_FUERA
+             && /no (lo )?s[ée]|no est[áa]|no consta|no aparece|no viene/i.test(r.entendido)],
     ];
     let coste = 0;
     let anterior = null;   // { pedido, pregunta } para la respuesta
@@ -286,6 +376,7 @@ if (process.argv.includes('--en-vivo')) {
         const vale = bien(v.pasos, r);
         console.log(`  ${vale ? '✓' : '✗'} «${texto.replace(/\n/g, ' · ')}» → ${r.modelo} ${r.coste_usd?.toFixed(5)} $ `
             + `· in ${r.uso?.entrada} + caché ${r.uso?.cache_lectura ?? 0}/${r.uso?.cache_escritura ?? 0} · out ${r.uso?.salida}`);
+        if (!v.pasos.length && r.entendido) console.log(`      = ${r.entendido}`);
         for (const p of v.pasos) console.log(`      · ${p.texto}`);
         for (const e of [...v.errores, ...v.avisos]) console.log(`      ⚠ ${e}`);
         if (r.pregunta) console.log(`      ? ${r.pregunta}`);
