@@ -132,5 +132,27 @@ const sNo = await semillaBonoSocial(bonoLuz(false), 'RES060', { vulnerableOp: fa
 ok(!sNo.via_fm && sNo.subvenciones?.bono_social, 'el No de la oportunidad no siembra el × 1,5 (el Anexo I sí)');
 ok(!(await semillaBonoSocial(null, 'RES080', { vulnerableOp: true })).via_fm, 'RES080: nunca -S');
 
+// 8) Sin ACS, la propuesta lo avisa (30/11/2026: «sin ACS no hay FM», Marwen) — sin nombrar el FM.
+const { acsFaltaParaFm, NOTA_ACS_SIN_FM, lineaAcsSinFm } = await import('../../frontend/src/features/calculator/logic/fmPropuesta.js');
+ok(acsFaltaParaFm({ procede: true, acs: 'supuesto' }) && acsFaltaParaFm({ procede: true, acs: 'sin_scop' }), 'sin ACS en el presupuesto (supuesto / sin SCOP) → se avisa');
+ok(!acsFaltaParaFm({ procede: true, acs: null }) && !acsFaltaParaFm({ procede: false, acs: 'supuesto' }) && !acsFaltaParaFm(null), 'con ACS, o sin FM que ofrecer, no');
+const textosAcs = [NOTA_ACS_SIN_FM, lineaAcsSinFm({ tuteo: true }), lineaAcsSinFm({ tuteo: false })];
+ok(textosAcs.every((s) => /aerotermo/.test(s) && /misma bomba/.test(s) && /podría ser mayor/.test(s)), 'el aviso dice lo de Fran: aerotermo o la misma bomba → la ayuda podría ser mayor');
+ok(textosAcs.every((s) => !/multiplicador|15\/01\/2027|\d+[.,]?\d* ?€/i.test(s)), 'sin nombrar el FM, su fecha ni cifras («Factor M.» apagado = como si no existiese)');
+ok(textosAcs.every((s) => !/\p{Extended_Pictographic}/u.test(s)), 'sin emojis');
+
+// 9) La letra pequeña del IRPF del bono, en todas las propuestas de particular (30/11/2026).
+const { notaIrpfBono } = await import('../../frontend/src/features/calculator/logic/notaIrpfBono.js');
+const part = (caeBonus, irpfCaeAmount = 0) => ({ isParticular: true, caeBonus, irpfCaeAmount });
+let n = notaIrpfBono({ opciones: [{ fin: part(3200) }] });
+ok(n && !n.enTabla && /incremento patrimonial/.test(n.texto) && /unos 608 €/.test(n.texto) && /Con este importe/.test(n.texto), 'toggle apagado: 3.200 € → «unos 608 €»');
+n = notaIrpfBono({ opciones: [{ fin: part(9000), nombre: 'opción 1' }, { fin: part(8000), nombre: 'opción 2' }] });
+ok(n && /unos 1\.770 € en la opción 1 y unos 1\.560 € en la opción 2/.test(n.texto) && /Con estos importes/.test(n.texto), 'dos opciones: una cifra por opción');
+n = notaIrpfBono({ opciones: [{ fin: part(3200, 608) }] });
+ok(n?.enTabla && /ya figura en la tabla/.test(n.texto) && !/608/.test(n.texto), 'toggle encendido: la cifra va en la tabla y la nota solo lo dice');
+ok(notaIrpfBono({ opciones: [{ fin: { isParticular: false, caeBonus: 5000 } }] }) === null, 'empresa: sin nota');
+ok(notaIrpfBono({ opciones: [{ fin: part(5000) }], terciario: true }) === null, 'terciario: sin nota');
+ok(notaIrpfBono({ opciones: [{ fin: part(0) }] }) === null, 'bono 0: sin nota');
+
 console.log(fallos ? `\n${fallos} fallo(s)` : '\n✓ todo correcto');
 process.exit(fallos ? 1 : 0);

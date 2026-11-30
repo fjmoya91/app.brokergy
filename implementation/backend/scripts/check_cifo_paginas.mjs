@@ -34,7 +34,7 @@ const APP_URL = 'https://app.brokergy.es';
 
 // Una aclaración del largo MÁXIMO que admite el popup, con palabras largas para
 // que parta línea donde peor le venga.
-const ACLARACION_LARGA = ('La factura nº FV-2026/000412-A, de fecha 02/03/2026, corresponde a la entrega de material '
+const ACLARACION_LARGA = ('La factura nº FV-2026/000412-A, de fecha 02/04/2026, corresponde a la entrega de material '
     + 'y no supone el inicio de la ejecución de la actuación. La ejecución de la actuación se inicia el 04/05/2026, '
     + 'con posterioridad a la visita del técnico certificador (20/04/2026) y a la firma del certificado de eficiencia '
     + 'energética inicial (22/04/2026). El equipo quedó almacenado por el instalador hasta el comienzo de los trabajos, '
@@ -100,7 +100,9 @@ const base = (numero_expediente = '26RES060_146') => ({
         fecha_inicio_cifo: '2026-05-04', fecha_fin_cifo: '2026-06-18',
         fecha_pruebas_cert_instalacion: '2026-06-18',
         facturas: [
-            { numero_factura: 'FV-2026/000412-A', fecha_factura: '2026-03-02', motivo_no_inicio: 'MATERIAL' },
+            // Después del 22/03/2026: desde el 16/11 la de material ABRE la obra (calcCifo)
+            // y, antes de esa fecha, los casos FM no se podrían generar (no se medirían).
+            { numero_factura: 'FV-2026/000412-A', fecha_factura: '2026-04-02', motivo_no_inicio: 'MATERIAL' },
             { numero_factura: 'F-2026/0413', fecha_factura: '2026-05-04' },
         ],
         fecha_visita_cee_inicial: '2026-04-20', fecha_firma_cee_inicial: '2026-04-22',

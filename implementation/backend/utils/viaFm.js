@@ -203,6 +203,23 @@ function firmadoVigente(subidas, borradorAt) {
     return !borradorAt || !ultima || ultima >= borradorAt;
 }
 
+/**
+ * OFERTA DE MANTENIMIENTO sin decidir (30/11/2026): además del borrador de papel (las
+ * dos casillas en blanco), el panel guarda la versión «ACEPTO» y la «NO ACEPTO» en
+ * `fm_docs.oferta_mantenimiento.variantes`. El cliente ELIGE en su enlace y firma, con
+ * certificado o con el dedo, la que ha elegido. Solo valen si son las del borrador de
+ * AHORA (no anteriores a su `drive_at`) y están las dos: si no, null (se firma la de
+ * papel, como antes).
+ */
+const DECISIONES_MANTENIMIENTO = ['acepta', 'desiste'];
+function variantesVigentes(b) {
+    const v = b?.variantes;
+    if (!v || typeof v !== 'object') return null;
+    const ok = DECISIONES_MANTENIMIENTO.every((k) => (v[k]?.drive_id || v[k]?.drive_link)
+        && (!b.drive_at || String(v[k].drive_at || '') >= String(b.drive_at)));
+    return ok ? v : null;
+}
+
 function generadosParaFirmar(ctx, { quien, fmDocs = {}, uploads = {} } = {}) {
     if (!ctx?.activa) return [];
     return documentosFm(ctx)
@@ -214,6 +231,8 @@ function generadosParaFirmar(ctx, { quien, fmDocs = {}, uploads = {} } = {}) {
                 genera: d.genera, slot: meta.slot, label: d.label, corto: meta.corto, fichero: meta.fichero,
                 drive_link: b.drive_link || null, drive_id: b.drive_id || null, drive_at: b.drive_at || null,
                 firmado: firmadoVigente(uploads[meta.slot], b.drive_at), signed_at: b.signed_at || null,
+                // El cliente elige ACEPTO / NO ACEPTO antes de firmar en digital.
+                variantes: variantesVigentes(b),
             };
         })
         .filter((d) => d.drive_link || d.drive_id);
@@ -390,7 +409,7 @@ function documentosFm(ctx) {
     }
     if (ctx.tipologia.clase !== 'bloque') {
         const curva = d.vivienda_habitual === 'curva';
-        add({ punto: '4', key: 'FM_VIVIENDA_HABITUAL', slot: 'FM_VIVIENDA_HABITUAL', quien: 'cliente',
+        add({ punto: '4', key: 'FM_VIVIENDA_HABITUAL', slot: 'FM_VIVIENDA_HABITUAL', quien: 'cliente', fase: 'ANTES',
             label: curva ? 'Vivienda habitual: curva de consumo horario de la distribuidora' : 'Vivienda habitual: facturas de luz del 1/11 al 31/3 del invierno anterior',
             help: curva
                 ? 'El archivo de la curva de consumo horario, firmado digitalmente por la distribuidora eléctrica.'
@@ -467,7 +486,7 @@ function documentosFm080(ctx) {
         label: 'Anexo A (declaración de ayudas)', help: 'La ficha dice «anexo I» (errata): es el Anexo A. El «Anexo I» de Documentos se genera ya como Anexo A en la vía FM y se firma en el mismo enlace que el Convenio.' });
     if (ctx.tipologia.clase !== 'bloque') {
         const curva = d.vivienda_habitual === 'curva';
-        add({ punto: '3', key: 'FM_VIVIENDA_HABITUAL', slot: 'FM_VIVIENDA_HABITUAL', quien: 'cliente',
+        add({ punto: '3', key: 'FM_VIVIENDA_HABITUAL', slot: 'FM_VIVIENDA_HABITUAL', quien: 'cliente', fase: 'ANTES',
             label: curva ? 'Vivienda habitual: curva de consumo horario de la distribuidora' : 'Vivienda habitual: facturas de luz del 1/11 al 31/3 del invierno anterior',
             help: curva
                 ? 'El archivo de la curva de consumo horario, firmado digitalmente por la distribuidora eléctrica.'
@@ -501,7 +520,10 @@ function documentosFm080(ctx) {
 function slotsFm(ctx) {
     return documentosFm(ctx).filter((x) => x.slot).map((x) => ({
         key: x.slot,
-        fase: 'DESPUES',
+        // DESPUÉS de la obra, salvo lo que el cliente ya tiene en la mano y se le
+        // pide en la PRIMERA petición de documentación: las facturas de la luz del
+        // invierno anterior (vivienda habitual, `fase: 'ANTES'`; Fran, 30/11/2026).
+        fase: x.fase || 'DESPUES',
         // Lo del instalador, como el certificado RITE: no obligatorio PARA EL
         // CLIENTE. Que la ficha lo pide lo dice el panel de la vía FM (`documentosFm`).
         required: x.aportaInstalador ? false : x.required !== false,
@@ -562,4 +584,6 @@ module.exports = {
     CASILLAS_ANEXO_B,
     generadosParaFirmar,
     firmadoVigente,
+    DECISIONES_MANTENIMIENTO,
+    variantesVigentes,
 };

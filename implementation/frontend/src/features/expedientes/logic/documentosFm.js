@@ -314,14 +314,17 @@ export function buildInformadoFgHtml(expediente, ctx = {}, datos = null) {
  * o el desistimiento por parte del propietario, por un período de al menos 2
  * años desde la fecha de puesta en servicio». La EMITE la empresa habilitada (la
  * misma que firma el RITE) y la FIRMA el propietario, marcando una de las dos
- * casillas. La casilla se decide en el panel (`via_fm.mantenimiento`): firmando
- * en digital no se puede marcar nada; sin decidir, las dos van en blanco y solo
- * vale firmada en papel. El importe, si se sabe (`mantenimiento_importe`).
+ * casillas. La casilla se decide en el panel (`via_fm.mantenimiento`); sin decidir,
+ * las dos van en blanco para el papel y el panel genera además las dos versiones
+ * marcadas (`opts.decision`), para que el cliente ELIJA en su enlace antes de
+ * firmar con certificado o con el dedo (Fran, 30/11/2026: «si es con firma
+ * digital, que sea una pregunta más del formulario»). El importe, si se sabe.
  */
-export function buildOfertaMantenimientoHtml(expediente, ctx = {}, datos = null) {
+export function buildOfertaMantenimientoHtml(expediente, ctx = {}, datos = null, opts = {}) {
     const D = datosDocumentoFm(expediente, ctx, datos);
     const E = D.empresa;
-    const decision = D.via.mantenimiento || null;   // 'acepta' | 'desiste' | null
+    // 'acepta' | 'desiste' | null — la versión marcada manda sobre la del panel.
+    const decision = opts.decision !== undefined ? opts.decision : (D.via.mantenimiento || null);
     const importe = String(D.via.mantenimiento_importe || '').trim();
     const cuerpo = `
     <div class="fm-titulo">Oferta de contrato de mantenimiento<br>de la instalación térmica</div>
@@ -340,10 +343,11 @@ export function buildOfertaMantenimientoHtml(expediente, ctx = {}, datos = null)
     </table>
     <div class="fm-sec">3. Oferta</div>
     <p class="fm-p">${val(E.nombre)} ofrece al propietario el <b>mantenimiento de la nueva instalación térmica</b>, con las operaciones y la periodicidad del programa de mantenimiento preventivo que establece el Reglamento de Instalaciones Térmicas en los Edificios (RITE, IT 3) para una instalación de sus características, <b>durante un período de al menos 2 años desde la fecha de su puesta en servicio</b>.</p>
-    <p class="fm-p">Importe: <b>${importe ? esc(importe) : '................ €/año'}</b>${importe ? '' : ' (IVA incluido)'}.</p>
+    <p class="fm-p">Incluye, como mínimo, <b>una revisión anual</b> de la bomba de calor y de la instalación (circuitos, filtros, purgado, regulación y, en su caso, el depósito de ACS), anotada en su registro de mantenimiento.</p>
+    <p class="fm-p">Importe: <b>${importe ? esc(importe) : '................ €/año'}</b>${importe ? '' : ' (IVA incluido)'}. Aceptarla es <b>voluntario</b>: el propietario puede rehusarla.</p>
     <div class="fm-sec">4. Decisión del propietario (márquese una)</div>
-    <div class="fm-check"><div class="fm-box">${cb(decision === 'acepta')}</div><span><b>ACEPTA</b> la presente oferta de contrato de mantenimiento.</span></div>
-    <div class="fm-check"><div class="fm-box">${cb(decision === 'desiste')}</div><span><b>DESISTE</b> de la presente oferta: no contrata el mantenimiento ofrecido.</span></div>
+    <div class="fm-check"><div class="fm-box">${cb(decision === 'acepta')}</div><span><b>ACEPTO</b> la presente oferta de contrato de mantenimiento.</span></div>
+    <div class="fm-check"><div class="fm-box">${cb(decision === 'desiste')}</div><span><b>NO ACEPTO</b> la presente oferta: desisto de contratar el mantenimiento ofrecido.</span></div>
     <p class="fm-p" style="margin-top:10px">Y para que así conste, firma la presente en <b>${val(D.titular.municipioFirma)}</b>, a <b>${esc(D.fecha)}</b>.</p>`;
     return documento([pagina({ cab: cabecera(D, 'Oferta de mantenimiento · punto 8'), cuerpo, firma: firmaTitular(D, '(Firma de aceptación o desistimiento del propietario)'), pie: pieDe(D, 1, 1) })], `${D.numero} - Oferta mantenimiento`);
 }
@@ -416,7 +420,7 @@ export function avisosDocumentoFm(genera, expediente, ctx = {}, datos = null) {
     if (genera === 'declaracion_instalador' && !ctx.tipologia?.clase) a.push('No hay tipología: elige la del edificio arriba.');
     if (genera === 'informado_fg' && !ctx.letraFg) a.push('No se conoce la letra del CEE: el documento dirá «F o G».');
     if (genera === 'oferta_mantenimiento') {
-        if (!D.via.mantenimiento) a.push('Sin decidir si acepta o desiste: las dos casillas irán en blanco y solo vale firmada en papel.');
+        if (!D.via.mantenimiento) a.push('Sin decidir: sale en blanco para el papel y, además, marcada de las dos formas; el cliente elige en su enlace antes de firmar con certificado o con el dedo.');
         if (!String(D.via.mantenimiento_importe || '').trim()) a.push('Sin importe: queda una línea para completarlo a mano.');
     }
     if (genera === 'anexo_b' && !D.via.anexo_b_casilla) a.push('Sin casilla marcada: solo vale firmado en papel, marcándola a mano.');

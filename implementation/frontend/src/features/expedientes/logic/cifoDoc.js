@@ -703,6 +703,22 @@ function derivaFm({ exp, fmRes, tieneAcs, temporadaCal, zoneStr, climaScopCal, e
     if (!climaAjustado && temp.startsWith('medio') && String(zoneStr).toUpperCase() !== 'E1') {
         avisos.push(`El SCOP de calefacción declarado es el de clima MEDIO (el fabricante no publica el cálido) y la zona ${zoneStr} es cálida para la ficha FM (Anexo I). Es conservador en una sustitución, pero la ficha FM no repite el «al menos medio» de la vigente.`);
     }
+    // ACS con INTERACUMULADOR → SCOP_dhw por el COP (criterio del verificador, Marwen,
+    // 30/11/2026: «si se hace con un interacumulador, se debe calcular con el COP; con
+    // un aerotermo, con el SCOP»). El tipo «Acumulador» de la instalación ya va por el
+    // COP (`metodo_scop: 'independiente'`). Lo que se escapa es la MISMA bomba de
+    // calefacción declarada como equipo de ACS con el SCOP_dhw de su ficha: eso solo
+    // vale si el depósito viene EN CONJUNTO con ella, y el expediente no lo sabe. Con
+    // «Dep. Conjunto (Anexo IV)» ya está DECLARADO que viene en conjunto: no se avisa.
+    const instFm = exp.instalacion || {};
+    const acsNodo = instFm.aerotermia_acs || {};
+    const metodoAcsFm = acsNodo.metodo_scop || 'ficha';
+    const acsEsAcumulador = acsNodo.es_acumulador === true || acsNodo.tipo_equipo_nuevo === 'acumulador';
+    const acsMismaBomba = instFm.misma_aerotermia_acs === true
+        || (!!acsNodo.aerotermia_db_id && acsNodo.aerotermia_db_id === instFm.aerotermia_cal?.aerotermia_db_id);
+    if (tieneAcs && !acsEsAcumulador && acsMismaBomba && metodoAcsFm === 'ficha') {
+        avisos.push(`El ACS lo da la misma bomba de calefacción y su SCOP_dhw va por la ficha del fabricante. Si el depósito es un INTERACUMULADOR que no viene en conjunto con la bomba, por la FM va por el COP (COP_nominal × FP × FC, ${out.ordenCop} del Anexo I de la ficha; criterio del verificador del 30/11/2026): en Instalación → ACS elige «Acumulador» o el método «Dep. Independiente». Si viene en conjunto, está bien así.`);
+    }
     // La tipología la DECLARA el instalador (punto 1, que la app genera con la de la
     // pestaña «Vía FM»); el f_M sale de la de la simulación. Si no son la misma, dos
     // papeles del expediente se contradicen.

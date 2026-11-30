@@ -146,7 +146,9 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
         if (info?.anexo_cesion_disponible) lista.push({ which: 'cesion', label: 'Convenio de Cesión de Ahorros', corto: 'Cesión de Ahorros', boxDe: (i) => cajaConvenioCedente(i), fichero: `${info.numero_expediente} - Anexo Cesion_fdo.pdf`, campo: 'anexo_cesion' });
         if (info?.anexo_i_disponible) lista.push({ which: 'anexo_i', label: `${nombreAnexo} · Declaración Responsable`, corto: nombreAnexo, boxDe: (i) => anexoISignBoxCedente(i, nCed), fichero: `${info.numero_expediente} - ${nombreAnexo}_fdo.pdf`, campo: 'anexo_i' });
         for (const d of (Array.isArray(fmFirmar) ? fmFirmar : [])) {
-            lista.push({ which: d.key, label: d.label, corto: d.corto, boxDe: () => cajaFirmaFmPt(1), fichero: `${info.numero_expediente} - ${d.corto}_fdo.pdf`, campo: `fm_${d.key}`, firmantes: 1, fm: true });
+            // `decision`: la oferta de mantenimiento, en la versión con la casilla que
+            // el cliente ha marcado en la página (`?decision=`, 30/11/2026).
+            lista.push({ which: d.key, label: d.label, corto: d.corto, boxDe: () => cajaFirmaFmPt(1), fichero: `${info.numero_expediente} - ${d.corto}_fdo.pdf`, campo: `fm_${d.key}`, firmantes: 1, fm: true, q: d.decision ? `?decision=${d.decision}` : '' });
         }
         return lista;
     }, [info?.anexo_cesion_disponible, info?.anexo_i_disponible, info?.numero_expediente, nCed, nombreAnexo, fmFirmar]);
@@ -221,7 +223,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
         if (!d) return;
         setCargando(true); setError(null); setLeido(false);
         try {
-            const { data } = await axios.get(`${apiUrl}/anexos-upload/${expedienteId}/descargar/${d.which}`, { responseType: 'arraybuffer' });
+            const { data } = await axios.get(`${apiUrl}/anexos-upload/${expedienteId}/descargar/${d.which}${d.q || ''}`, { responseType: 'arraybuffer' });
             pdfRef.current = data;
             // Se abre aquí, donde el cliente ya está esperando, y no al firmar:
             // al pulsar "Firmar" la hoja tiene que salir al instante.
@@ -308,6 +310,10 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
                 if (f) form.append(d.campo, f.blob, f.nombre);
             }
             form.append('cesion_firma', 'manuscrita');
+            // Lo que marcó en la oferta de mantenimiento (la versión que ha firmado).
+            if (info?.mantenimiento_decision && docs.some(d => d.q && firmados[d.which])) {
+                form.append('mantenimiento_decision', info.mantenimiento_decision);
+            }
             // Deja constancia de que la firma se trazó AQUÍ, sobre el borrador que
             // servimos, y no es el escaneo de un papel que anduvo por ahí.
             form.append('firma_origen', 'asistente');
@@ -427,7 +433,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
                 <LectorDocumento
                     buffer={buffer}
                     titulo={doc.label}
-                    urlDescarga={`${apiUrl}/anexos-upload/${expedienteId}/descargar/${doc.which}`}
+                    urlDescarga={`${apiUrl}/anexos-upload/${expedienteId}/descargar/${doc.which}${doc.q || ''}`}
                     onLeido={() => setLeido(true)}
                     onCerrar={() => setPaso(idx > 0 ? 'revisar' : 'preparar')}
                     pie={<>

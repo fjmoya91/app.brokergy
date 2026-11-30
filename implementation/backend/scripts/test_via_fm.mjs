@@ -175,8 +175,19 @@ ok(vul.find((d) => d.key === 'FM_VULN_TITULO').label.includes('arrendamiento'), 
 const vulB = back.documentosFm(ctx('26RES060FM_9', { vulnerable: true, centralizado_mixto: true }, { inputs: { tipoInmueble: 'bloque' } }));
 ok(claves(vulB).includes('FM_VULN_CERT_PRESIDENTE') && !claves(vulB).includes('FM_VULN_COMPROMISO'), 'centralizado con pisos de otros: el certificado del presidente');
 const slots = back.slotsFm(ctx('26RES060FM_9', {}, { zona: 'D3' }));
-ok(slots.every((x) => x.fase === 'DESPUES' && x.viaFm) && slots.filter((x) => x.aportaInstalador).every((x) => x.required === false && x.optionalAlways),
+ok(slots.every((x) => x.fase === (x.key === 'FM_VIVIENDA_HABITUAL' ? 'ANTES' : 'DESPUES') && x.viaFm) && slots.filter((x) => x.aportaInstalador).every((x) => x.required === false && x.optionalAlways),
     'en el gestor: fase DESPUÉS, y lo del instalador no se le reclama al cliente');
+ok(slots.find((x) => x.key === 'FM_VIVIENDA_HABITUAL')?.fase === 'ANTES',
+    'las facturas de la luz del invierno anterior se piden en la PRIMERA petición (fase ANTES, 30/11/2026)');
+// Oferta de mantenimiento: las versiones marcadas valen si están las dos y son del borrador de ahora.
+{
+    const at = '2026-11-30T10:00:00.000Z', luego = '2026-11-30T10:00:05.000Z', antes = '2026-11-29T10:00:00.000Z';
+    const v = (a, d) => ({ acepta: { drive_id: 'A', drive_at: a }, desiste: { drive_id: 'D', drive_at: d } });
+    ok(back.variantesVigentes({ drive_at: at, variantes: v(luego, luego) }) != null, 'mantenimiento: las dos marcadas, posteriores al borrador → el cliente elige');
+    ok(back.variantesVigentes({ drive_at: at, variantes: v(antes, luego) }) == null, 'una marcada anterior al borrador de papel → no vale');
+    ok(back.variantesVigentes({ drive_at: at, variantes: { acepta: v(luego, luego).acepta } }) == null, 'falta una de las dos → no vale');
+    ok(back.variantesVigentes({ drive_at: at, variantes: null }) == null, 'sin marcadas (decidida en el panel) → no se pregunta');
+}
 ok(slots.every((x) => back.SLOTS_FM.includes(x.key)), 'todas las claves de slot están en SLOTS_FM');
 
 console.log('\n— Los documentos que GENERA la app (Anexo A, declaración, F/G, mantenimiento, Anexo B) —');
@@ -248,7 +259,13 @@ console.log('\n— Los documentos que GENERA la app (Anexo A, declaración, F/G,
         ok(hojas(h) === 1 && h.includes('26RES060FM_9'), `${g}: una hoja, con el nº de expediente`);
     }
     const avis = docFm.avisosDocumentoFm('oferta_mantenimiento', expFm, cxF, {});
-    ok(avis.some((t) => /acepta o desiste/.test(t)) && avis.some((t) => /Sin importe/.test(t)), 'sin decidir el mantenimiento ni el importe, el panel lo avisa');
+    ok(avis.some((t) => /el cliente elige en su enlace/.test(t)) && avis.some((t) => /Sin importe/.test(t)), 'sin decidir el mantenimiento ni el importe, el panel lo avisa (y que el cliente elige al firmar)');
+    // Las versiones marcadas (las que el cliente elige en su enlace) llevan su casilla y una sola.
+    const marca = (d) => docFm.buildOfertaMantenimientoHtml(expFm, cxF, {}, { decision: d });
+    const enBlanco = docFm.buildOfertaMantenimientoHtml(expFm, cxF, {});
+    ok(hojas(marca('acepta')) === 1 && hojas(marca('desiste')) === 1, 'oferta de mantenimiento marcada: una hoja cada versión');
+    ok(marca('acepta') !== enBlanco && marca('desiste') !== enBlanco && marca('acepta') !== marca('desiste'), 'las dos versiones marcadas difieren entre sí y del papel en blanco');
+    ok(/voluntario/.test(enBlanco) && /NO ACEPTO/.test(enBlanco) && /revisi[oó]n anual/.test(enBlanco), 'la oferta dice que es voluntaria, trae ACEPTO / NO ACEPTO y la revisión anual');
     const avis2 = docFm.avisosDocumentoFm('oferta_mantenimiento', expFm, cxF, { mantenimiento: 'desiste', mantenimiento_importe: '150 €' });
     ok(!avis2.some((t) => /acepta o desiste|Sin importe/.test(t)), 'decidido y con importe, ya no');
 }

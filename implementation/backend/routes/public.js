@@ -3560,7 +3560,7 @@ router.get('/anexos-upload/:expedienteId', async (req, res) => {
         let fmDocs = [];
         try {
             fmDocs = (await fmParaFirmar(expedienteId, 'cliente')).docs
-                .map(d => ({ key: d.genera, label: d.label, corto: d.corto, firmado: d.firmado }));
+                .map(d => ({ key: d.genera, label: d.label, corto: d.corto, firmado: d.firmado, elige: !!d.variantes }));
         } catch (e) { console.warn('[anexos-upload info] vía FM:', e.message); }
         res.json({
             numero_expediente: exp.numero_expediente,
@@ -4090,6 +4090,9 @@ router.post('/anexos-upload/:expedienteId',
             // el escaneo de un papel, como hasta ahora. No cambia el documento,
             // pero es lo que después nadie puede reconstruir mirando el PDF.
             const firmaOrigen = (req.body?.firma_origen || '').toLowerCase() === 'asistente' ? 'asistente' : null;
+            // Oferta de mantenimiento firmada en digital: lo que el cliente ELIGIÓ
+            // (la versión marcada que ha firmado). En papel no viene: lo marca a mano.
+            const decisionMant = ['acepta', 'desiste'].includes(String(req.body?.mantenimiento_decision || '')) ? String(req.body.mantenimiento_decision) : null;
             const anexoIFile   = req.files?.anexo_i?.[0] || null;
             const cesionFile   = req.files?.anexo_cesion?.[0] || null;
             const dniFrontFile = req.files?.dni_frontal?.[0] || null;
@@ -4192,8 +4195,9 @@ router.post('/anexos-upload/:expedienteId',
                         exp: { ...fm.exp, fm_docs: docUpdate.fm_docs || fm.exp.fm_docs }, op: fm.op, doc: d,
                         buffer: await toPdfBuffer(file), subidoPor: 'cliente', sellar: false,
                     });
-                    docUpdate.fm_docs = { ...(docUpdate.fm_docs || {}), [genera]: { ...entrada, ...(firmaOrigen ? { firma_origen: firmaOrigen } : {}) } };
-                    recibido.push(`${d.corto} firmado`);
+                    const eligio = genera === 'oferta_mantenimiento' && d.variantes && decisionMant ? decisionMant : null;
+                    docUpdate.fm_docs = { ...(docUpdate.fm_docs || {}), [genera]: { ...entrada, ...(firmaOrigen ? { firma_origen: firmaOrigen } : {}), decision_cliente: eligio } };
+                    recibido.push(eligio ? `${d.corto} firmada (${eligio === 'acepta' ? 'la acepta' : 'no la acepta'})` : `${d.corto} firmado`);
                 }
             }
 
@@ -4363,7 +4367,12 @@ router.get('/anexos-upload/:expedienteId/descargar/:doc', async (req, res) => {
         if (CAMPOS_FM_CLIENTE.includes(doc)) {
             const fm = await fmParaFirmar(expedienteId, 'cliente');
             const f = fm.docs.find(x => x.genera === doc);
-            const fid = f?.drive_id || (String(f?.drive_link || '').match(/[-\w]{25,}/) || [])[0];
+            // Oferta de mantenimiento: la versión MARCADA que ha elegido el cliente
+            // (`?decision=acepta|desiste`); sin elegir, la de papel.
+            const decision = String(req.query.decision || '');
+            const v = f?.variantes && ['acepta', 'desiste'].includes(decision) ? f.variantes[decision] : null;
+            const fid = v ? (v.drive_id || (String(v.drive_link || '').match(/[-\w]{25,}/) || [])[0])
+                : (f?.drive_id || (String(f?.drive_link || '').match(/[-\w]{25,}/) || [])[0]);
             if (!fid) return res.status(404).json({ error: 'Documento no disponible' });
             const buf = await require('../services/driveService').getFileContent(fid);
             if (!buf || !buf.length) return res.status(404).json({ error: 'No se pudo obtener el documento' });

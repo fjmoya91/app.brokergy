@@ -175,7 +175,11 @@ RES080_FM va al precio RES080. Pruebas: `test_via_fm.mjs`.
 Fuente única: `documentosFm` / `slotsFm` en [utils/viaFm.js](implementation/backend/utils/viaFm.js).
 Lo que se SUBE entra en el gestor de documentación como apartado de la fase DESPUÉS (`alcance.fm` en
 `docsAlcance.js` → `buildDocChecklist`), con su lenguaje de casa para el enlace del cliente
-(`LABEL_CLIENTE_FM`). Lo que ya cubre otro documento del expediente no se pide dos veces: el panel
+(`LABEL_CLIENTE_FM`). **Salvo las facturas de la luz** (`FM_VIVIENDA_HABITUAL`, vivienda habitual):
+van en la fase **ANTES**, para que se pidan en la PRIMERA petición de documentación junto al DNI y la
+referencia catastral (Fran, 30/11/2026: el invierno que cuentan es el anterior a la obra y el cliente
+ya las tiene; esperar al final de la obra solo retrasa). Cada documento puede llevar su `fase` en
+`documentosFm`; sin ella, DESPUÉS. Lo que ya cubre otro documento del expediente no se pide dos veces: el panel
 dice su estado.
 
 | Punto | Documento | Cómo | Cuándo |
@@ -259,7 +263,27 @@ no se borra. El panel pide confirmación antes de regenerar uno firmado.
 
 Los datos que solo piden estos documentos se rellenan en la sección 2 del panel (`via_fm`, ver «Los
 datos de la vía»):
-- **oferta de mantenimiento**: la casilla acepta / desiste. Sin elegir, salen las dos en blanco y solo vale firmada en papel. El importe no es obligatorio: sin él queda una línea para escribirlo a mano.
+- **oferta de mantenimiento**: la casilla acepta / desiste. El importe no es obligatorio: sin él queda una línea para escribirlo a mano. Sin elegir (lo normal), ver la regla de abajo.
+
+**REGLA — la oferta de mantenimiento sin decidir la ELIGE el cliente en su enlace** (Fran, 30/11/2026:
+«un contrato de mantenimiento tipo muy sencillote […] que al cliente le dé la opción de rehusarlo […] con
+el nombre de la empresa que instala y la firma del cliente como un acepto o no acepto, relleno como el
+resto de anexos. Si es manual, con firma manual. Si es con firma digital, que sea una pregunta más del
+formulario»). El documento es la OFERTA que pide el punto 8 de la ficha, en primera persona: empresa
+habilitada (razón social, NIF, nº RITE), propietario e instalación, una revisión anual como mínimo, el
+importe, «aceptarla es voluntario» y las casillas **ACEPTO** / **NO ACEPTO**. Con la casilla sin decidir
+en el panel, «Generar» guarda TRES PDF en «6. ANEXOS CAE»:
+- `… - Oferta mantenimiento.pdf`, con las dos casillas en blanco, para el papel (el cliente la marca a mano);
+- `… - Oferta mantenimiento - ACEPTO.pdf` y `… - NO ACEPTO.pdf`, en `fm_docs.oferta_mantenimiento.variantes`
+  (no tocan su `drive_at`, del que cuelga si lo firmado vale).
+
+En `/firmar-anexos`, antes de «¿Cómo quieres firmar?», una tarjeta pregunta «Lo acepto / No lo acepto».
+Con certificado o con el dedo es obligatoria, y se firma la versión marcada (`descargar/oferta_mantenimiento?decision=…`).
+Al subir, el backend apunta lo elegido en `fm_docs.oferta_mantenimiento.decision_cliente` y el panel lo
+enseña («El cliente ha marcado: ACEPTO»). En papel baja la de las casillas en blanco. Las versiones
+marcadas solo valen si son del borrador de AHORA (`variantesVigentes`, utils/viaFm.js): regenerar la de
+papel las borra y el panel las vuelve a pedir detrás. Con la casilla decidida en el panel, un solo PDF,
+como antes. Lo elegido no se escribe en `via_fm` (el panel reescribe ese objeto entero).
 - **Anexo B**: la casilla (`renta` | `severo` | `no_fn`) y, si el vulnerable no es el titular, sus datos.
 
 Lo que falta no bloquea la generación: `avisosDocumentoFm` lo dice debajo de cada documento:
@@ -356,8 +380,23 @@ enseñan el modal en rojo, «Generar» en Documentación y `buildValidation` en 
 - zona sin clima cálido admitido, η por defecto, ahorro ≤ 0;
 - `via_fm.tipologia` distinta de la de la cifra.
 
-Son **avisos** (ámbar): la D_cal del CEE INICIAL (cárgate el final si ya está) y el SCOP medio en zona
-cálida sin el cálido en el catálogo.
+Son **avisos** (ámbar): la D_cal del CEE INICIAL (cárgate el final si ya está), el SCOP medio en zona
+cálida sin el cálido en el catálogo y el del interacumulador (abajo).
+
+**REGLA — interacumulador → SCOP_dhw por el COP; aerotermo → su SCOP** (criterio del verificador, Marwen,
+reunión del 30/11/2026, contado por Fran: «si se hace con un interacumulador, se debe calcular con el COP.
+Si se hace con un aerotermo, con el SCOP, como veníamos haciendo hasta ahora, pero con la nueva
+fórmula»). La fórmula ya era la FM (arriba); lo nuevo es qué método del Anexo I vale para el ACS:
+- el tipo **«Acumulador»** de Instalación → ACS (la bomba de calefacción calienta un depósito aparte) ya
+  va por el COP: `metodo_scop: 'independiente'`, `SCOP_dhw = COP_nominal × FP × FC`;
+- un **aerotermo** (bomba de ACS propia, otro modelo) sigue con el SCOP de su ficha o el η_wh de su
+  EPREL, como siempre;
+- lo que se escapaba: la **misma bomba** de calefacción declarada como equipo de ACS con el SCOP_dhw de su
+  ficha (`'ficha'`) o del EPREL (`'conjunto'`). Solo vale si el depósito viene EN CONJUNTO con ella, y el
+  expediente no lo sabe con seguridad (el catálogo lo dice en `deposito_acs_incluido`, pero el nodo no lo
+  arrastra). `derivaFm` (cifoDoc.js) lo AVISA: «si es un interacumulador que no viene en conjunto, por
+  la FM va por el COP: elige “Acumulador” o “Dep. Independiente”». Aviso y no bloqueo porque un conjunto
+  (depósito integrado) está bien declarado así.
 
 **Un número vigente sale EXACTAMENTE igual**: comparado el HTML de 30 casos antes y después, idéntico.
 Los `26RES080FM_N` no pasan por este CIFO: van por el Certificado RES080 (`res080Doc`).
@@ -382,6 +421,10 @@ Dudas abiertas para Fran:
 «previo»). Comprueba que las facturas lo cubran **sin huecos** (los dice con fechas), **un solo CUPS**,
 la dirección **igual que la catastral** y **más de 75 kWh/mes** de media, prorrateando los días de cada
 factura que caen dentro. Lo que no se puede saber (una factura sin kWh) se DICE: no se da por bueno.
+Se piden ya en la primera petición de documentación (fase ANTES del gestor, 30/11/2026), al CLIENTE
+(fase ANTES → `ownerDefault` CLIENTE; en DESPUÉS, con instalador, se le habría asignado a él), con el
+rótulo de casa «Las facturas de la luz del invierno pasado» («todas las del 1 de noviembre al 31 de
+marzo»). No frenan el encargo del CEE: el material del CEE lo decide `materialCee`, que no las mira.
 
 ### Las facturas (punto 6)
 
