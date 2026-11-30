@@ -124,7 +124,7 @@ ok(C.plazoDesde(new Date('2026-11-14T02:00:00Z')).toISOString() === '2026-11-14T
     ok(prompt.includes('{ENLACE_SUBIR}') && !prompt.includes(URL_SUBIR), 'el prompt lleva la marca, no la URL');
     ok(enlaces['{ENLACE_SUBIR}'] === URL_SUBIR, 'el mapa de marcas sale con la URL real');
     ok(!dossier.pendientes.some(p => p.clave === 'factura'), 'lo que acaba de llegar no se vuelve a pedir');
-    ok(prompt.includes('TU TAREA AHORA') && prompt.includes('SEIS LÍNEAS'), 'la tarea de Fran va al final, con el tope de líneas');
+    ok(prompt.includes('TU TAREA AHORA') && prompt.includes('CINCO LÍNEAS'), 'la tarea de Fran va al final, con el tope de líneas');
     ok(prompt.includes('Ahí va la factura'), 'el prompt lleva la conversación');
 }
 

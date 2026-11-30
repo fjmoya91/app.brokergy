@@ -486,7 +486,9 @@ const paraFila = (items) => (items || []).map(({ msg, t, obra, tipo, que, slot, 
  * @returns {Map<string, object[]>} obra → items
  */
 const PARA_COLOCAR_TIPOS = new Set(['FOTO_OBRA', 'FOTO_PLACA', 'PLANO_CROQUIS', 'OTRO_DOCUMENTO', 'CAPTURA_CATASTRO']);
-const PARA_COLOCAR_MOTIVO = /repartidor no sabe|no está claro el apartado|no lo guardo solo|no es un apartado de esa obra/i;
+// «Fuera del tope» también (26/11/2026): de los 51 adjuntos que seguían de verdad sin colocar del 22
+// al 26/11, 12 eran fotos de una obra existente que no entraron por el tope de lo que se guarda solo.
+const PARA_COLOCAR_MOTIVO = /repartidor no sabe|no está claro el apartado|no lo guardo solo|no es un apartado de esa obra|fuera del tope/i;
 function paraColocar(items) {
     const out = new Map();
     for (const x of items || []) {

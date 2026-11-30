@@ -398,6 +398,119 @@ nombre (no se guarda dos veces). La ficha del instalador no tiene todavía dónd
 Tras tocarlo: `test_contestador_whatsapp.js` (bloques «Lo que se guarda desde el 25/11/2026» y «El repaso del
 25/11/2026»).
 
+### Lo que promete, lo que se queda sin guardar y el «que me llame» (2026-11-26)
+
+Lo pidió DIRECCIÓN (la sesión «Sistema agéntico multirol», con el «sí» de Fran) tras repasar una semana de
+turnos. Fuente: [contestadorPromesas.js](../../../implementation/backend/services/contestadorPromesas.js).
+
+**REGLA — lo que el contestador PROMETE en un mensaje que ya ha salido queda escrito en
+`detalle.promesa`** `{ tipo, que, obra, alta, a: { tel9, quien, rol }, at, vence }`. Los tipos son tres:
+`PROPUESTA` («te pasamos la propuesta», y siempre que se encarga un alta), `CONFIRMAR` («lo confirmo / lo
+miro / lo reviso y te digo») y `COLOCAR` («el resto las coloco yo», solo con el encargo hecho). Va una por
+turno, la que más compromete. Medido sobre los 320 mensajes enviados del 20 al 26/11: 73 prometían algo
+(47 una propuesta, 25 una confirmación). Vence a las 24 h. Se da por cumplida cuando hay un mensaje NUESTRO
+en ese chat después de la promesa (la propuesta también sale por WhatsApp) o una respuesta posterior del
+contestador. Lo que Fran haya hecho por teléfono no se ve. Se consulta con
+`node implementation/backend/scripts/contestador.js promesas [--dias 4] [--json]`, sin leer los chats, o con
+`abiertas()`. Las vencidas salen en el repaso de las 9:00. Con `CONTESTADOR_PROMESAS_AVISO=true` van además a
+Fran cada hora, una vez cada una (`avisada_at`); apagado por defecto. «C12» también apunta lo que promete lo
+que manda Fran.
+
+**REGLA — «las coloco yo» solo si alguien lo va a hacer**: con el encargo `documentar` hecho es una promesa
+`COLOCAR`. Sin él, se quita esa PARTE de la frase (`quitarColocar`: «…ya están en el expediente y el resto las
+coloco yo.» → «…ya están en el expediente.»), y lo quitado queda en `detalle.colocar_quitado`. Casos: C859, C903
+y C1013 lo decían sin encargo; C1226 (26RES080_108) sí lo tenía.
+
+**REGLA — «sin guardar» no es «perdido»**: `detalle.guardar` es lo que hizo el contestador en ESE turno. De los
+282 adjuntos que se quedaron sin guardar del 22 al 26/11:
+- 157 entraron después, por el asistente o a mano (`whatsapp_media_importada`, por el id del mensaje);
+- 41 eran de una obra NUEVA, que van con el alta;
+- 33 no se guardan solos a propósito: firmados, DNI, justificantes, lo que no se pisa.
+
+`conciliar()` le pone a cada uno su `luego`: `GUARDADO` · `GUARDADO_DESPUES` · `CON_EL_ALTA` · `A_PROPOSITO`
+· `SIN_COLOCAR`, y solo este último está pendiente de verdad (51). Se consulta con `contestador.js guardar
+[--dias 2]`. Lo que se resube por el enlace de la app no deja el id del mensaje y no se ve aquí. De esos 51,
+12 eran fotos «fuera del tope» de una obra que existe: desde hoy también se le encargan al asistente
+(`paraColocar`).
+
+**REGLA — «que me llame» va a UNA lista diaria, no a un aviso suelto** (con
+`CONTESTADOR_LLAMADAS_EN_LISTA=true`; apagado, se marca y se avisa como siempre). Es un ESCALAR `PERSONA` cuyo
+motivo es una llamada (`esLlamada`): 12 de los 46 ESCALAR de la semana, entre ellos C854, C940, C955, C1018,
+C1086, C1099, C1124 y C1134. Queda `detalle.llamada = true` y sale en el repaso de las 9:00 en «Te piden que
+les llames», una línea por chat. Si además hay un aviso, un alta fallida o algo que saber, el aviso sale igual.
+
+**REGLA — lo que la casa ya decidió no se escala**: lo contestan los dos cerebros, desde
+[utils/decididoCasa.js](../../../implementation/backend/utils/decididoCasa.js), una línea por decisión de
+Fran, con su fecha y su caso. Lo de normativa, IRPF y trámites sigue en `consultas/`. Una decisión nueva
+entra en `decididoCasa.js` cuando Fran la toma, no antes. Las que decidió Fran el 27/11/2026, «hasta nuevo
+aviso»:
+1. **La gestión** cuesta 250 €, a éxito. De inicio no se paga nada, y se descuentan de la ayuda cuando se va a
+   recibir (C1113). A veces, por una promoción o por colaborar con un instalador, la casa descuenta el 100 %,
+   pero no siempre: el contestador no lo ofrece, y un descuento o una promoción sí es de Fran («PRECIO»).
+2. **No va incluida en el presupuesto del instalador**: es nuestra gestión, aparte (C868, C870).
+3. **La fecha de las facturas** (C826). Para aplicar la deducción en la declaración que se presenta en 2027
+   (ejercicio 2026), antes de que acabe 2026, a ser posible. Si no, va a la de 2028, sin problema. El
+   contestador le añade el matiz de la guía del IRPF: eso vale tal cual para el 60 %. El 20 % y el 40 % (piso)
+   solo están prorrogados para obras pagadas hasta el 31/12/2026 (RDL 7/2026), así que en ese caso se dice
+   «antes de fin de año» y Fran lo sabe por el aviso.
+4. **La factura de la instalación se puede pagar en varias veces** (C946).
+5. **El 50 % del fabricante**, como una factura de acopio de material, igual que las que hacen algunos
+   instaladores: «acopio de material», «compra de material» o algo similar (C1126, C1175, 26RES080_104).
+6. **Quien pide que le llames** (Fran, 30/11/2026: «se le dice algo como que me llame y, si no le puedo
+   atender, le devuelvo la llamada»). Ya no se escala ni se deja sin contestar: se le contesta corto, con frase
+   variada, sin decir cuándo, y se contesta además lo que pregunte. El aviso «quiere hablar por teléfono» llega
+   a Fran (`esLlamada` vale también para ese RESPONDER). Con `CONTESTADOR_LLAMADAS_EN_LISTA=true`, ese aviso
+   espera a la lista «Te piden que les llames» de las 9:00 (C1393, C1400). Si pregunta si es una persona o un
+   programa, sigue siendo de Fran.
+
+Tras tocarlo: `node implementation/backend/scripts/test_contestador_promesas.js` y `test_contestador_whatsapp.js`.
+
+### Que no se note que es un programa (2026-11-30)
+
+Fran, 30/11/2026: «en muchas ocasiones los clientes están dando cuenta de que lo que habla es una IA y no debe
+pasar eso. Debe ser algo como si fuese yo realmente». Se repasaron los turnos del viernes 27 al lunes 30: 99
+turnos, 55 mensajes enviados, unos 35 bien. Lo que lo delataba y lo que hace ahora el CÓDIGO (no basta con el
+prompt; todo en `ajustarRespuesta`, que pasa por la primera respuesta y por la investigada):
+
+1. **Contestaba a audios que no había oído** (C1386 y C1390: dos veces lo mismo, de otra obra). La
+   descarga y la transcripción se reintentan una vez (`conReintento`, `rondaWhatsapp.js`). Si siguen sin oírse,
+   la nota queda `_sinOir` y el modelo la ve como «NOTA DE VOZ que NO se ha podido oír». **REGLA — con una nota
+   de voz sin oír como último mensaje, o sin nada escrito además, no se contesta: va a Fran** (`audioSinOir`,
+   ESCALAR `SIN_DATOS` con lo redactado como borrador). Tampoco sale «he visto / escuchado tu audio» (C1336).
+2. **«No me han llegado, WhatsApp no me deja descargarlos»** (C1404). Lo que no se baja lo baja Fran del chat.
+   «No me ha llegado», «no me deja descargar» y «reenvíamelo» no salen solos: van a Fran (`NO_LLEGO`).
+3. **«Perdona la tardanza» a los 16 min** (C1359, C1364, C1386, C1399). Se contaba desde el PRIMER mensaje
+   pendiente, a veces uno viejo. Ahora se cuenta desde el ÚLTIMO. Con menos de 24 h, la frase se quita.
+4. **«No me aparece»** cuando era su obra (C1416, 26RES080_57). `NO_APARECE` lo pasa a Fran.
+5. **Nombres**: «Fernández» a Toñi (de la empresa FERNÁNDEZ PORTAL, C1403), «José» a José Miguel (C1389),
+   «Juan» a Juan Carlos (C1377). El saludo solo lleva un nombre de pila conocido: el de nuestro último
+   saludo, el de la agenda o el de la ficha (`nombresPermitidos`, `saludoSeguro`). Otro nombre se quita, y el
+   compuesto va entero (`pilaDe`). Las palabras del nombre de la empresa y los apellidos de las fichas nunca
+   valen (`noSonNombres`, `pilaValida`), ni aunque salgan de nuestro propio saludo anterior. En el seco del
+   30/11, el «Buenos días, Fernández» del viernes se copiaba otra vez en la respuesta siguiente.
+6. **El esqueleto** «Recibido X, ya está en el expediente. Ahora falta *Y*.»: 17 con «en el expediente», 17
+   con negritas y 25 empezando por «Buenos días, Nombre.». Se reescribió «CÓMO ESCRIBE FRAN» con sus mensajes
+   reales: 1–3 frases, primera persona, sin acusar cada cosa, sin negritas y con saludo variado. Las
+   negritas se quitan en mensajes de hasta 400 caracteres (`sinNegritas`).
+7. **Lo mismo dos veces**: «lo vamos a revisar y te pasamos la propuesta», 8 veces, dos el mismo día a la
+   misma persona. **REGLA — lo casi igual a algo que le dijimos en las últimas 6 h no sale** (`pareceRepetido`:
+   Jaccard ≥ 0,6 sobre las palabras de 4+ letras), salvo que pregunte qué falta. Una petición nueva se contesta
+   nombrando lo recibido («lo de Ramón en Fátima lo vemos y te paso la propuesta»). Si ya se dijo hoy, el
+   prompt pide no repetir la fórmula (`yaDijoPropuesta`).
+8. **Siempre al minuto 15 o 30**: 21 de los 55 salieron entre el 15 y el 17, y 14 entre el 30 y el 34. La
+   espera lleva ahora un margen de hasta +60 %, fijo para cada mensaje (sale de su id), en `silencioPara(…,
+   { variar: true })`.
+
+Sin arreglar aquí:
+- Toñi recibió dos respuestas, una del contestador (C1403) y otra de otra sesión cinco minutos después.
+  Lo que escribe por el MCP (`enviar_whatsapp`) no mira si se acaba de contestar.
+- A Mamen (26RES060_199) se le dijo que la titularidad «no aparece» (C1372). Su PDF del 26/11, «Documento
+  escaneado 9.pdf», se clasificó como justificante de pago y no se guardó: lo tiene que mirar una persona.
+- Siete ESCALAR del fin de semana se quedaron sin nadie. Qué se le dice a quien pide una llamada cuando Fran
+  no está lo decide Fran.
+
+Tras tocarlo: `node implementation/backend/scripts/test_contestador_como_fran.js`, además de los de arriba.
+
 ## El LISTADO para repasar las respuestas (2026-11-21)
 
 Fran, 21/11/2026: «quiero que luego se pueda sacar un listado de las respuestas que se dan para analizar cómo han

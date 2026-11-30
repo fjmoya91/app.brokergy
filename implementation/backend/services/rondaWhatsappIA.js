@@ -172,6 +172,7 @@ function transcripcion(ms, numeros, envios) {
         if (m.tipo === 'chat') txt = corta(m.texto, auto ? 350 : (m.de_mi ? 600 : 1500));
         else if (numeros.has(m.id)) txt = `[ADJUNTO #${numeros.get(m.id)} · ${m.tipo === 'image' ? 'foto' : `documento ${m.nombre_archivo || m.filename || ''}`}]${m.texto ? ` ${corta(m.texto, 300)}` : ''}`;
         else if (m._transcripcion) txt = `[NOTA DE VOZ] «${corta(m._transcripcion, 1500)}»`;
+        else if (m._sinOir) txt = '[NOTA DE VOZ que NO se ha podido oír: no se sabe lo que dice]';
         // El pie de un vídeo o de una foto ya colocada TAMBIÉN es lo que dice: se perdía y el modelo no
         // leía «mi instalación no tiene depósito» escrito en la foto (22/11/2026, 26RES093_15).
         else if (m._video) txt = `[VÍDEO]${m.texto ? ` ${corta(m.texto, 300)}` : ''}`;

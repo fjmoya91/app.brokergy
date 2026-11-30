@@ -160,7 +160,7 @@ async function cargarUniverso() {
     }
     for (const c of clientes) {
         if (!obrasDeCliente.has(c.id_cliente)) continue;
-        for (const { via, telefono } of telefonosDeCliente(c)) anota(telefono, { tipo: 'cliente', id: c.id_cliente, nombre: nombreCli(c), via });
+        for (const { via, telefono } of telefonosDeCliente(c)) anota(telefono, { tipo: 'cliente', id: c.id_cliente, nombre: nombreCli(c), pila: c.nombre_razon_social || null, via });
     }
     const obrasDePartner = new Map();
     for (const p of partners) {
@@ -228,6 +228,14 @@ async function cargarEnviosApp(desdeSeg) {
 // ─────────────────────────────────────────────────────────────────────────────
 // `fuente`: de dónde se bajan adjuntos y audios. Por defecto la sesión de este
 // servidor; la prueba en seco del contestador (scripts/contestador.js) lee del VPS.
+/** Una vez más, a los 3 s, si falla (bajar o transcribir). */
+async function conReintento(fn, esperaMs = 3000) {
+    try { return await fn(); } catch (e) {
+        await new Promise(r => setTimeout(r, esperaMs));
+        return fn();
+    }
+}
+
 async function bajarAdjuntos(ms, desdeSeg, cont, fuente = waConversacion) {
     // Solo lo NUEVO de ELLOS: lo de días anteriores ya salió en su ronda.
     const suyos = ms.filter(m => !m.de_mi && IA.MEDIA.has(m.tipo) && m.t >= desdeSeg);
@@ -244,14 +252,16 @@ async function bajarAdjuntos(ms, desdeSeg, cont, fuente = waConversacion) {
         if (n >= CONFIG.maxAdjuntosChat) { m._error = 'fuera del tope de adjuntos por chat'; continue; }
         n++;
         if (m.tipo === 'video') { m._video = true; cont.videos++; continue; }
+        // Un fallo al oír o al bajar se REINTENTA una vez (30/11/2026, C1404: tres PDF que no bajaron a la
+        // primera y se le dijo que «WhatsApp no me deja descargarlos»).
         if (m.tipo === 'ptt' || m.tipo === 'audio') {
-            try { m._transcripcion = (await fuente.transcribir(m.id)).texto; cont.audios++; }
-            catch (e) { m._error = `audio: ${e.message}`; }
+            try { m._transcripcion = (await conReintento(() => fuente.transcribir(m.id))).texto; cont.audios++; }
+            catch (e) { m._error = `audio: ${e.message}`; m._sinOir = true; }
             continue;
         }
         if (!m.descargable) { m._error = 'no descargable (ver una vez o demasiado grande)'; continue; }
         try {
-            m._fichero = await fuente.descargarAdjunto(m.id);
+            m._fichero = await conReintento(() => fuente.descargarAdjunto(m.id));
             if (m.tipo === 'image') cont.fotos++; else cont.documentos++;
         } catch (e) { m._error = `bajar: ${e.message}`; }
     }
@@ -312,14 +322,55 @@ function lineasLlegado(filas, codigo, sinLeer = []) {
         }
     }
     // Lo que no se ha podido ver (o se leyó mal numerado): se dice, para que no se dé por foto de obra.
+    // Un audio sin oír o un documento sin bajar: ni se adivina ni se le dice que no ha llegado (30/11/2026).
     for (const s of sinLeer || []) {
-        if (!/transcrito/.test(s)) llegado.lineas.push(`${s} — NO se ha podido ver qué es: no le preguntes de qué obra es; si hace falta saberlo, ESCALAR`);
+        if (/transcrito/.test(s)) continue;
+        if (/audio/.test(s)) llegado.lineas.push(`${s} — nota de voz que NO se ha podido oír: no sabes lo que dice; no la contestes ni la adivines (si es lo último que ha mandado, ESCALAR)`);
+        else if (/bajar:|no descargable/.test(s)) llegado.lineas.push(`${s} — NO se ha podido abrir aquí (lo baja Fran del chat): nunca le digas que no te ha llegado ni que lo reenvíe; va en "aviso"`);
+        else llegado.lineas.push(`${s} — NO se ha podido ver qué es: no le preguntes de qué obra es; si hace falta saberlo, ESCALAR`);
     }
     return llegado;
 }
 
 // `ctx.redactar` (el contestador, 10/11/2026): quien escribe el borrador, con la
 // MISMA firma que `IA.borrador`. Por defecto, Gemini; el contestador pone a Claude.
+const _norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+
+/** ¿El texto nombra esa obra? Su código, su nº («OP468», «_301») o dos palabras de su cliente. */
+function mencionaObra(texto, obra) {
+    if (!obra) return false;
+    const t = _norm(texto);
+    const cod = _norm(obra.codigo);
+    if (cod && t.includes(cod)) return true;
+    const num = cod.match(/(OP\d+|_\d+)$/)?.[1];
+    if (num && new RegExp(`(^|[^0-9])${num.replace('_', '_?')}($|[^0-9])`).test(t.replace(/\s+/g, ' '))) return true;
+    const palabras = _norm(obra.cliente).split(/[^A-Z]+/).filter(w => w.length >= 4);
+    return palabras.length >= 2 && palabras.filter(w => new RegExp(`\\b${w}\\b`).test(t)).length >= 2;
+}
+
+/**
+ * La obra a la que se contesta. La de la ÚLTIMA pregunta sin contestar manda, luego la de
+ * la conversación, luego la única tocada. Pero con material NUEVO en la ráfaga, una obra
+ * que el análisis nombra sin que la toque ningún adjunto ni la mencione el texto NO vale:
+ * C1252 (26/11/2026) se quedó con 26RES060FM_301 —otra obra del mismo instalador— cuando
+ * el turno era el alta de otra casa y dos presupuestos de OP462 y OP468. Y si la última
+ * pregunta es de la obra NUEVA, se contesta a eso, sin obra.
+ */
+function elegirObraDelBorrador({ an = {}, obras = [], obrasTocadas = [], nuevas = 0, textoRafaga = '' }) {
+    const conPie = (cod) => obrasTocadas.includes(cod) || mencionaObra(textoRafaga, obras.find(o => o.codigo === cod));
+    const fiable = (cod) => !!cod && cod !== 'NUEVA' && (!nuevas || conPie(cod));
+    const ultimaConObra = [...(an.preguntas_sin_contestar || [])].reverse().find(p => p.obra);
+    const preguntaNueva = ultimaConObra?.obra === 'NUEVA';
+    const deLaPregunta = !preguntaNueva && fiable(ultimaConObra?.obra) ? ultimaConObra.obra : '';
+    const deLaConv = fiable(an.obra_de_la_conversacion) ? an.obra_de_la_conversacion : '';
+    // Si lo que se habla es una obra NUEVA, no se le cuelga la única que tiene: a un
+    // instalador con una obra en la app le llegaba el dossier de esa al mandar otra.
+    const esNueva = preguntaNueva || an.obra_de_la_conversacion === 'NUEVA' || (nuevas > 0 && !obrasTocadas.length);
+    if (preguntaNueva) return { codigo: '', esNueva: true };
+    const porDefecto = esNueva ? '' : (obrasTocadas.length === 1 ? obrasTocadas[0] : (obras.length === 1 ? obras[0].codigo : ''));
+    return { codigo: deLaPregunta || deLaConv || porDefecto, esNueva };
+}
+
 async function procesarChat(c, a, ctx) {
     const { ms } = a;
     const { cont, cuenta, envios, desdeSeg, modelo, modeloBorrador } = ctx;
@@ -417,14 +468,8 @@ async function procesarChat(c, a, ctx) {
         if (c.rol === 'certificador') {
             c.borrador = { accion: 'MANO', motivo: `certificador: ${an.por_que_espera || 'espera respuesta'} (a un técnico se le escribe como a un compañero; lo redactaría Claude)` };
         } else {
-            // La obra de la ÚLTIMA pregunta sin contestar manda: es a lo que hay que responder.
-            const deLaPregunta = [...(an.preguntas_sin_contestar || [])].reverse().find(p => p.obra && p.obra !== 'NUEVA')?.obra;
-            const deLaConv = an.obra_de_la_conversacion !== 'NUEVA' ? an.obra_de_la_conversacion : '';
-            // Si lo que se habla es una obra NUEVA, no se le cuelga la única que tiene: a un
-            // instalador con una obra en la app le llegaba el dossier de esa al mandar otra.
-            const esNueva = an.obra_de_la_conversacion === 'NUEVA' || (c.nuevas > 0 && !c.obrasTocadas.length);
-            const porDefecto = esNueva ? '' : (c.obrasTocadas.length === 1 ? c.obrasTocadas[0] : (c.obras.length === 1 ? c.obras[0].codigo : ''));
-            const codigo = deLaPregunta || deLaConv || porDefecto;
+            const textoRafaga = ms.filter(m => !m.de_mi).map(m => `${m.texto || ''} ${m._fichero?.nombre || m.nombre || ''}`).join(' ');
+            const { codigo, esNueva } = elegirObraDelBorrador({ an, obras: c.obras, obrasTocadas: c.obrasTocadas, nuevas: c.nuevas || 0, textoRafaga });
             const obra = c.obras.find(o => o.codigo === codigo) || null;
             const llegado = lineasLlegado(c.filas, codigo, c.sinLeer);
             const propuesta = IA.estadoPropuesta(obra);
@@ -740,5 +785,6 @@ module.exports = {
     procesarChat,
     // Para las pruebas:
     _rolDe: rolDe, _tituloDe: tituloDe, _componer: componer, _soloCortesia: soloCortesia,
+    elegirObraDelBorrador, mencionaObra,
     lineasLlegado,
 };

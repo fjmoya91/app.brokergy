@@ -188,3 +188,32 @@ que no le gustó, con el caso:
    digo»), también como acuse cuando se queda en Fran.
 4. **Lo que llega se guarda antes de decir que se tiene**: CEE, presupuesto y justificante de titularidad
    ya entran solos en su apartado; un RITE, solo si es un PDF que dice de qué obra es.
+
+## 6. Lo que delataba al programa, y cómo escribe Fran de verdad (30/11/2026)
+
+Fran: «los clientes están dando cuenta de que lo que habla es una IA […] debe ser algo como si fuese yo
+realmente». Del 27 al 30/11 salieron 55 mensajes. Casi todos seguían el mismo esqueleto: «Buenos días,
+Nombre. Recibido X, ya está en el expediente. Ahora falta *Y*. Puedes subirlo aquí: …». Los de Fran (nombres
+cambiados) son más cortos y no acusan cada cosa:
+
+> Hola Ana, qué tal todo?? Revisando el expediente me falta el justificante de pago. Cuando puedas me lo pasas
+
+> Buenos días. Eso es
+
+> Buenos días Ana, por vuestra parte si no me equivoco, me faltaría la firma de los anexos necesarios para el trámite
+
+> Eduardo, para el convenio firmado a mano me falta una foto del DNI de Alicia por las dos caras, que tiene que ir
+> adjunto a él. Con eso, por vuestra parte ya estaría todo. Un saludo
+
+Lo que se saca:
+1. **Primera persona y una sola voz**: «me falta», «te lo paso». Nunca se mezclan «te aviso» y «te avisamos».
+2. **Una a tres frases**. Sin negritas y sin «ya está en el expediente»: lo recibido no se acusa uno por uno.
+3. **El saludo varía** («Hola Ana,», «Buenos días Ana,», o directo con el nombre) y lleva el nombre de pila
+   ENTERO, nunca un apellido.
+4. **No se repite**: lo dicho hace un rato no se vuelve a decir con otras palabras.
+5. **Lo que no se sabe no se inventa**: ni «he escuchado tu audio» si no se ha oído, ni «no me ha llegado»,
+   ni «no me aparece». Eso va a Fran.
+6. **No contesta siempre al mismo minuto.**
+
+El código que lo hace cumplir está en «Que no se note que es un programa» de
+[el-contestador-contesta-como-fran.md](el-contestador-contesta-como-fran.md).

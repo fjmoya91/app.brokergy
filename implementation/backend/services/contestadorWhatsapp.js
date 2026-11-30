@@ -50,6 +50,7 @@ const Ronda = require('./rondaWhatsapp');
 const IA = require('./rondaWhatsappIA');
 const cerebro = require('./contestadorCerebro');
 const Docs = require('./contestadorDocumentos');
+const Promesas = require('./contestadorPromesas');
 
 const num = (v, d) => { const n = Number(v); return Number.isFinite(n) && n >= 0 && v !== '' && v != null ? n : d; };
 const CFG = {
@@ -91,6 +92,27 @@ const CFG = {
 // La PETICIÓN NUEVA se da de alta sola (20/11/2026, Fran: «cuando nos pasan catastro, foto de caldera
 // y/o presupuesto es para eso, e incluso ponerse en marcha sin que yo lo tenga que hacer»).
 const altaActiva = () => process.env.CONTESTADOR_ALTA !== 'false';
+// «Que me llame» a la lista de las 9:00 y no un aviso suelto; y las promesas vencidas, a Fran cada
+// hora. Las dos apagadas por defecto: se encienden con el «sí» de Fran (26/11/2026).
+const llamadasEnLista = () => process.env.CONTESTADOR_LLAMADAS_EN_LISTA === 'true';
+const promesasAviso = () => process.env.CONTESTADOR_PROMESAS_AVISO === 'true';
+
+/**
+ * ¿Es un «que me llame»? Puro. Un ESCALAR «PERSONA» cuyo motivo es una llamada (pide que le
+ * llamen, «cuando puedas hablamos», «hablar por teléfono»): un tercio de lo que va a Fran
+ * (C854, C940, C955, C1018, C1086, C1099, C1124, C1134).
+ */
+const ES_LLAMADA = /(?:^|[^a-záéíóúñ])ll[aá]m(?:a|e|o|á|é)[a-záéíóúñ]*|\bhablamos\b|\bhablar (?:con [eé]l|por tel[eé]fono|contigo)|\bpor tel[eé]fono\b/i;
+function esLlamada(d) {
+    // Desde el 30/11/2026 (Fran) se le CONTESTA «llámame y, si no te lo cojo, te devuelvo la llamada»:
+    // es un RESPONDER cuyo aviso dice que quiere hablar por teléfono, y Fran tiene que saberlo igual.
+    if (d?.accion === 'RESPONDER') return ES_LLAMADA.test(String(d?.aviso || '').replace(/\bse llama\b/gi, ''));
+    if (d?.accion !== 'ESCALAR') return false;
+    const por = String(d?.detalle?.por || d?.por || '').toUpperCase();
+    if (por && por !== 'PERSONA') return false;
+    const t = String(d?.motivo || '').replace(/\bse llama\b/gi, '');
+    return ES_LLAMADA.test(t);
+}
 const activo = () => process.env.CONTESTADOR_ENABLED === 'true';
 const modo = () => (process.env.CONTESTADOR_MODO === 'real' ? 'real' : 'copia');
 // GUARDAR lo que manda: de verdad con el modo real o con `CONTESTADOR_GUARDAR=real` (se puede
@@ -290,7 +312,7 @@ async function decidir({ chatId = null, telefono = null, enVivo = false, fuente 
     if (dejarleAElla(pausa, pendientes[0].t, ahoraSeg)) {
         return { ...base, estado: 'ESPERAR', motivo: `lo lleva una persona de la casa: le dejo ${CFG.relevoMin} min para contestar` };
     }
-    const silencio = silencioPara(ms, ahoraSeg);
+    const silencio = silencioPara(ms, ahoraSeg, { variar: true });
     if (enVivo && ahoraSeg - ultimo.t < silencio * 60 - 30) return { ...base, estado: 'ESPERAR', motivo: silencio > CFG.silencioMin ? 'sigue escribiendo (le contestamos hace poco: espero más)' : 'sigue escribiendo' };
 
     let personas = u.porTel.get(tel9) || [];
@@ -366,11 +388,17 @@ async function decidir({ chatId = null, telefono = null, enVivo = false, fuente 
                 extra.fmSinAcs = cerebro.fmSinAcs(data?.via_fm);
             } catch (e) { log(`FM sin ACS de ${obra.codigo}: ${e.message}`); }
         }
-        extra.tardeHoras = (Date.now() / 1000 - pendientes[0].t) / 3600;
+        // «Perdona la tardanza» solo si lo ÚLTIMO suyo lleva de verdad un día (30/11/2026: salía a los
+        // 16 min porque quedaba un mensaje viejo sin contestar y acababa de escribir otra cosa).
+        extra.tardeHoras = (Date.now() / 1000 - pendientes[pendientes.length - 1].t) / 3600;
+        extra.audioSinOir = audioSinOir(pendientes);
+        extra.yaDijoPropuesta = yaDijoPropuesta(ms);
         if (sinObra) extra.sinObra = sinObra.tipo;
         // «Buenos días, Fran.»: el nombre con el que le saludamos nosotros, y si no, la agenda.
-        extra.nombrePila = nombrePilaDe(ms) || nombreDeAgenda(conv.nombre, personas);
+        extra.nombrePila = pilaValida(nombrePilaDe(ms), personas) || pilaValida(nombreDeAgenda(conv.nombre, personas), personas);
         extra.agenda = conv.nombre || null;
+        // Los nombres que puede llevar el saludo: otro (un apellido, la empresa) se quita (C1403, «Fernández»).
+        extra.nombresPermitidos = nombresPermitidos(personas, extra.nombrePila);
         extra.sinSaludo = yaLeEscribimos(ms);
         // Lo que ya le dijimos hace poco no se repite; salvo que pregunte por ello (lo suyo).
         extra.dichos = loQueLeDijimos(ms);
@@ -493,10 +521,93 @@ function loQueLeDijimos(ms, { ahoraSeg = Date.now() / 1000, horas = CFG.dichoHor
 }
 
 /** Minutos de silencio que se le dejan: más si le escribimos hace poco (conversación viva). Pura. */
-function silencioPara(ms, ahoraSeg = Date.now() / 1000) {
+function silencioPara(ms, ahoraSeg = Date.now() / 1000, { variar = false } = {}) {
     const desde = ahoraSeg - CFG.vivoMin * 60;
     const vivo = (ms || []).some(m => m.de_mi && Number(m.t) >= desde && Number(m.t) <= ahoraSeg);
-    return vivo ? Math.max(CFG.silencioMin, CFG.silencioVivoMin) : CFG.silencioMin;
+    const base = vivo ? Math.max(CFG.silencioMin, CFG.silencioVivoMin) : CFG.silencioMin;
+    if (!variar) return base;
+    // Una persona no contesta siempre a los 15 o a los 30 min (30/11/2026: 21 de 55 salieron entre el
+    // minuto 15 y el 17). Un margen de hasta +60 %, FIJO para cada mensaje (sale de su id): la vuelta
+    // pasa cada minuto y con un azar nuevo cada vez se acabaría contestando en el mínimo.
+    const id = String((ms || [])[(ms || []).length - 1]?.id || '');
+    let h = 0;
+    for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return base + (h % (Math.round(base * 0.6) + 1));
+}
+
+/**
+ * Las notas de voz suyas sin contestar que NO se han podido oír. Puro. `ultimo`: la última cosa que ha
+ * mandado es una de ellas; `conTexto`: además ha escrito algo. Con un audio sin oír al final, o sin
+ * nada escrito, no se le contesta por su contenido (30/11/2026, C1386 y C1390: se le contestó dos
+ * veces sobre otra obra a una nota de voz que el aviso decía no haber podido oír).
+ */
+function audioSinOir(pendientes) {
+    const ps = pendientes || [];
+    const esAudio = (m) => m.tipo === 'ptt' || m.tipo === 'audio';
+    const sinOir = ps.filter(m => esAudio(m) && !m._transcripcion && (m._sinOir || m._error));
+    if (!sinOir.length) return null;
+    const ultimo = ps[ps.length - 1];
+    const conTexto = ps.some(m => m.tipo === 'chat' && String(m.texto || '').replace(/[^\p{L}\p{N}]/gu, '').length > 8);
+    return { n: sinOir.length, ultimo: sinOir.includes(ultimo), conTexto };
+}
+
+/** ¿Le hemos dicho HOY (24 h) en este chat que le pasamos una propuesta? Pura. */
+function yaDijoPropuesta(ms, ahoraSeg = Date.now() / 1000) {
+    return (ms || []).some(m => m.de_mi && Number(m.t) >= ahoraSeg - 86400 && /\bpas(?:o|amos|aremos)\s+(?:la|una)\s+propuesta\b/i.test(String(m.texto || '')));
+}
+
+// Nombres que van detrás de otro para formar UNO («José Miguel», «Juan Carlos», «María José»): con la
+// primera palabra sola se le llamaba «José» a José Miguel (C1389) y «Juan» a Juan Carlos (C1377).
+const PRIMERO_COMPUESTO = new Set(['jose', 'juan', 'maria', 'ana', 'luis', 'francisco', 'miguel', 'antonio', 'jesus', 'angel', 'pedro', 'mari', 'carmen', 'rosa', 'manuel', 'pablo']);
+const SEGUNDO_COMPUESTO = new Set(['miguel', 'carlos', 'luis', 'antonio', 'jose', 'maria', 'manuel', 'angel', 'javier', 'ignacio', 'matias', 'pablo', 'ramon', 'jesus', 'francisco', 'alberto', 'andres', 'pedro', 'vicente', 'juan', 'carmen', 'isabel', 'pilar', 'teresa', 'dolores', 'angeles', 'rosa', 'elena', 'victoria', 'eugenia', 'cruz', 'fernando', 'enrique', 'felix', 'tomas', 'emilio', 'alfonso', 'agustin', 'rafael', 'gabriel', 'alejandro', 'daniel', 'diego', 'david', 'mercedes', 'joaquin', 'luisa', 'sebastian', 'lorenzo', 'santiago', 'julian', 'eduardo', 'alvaro', 'mar', 'belen', 'lourdes', 'paz', 'josefa', 'gloria', 'amparo', 'nieves', 'inmaculada', 'concepcion', 'reyes', 'rocio', 'soledad', 'consuelo']);
+const minusc = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const capital = (w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+/** De «JOSE MIGUEL GARCIA» o «José Miguel», el nombre de pila: «José Miguel»; de «Juan Pérez», «Juan». Pura. */
+function pilaDe(nombre) {
+    const ws = String(nombre || '').replace(/[()]/g, ' ').split(/\s+/).filter(w => /^\p{L}{2,}$/u.test(w));
+    if (!ws.length || NO_ES_NOMBRE.has(ws[0].toLowerCase())) return null;
+    if (ws[1] && PRIMERO_COMPUESTO.has(minusc(ws[0])) && SEGUNDO_COMPUESTO.has(minusc(ws[1]))) return `${capital(ws[0])} ${capital(ws[1])}`;
+    return capital(ws[0]);
+}
+
+/**
+ * Las palabras que NO son un nombre de pila de este chat: las del nombre de la EMPRESA del partner y los
+ * APELLIDOS de las fichas (lo que queda quitando el nombre de pila), salvo que sean el nombre de alguien.
+ * C1403: «Buenos días, Fernández» a Toñi (FERNÁNDEZ PORTAL, S.L.); y, como el nombre del saludo se saca
+ * de nuestro último «Buenos días X», el error se copiaba a sí mismo en la respuesta siguiente. Pura.
+ */
+function noSonNombres(personas) {
+    const palabras = (s) => minusc(s).split(/[^a-zñ]+/).filter(w => w.length >= 3);
+    const pilas = new Set();
+    const fuera = new Set();
+    for (const p of personas || []) {
+        const de = p.tipo === 'partner' ? p.persona : (p.pila || p.nombre);
+        const pila = pilaDe(de);
+        if (pila) for (const w of palabras(pila)) pilas.add(w);
+        if (p.tipo === 'partner') for (const w of palabras(p.nombre)) fuera.add(w);
+        for (const w of palabras(p.tipo === 'partner' ? p.persona : p.nombre)) fuera.add(w);
+    }
+    return new Set([...fuera].filter(w => !pilas.has(w)));
+}
+
+/** El nombre de pila si no es un apellido ni la empresa; si no, null. Pura. */
+function pilaValida(nombre, personas) {
+    if (!nombre) return null;
+    const malos = noSonNombres(personas);
+    return malos.has(minusc(String(nombre).split(/\s+/)[0])) ? null : nombre;
+}
+
+/** Los nombres de pila que el saludo puede llevar (el del chat, el de la agenda, los de la ficha). Pura. */
+function nombresPermitidos(personas, ...otros) {
+    const out = new Set();
+    const malos = noSonNombres(personas);
+    const poner = (n) => { const x = minusc(String(n).trim()); if (malos.has(x.split(/\s+/)[0])) return; out.add(x.split(/\s+/)[0]); out.add(x); };
+    for (const n of otros) if (n) poner(n);
+    for (const p of personas || []) {
+        const n = pilaDe(p.tipo === 'partner' ? p.persona : (p.pila || p.nombre));
+        if (n) poner(n);
+    }
+    return [...out].filter(Boolean);
 }
 
 /** ¿Le hemos escrito NOSOTROS en las últimas `horas`? Entonces la respuesta va sin saludo. Pura. */
@@ -509,8 +620,8 @@ function nombrePilaDe(ms) {
     for (let i = (ms || []).length - 1; i >= 0; i -= 1) {
         const m = ms[i];
         if (!m?.de_mi || m.tipo !== 'chat') continue;
-        const x = /^\s*¡?\s*(?:hola|buenos\s+d[ií]as|buenas\s+tardes|buenas)[\s,!¡]+([A-ZÁÉÍÓÚÑ][a-záéíóúñü]{1,20})(?![\p{L}])/iu.exec(m.texto || '');
-        if (x && /^[A-ZÁÉÍÓÚÑ]/.test(x[1]) && !NO_ES_NOMBRE.has(x[1].toLowerCase())) return x[1].charAt(0) + x[1].slice(1).toLowerCase();
+        const x = /^\s*¡?\s*(?:hola|buenos\s+d[ií]as|buenas\s+tardes|buenas)[\s,!¡]+([A-ZÁÉÍÓÚÑ][a-záéíóúñü]{1,20})(?:\s+([A-ZÁÉÍÓÚÑ][a-záéíóúñü]{1,20}))?(?![\p{L}])/iu.exec(m.texto || '');
+        if (x && /^[A-ZÁÉÍÓÚÑ]/.test(x[1]) && !NO_ES_NOMBRE.has(x[1].toLowerCase())) return pilaDe(x[2] && /^[A-ZÁÉÍÓÚÑ]/.test(x[2]) ? `${x[1]} ${x[2]}` : x[1]);
     }
     return null;
 }
@@ -528,8 +639,10 @@ function nombreDeAgenda(agenda, personas) {
         .map(n => sinTildes(n).split(/\s+/)[0]).filter(n => n && n.length >= 3))];
     if (fichas.length !== 1) return null;
     const palabras = String(agenda || '').replace(/\([^)]*\)/g, ' ').split(/[\s_,.-]+/).filter(w => /^[\p{L}]{3,}$/u.test(w));
-    const w = palabras.find(x => fichas[0].startsWith(sinTildes(x)) && !NO_ES_NOMBRE.has(x.toLowerCase()) && sinTildes(x) !== 'INSTALADOR');
-    return w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase() : null;
+    const i = palabras.findIndex(x => fichas[0].startsWith(sinTildes(x)) && !NO_ES_NOMBRE.has(x.toLowerCase()) && sinTildes(x) !== 'INSTALADOR');
+    if (i < 0) return null;
+    // «José Miguel» en la agenda se queda entero (C1389: se le llamaba «José»).
+    return pilaDe(palabras.slice(i, i + 2).join(' '));
 }
 
 // Lo que identifica una vivienda: si llega sin casar con ninguna obra, puede ser de una nueva.
@@ -860,6 +973,26 @@ async function actuar(fila, d, { fuente = fuenteLocal() } = {}) {
         }
         if (lineas.length) d.documentarLineas = lineas;
     }
+    // 1.c «El resto las coloco yo» solo si alguien lo va a hacer: con el encargo de colocar hecho es
+    //     una promesa (abajo); sin él, esa parte de la frase se quita (C1226, 25/11/2026).
+    if (!upd.detalle.documentar_at) {
+        for (const k of ['texto', 'acuse']) {
+            const q = Promesas.quitarColocar(d[k]);
+            if (!q.quitado.length) continue;
+            d[k] = q.texto;
+            upd[k] = q.texto || null;
+            upd.detalle.colocar_quitado = [...(upd.detalle.colocar_quitado || []), ...q.quitado];
+        }
+        if (d.accion === 'RESPONDER' && !String(d.texto || '').trim()) {
+            d.motivo = 'solo le iba a decir que lo coloco yo, y nadie lo tiene encargado';
+            d.accion = 'ESCALAR';
+            Object.assign(upd, { accion: 'ESCALAR', motivo: d.motivo, texto: null });
+        }
+    }
+    // 1.d «Que me llame»: a la LISTA de llamadas del repaso de las 9:00, no un aviso suelto
+    //     (con CONTESTADOR_LLAMADAS_EN_LISTA=true; sin él, se marca y se avisa como siempre).
+    const llamada = esLlamada(d);
+    if (llamada) upd.detalle.llamada = true;
     // 2. Lo que ha contestado al SEGUIMIENTO de una propuesta (sigue, no sigue, más adelante): se
     //    aplica aunque aquí estemos en copia, porque es lo que ha DICHO él (seguimientoWhatsapp
     //    decide, con su propio modo, si toca la oportunidad). Nunca lanza.
@@ -943,7 +1076,20 @@ async function actuar(fila, d, { fuente = fuenteLocal() } = {}) {
     const conAviso = d.accion !== 'ESCALAR' && !!d.aviso;
     // Un RITE corregido que SUSTITUYE al anterior, o un encargo de colocar que no ha salido: Fran lo sabe.
     const paraSaber = (d.guardar || []).some(x => x.hecho && x.reemplaza) || !!upd.detalle.documentar_error;
-    if (m === 'copia' || d.accion === 'ESCALAR' || conAviso || paraSaber || altaFallida || (leadSinObra && d.accion !== 'CALLAR')) {
+    // Lo PROMETIDO en lo que ya le ha llegado (contestadorPromesas): DIRECCIÓN lo vigila y a las 24 h
+    // sin cumplir va a Fran.
+    if (enviado || acuseEnviado) {
+        const p = Promesas.deTurno({
+            texto: enviado ? d.texto : d.acuse, at: upd.enviado_at, obra: d.obra || null, alta: altaEncargada,
+            documentado: !!upd.detalle.documentar_at, tel9: upd.tel9, quien: recorta(d.titulo || fila.nombre || '', 80) || null, rol: d.rol || null,
+        });
+        if (p) upd.detalle.promesa = p;
+    }
+    // Una llamada pedida, sin nada más para Fran, espera a la lista de las 9:00.
+    // (Un RESPONDER de llamada lleva su aviso, que es la llamada misma: va a la lista si no dice más.)
+    const avisoEsLlamada = llamada && d.accion === 'RESPONDER' && String(d.aviso || '').length <= 140;
+    const soloLlamada = llamada && llamadasEnLista() && (!conAviso || avisoEsLlamada) && !paraSaber && !altaFallida && !leadSinObra;
+    if (m === 'copia' || (d.accion === 'ESCALAR' && !soloLlamada) || (conAviso && !soloLlamada) || paraSaber || altaFallida || (leadSinObra && d.accion !== 'CALLAR')) {
         try {
             if (await mandarAFran(textoParaFran(fila, d, { m, mg, enviado, acuseEnviado }))) upd.copia_at = new Date().toISOString();
         } catch (e) { log(`no se pudo avisar a Fran de C${fila.id}: ${e.message}`); }
@@ -952,6 +1098,28 @@ async function actuar(fila, d, { fuente = fuenteLocal() } = {}) {
 }
 
 // ─── La vuelta ───────────────────────────────────────────────────────────────
+let promesasEl = 0;
+/**
+ * Las promesas VENCIDAS (24 h sin un mensaje nuestro en ese chat), a Fran en UN mensaje; cada una se
+ * marca `avisada_at` para no repetírsela, y la que se ve cumplida, `cumplida`, para no volver a leer
+ * su chat. Como mucho una vez por hora y con tope de chats leídos (contestadorPromesas.abiertas).
+ */
+async function avisarPromesas(ahora = new Date()) {
+    if (ahora.getTime() - promesasEl < 3_600_000) return null;
+    promesasEl = ahora.getTime();
+    const ps = await Promesas.abiertas({ ahora, dias: 4, leer: (q) => fuenteLocal().leer(q), max: 10 });
+    const nuevas = ps.filter(p => p.estado === 'VENCIDA' && !p.avisada_at);
+    const marcar = [...nuevas.map(p => [p, { avisada_at: ahora.toISOString() }]),
+        ...ps.filter(p => p.estado === 'CUMPLIDA' && !p.cumplida && p.cumplida_por).map(p => [p, { cumplida: p.cumplida_por }])];
+    if (nuevas.length && !(await mandarAFran(Promesas.textoVencidas(nuevas)))) return null;
+    for (const [p, extra] of marcar) {
+        const { data: f } = await supabase.from('wa_contestador').select('detalle').eq('id', p.id).maybeSingle();
+        if (!f?.detalle?.promesa) continue;
+        await supabase.from('wa_contestador').update({ detalle: { ...f.detalle, promesa: { ...f.detalle.promesa, ...extra } } }).eq('id', p.id);
+    }
+    return nuevas.length;
+}
+
 let enVuelta = false;
 let purgadoEl = null;
 async function vuelta({ ahora = new Date() } = {}) {
@@ -1001,6 +1169,8 @@ async function vuelta({ ahora = new Date() } = {}) {
                 if (e.status === 503 || /no responde|plazo/i.test(e.message)) break;   // la sesión no está para leer
             }
         }
+        // Las promesas que han vencido sin cumplir, a Fran (una vez cada una, como mucho cada hora).
+        if (promesasAviso()) await avisarPromesas(ahora).catch(e => log(`promesas: ${e.message}`));
     } catch (e) {
         console.warn('[contestador] vuelta:', e.message);
         return { hecho, motivo: e.message };
@@ -1076,6 +1246,12 @@ async function enviarCopia(id, { si, texto: deFran = null } = {}) {
     if (out?.ok === false) throw e(out.error || 'WhatsApp no lo ha aceptado', 502);
     const ya = new Date().toISOString();
     if (conBorrador) detalle.borrador_enviado_at = ya;
+    // Lo que promete lo que acaba de mandar Fran con «C12» (contestadorPromesas).
+    const prom = Promesas.deTurno({
+        texto, at: ya, obra: f.obra || null, alta: !!f.detalle?.alta_at, documentado: !!f.detalle?.documentar_at,
+        tel9: f.tel9, quien: recorta(f.detalle?.titulo || f.nombre || '', 80) || null, rol: f.detalle?.rol || null,
+    });
+    if (prom) detalle.promesa = prom;
     await supabase.from('wa_contestador').update({
         enviado_at: f.enviado_at || ya, updated_at: ya, detalle,
     }).eq('id', f.id);
@@ -1177,11 +1353,36 @@ async function resumen({ desde = new Date(Date.now() - 24 * 3_600_000) } = {}) {
         ].filter(Boolean);
         const lin = [`*Contestador${copia ? ' (en copia)' : ''}*: ${partes.join(' · ')}.`];
         if (copia && enviados) lin.push(`Has mandado ${enviados} con «C…».`);
+        lin.push(...await lineasDelDia(desde));
         return lin.join('\n');
     } catch (e) {
         console.warn('[contestador] resumen:', e.message);
         return '';
     }
+}
+
+/**
+ * Lo del repaso de las 9:00 que no es un recuento: la LISTA de llamadas pedidas (una por chat, la
+ * última) y las promesas vencidas sin cumplir. Nunca lanza (si algo falla, esa parte no sale).
+ */
+async function lineasDelDia(desde) {
+    const out = [];
+    try {
+        const { data, error } = await supabase.from('wa_contestador').select('id, chat_id, nombre, obra, motivo, created_at, titulo:detalle->>titulo')
+            .eq('detalle->>llamada', 'true').gte('created_at', desde.toISOString()).order('id', { ascending: false }).limit(50);
+        if (error) throw new Error(error.message);
+        const vistos = new Set();
+        const ls = (data || []).filter(f => !vistos.has(f.chat_id) && vistos.add(f.chat_id));
+        if (ls.length) {
+            out.push('', `*Te piden que les llames* (${ls.length}):`);
+            for (const f of ls) out.push(`· ${recorta(f.titulo || f.nombre || 'sin nombre', 50)}${f.obra ? ` · ${f.obra}` : ''} (C${f.id}): ${recorta(f.motivo, 140)}`);
+        }
+    } catch (e) { log(`resumen, llamadas: ${e.message}`); }
+    try {
+        const vs = (await Promesas.abiertas({ dias: 4, leer: (q) => fuenteLocal().leer(q), max: 15 })).filter(p => p.estado === 'VENCIDA');
+        if (vs.length) out.push('', Promesas.textoVencidas(vs));
+    } catch (e) { log(`resumen, promesas: ${e.message}`); }
+    return out;
 }
 
 async function listar({ estado = null, limite = 50 } = {}) {
@@ -1244,4 +1445,5 @@ module.exports = {
     // para las pruebas
     textoParaFran, lineasGuardar, escaladoAbierto, plazoDesde, esDeLaCasa, resumenPendientes, dejarleAElla, modoDeFila, chatHaCambiado, trasRedactar,
     nombrePilaDe, nombreDeAgenda, peticionNueva, textoAlta, textoDocumentar, desdeMadrid, yaLeEscribimos, loQueLeDijimos, silencioPara,
+    esLlamada, avisarPromesas, lineasDelDia, audioSinOir, yaDijoPropuesta, pilaDe, nombresPermitidos, pilaValida, noSonNombres,
 };

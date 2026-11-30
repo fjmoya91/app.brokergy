@@ -181,5 +181,27 @@ prueba('el email escapa lo que viene del chat', () => {
     assert.ok(!html.includes('<script>x'));
     assert.ok(html.includes('&lt;script&gt;'));
 });
+prueba('C1252: con material nuevo, la obra que el análisis nombra sin pie no vale', () => {
+    const obras = [
+        { codigo: '26RES060FM_301', cliente: 'JOAQUIN GABRIEL MOLINA' },
+        { codigo: '26RES060_OP462', cliente: 'ANA RUIZ' }, { codigo: '26RES060_OP468', cliente: 'JESUS FRESNEDA FERNANDEZ' },
+    ];
+    const texto = 'Es una casa muy grande, le hemos hecho 2 presupuestos… Presupuesto 26_25 JOSE ANTONIO PEREZ NAVARRO.pdf';
+    // La última pregunta es de la casa NUEVA: se contesta a eso, sin obra.
+    let r = ronda.elegirObraDelBorrador({ an: { preguntas_sin_contestar: [{ obra: '26RES060FM_301' }, { obra: 'NUEVA' }], obra_de_la_conversacion: '26RES060FM_301' },
+        obras, obrasTocadas: ['26RES060_OP462', '26RES060_OP468'], nuevas: 4, textoRafaga: texto });
+    assert.strictEqual(r.codigo, ''); assert.strictEqual(r.esNueva, true);
+    // Sin pregunta de la nueva, la 301 sigue sin pie (ni adjunto ni mención): no se elige.
+    r = ronda.elegirObraDelBorrador({ an: { obra_de_la_conversacion: '26RES060FM_301' }, obras, obrasTocadas: ['26RES060_OP462', '26RES060_OP468'], nuevas: 4, textoRafaga: texto });
+    assert.notStrictEqual(r.codigo, '26RES060FM_301');
+    // Si el texto la nombra, sí.
+    r = ronda.elegirObraDelBorrador({ an: { obra_de_la_conversacion: '26RES060FM_301' }, obras, obrasTocadas: [], nuevas: 1, textoRafaga: 'lo de Joaquín Molina, el 301' });
+    assert.strictEqual(r.codigo, '26RES060FM_301');
+    // Sin material nuevo, como siempre: manda el análisis.
+    r = ronda.elegirObraDelBorrador({ an: { preguntas_sin_contestar: [{ obra: '26RES060_OP468' }] }, obras, obrasTocadas: [], nuevas: 0, textoRafaga: '¿cómo va?' });
+    assert.strictEqual(r.codigo, '26RES060_OP468');
+    assert.ok(ronda.mencionaObra('el presupuesto de la OP468', obras[2]));
+    assert.ok(!ronda.mencionaObra('Jose de Ana', obras[1]));
+});
 
 console.log(`\n${ok} pruebas bien${process.exitCode ? ', con FALLOS' : ''}.`);

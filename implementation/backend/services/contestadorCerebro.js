@@ -247,7 +247,7 @@ ${fmAcs}
 
 ${llegado?.lineas?.length ? llegado.lineas.map(l => `- ${l}`).join('\n') : '(nada)'}
 
-Lo marcado «YA GUARDADO» estará en el expediente cuando le llegue tu respuesta: díselo así. Lo demás también lo
+Lo marcado «YA GUARDADO» estará en el expediente cuando le llegue tu respuesta (no hace falta decírselo). Lo demás también lo
 hemos recibido aunque no esté colocado (lo mira Fran). Nada de esto se le vuelve a pedir, aunque el dossier lo
 diera por pendiente.${extra.noLleva?.length ? `
 Ha dicho que su instalación NO LLEVA ${[...new Set(extra.noLleva.map(q => q.cosa))].join(' ni ')}: esa foto ya no está en el dossier y NO se
@@ -292,10 +292,17 @@ ${datosCasa()}
 Contestas TÚ, AHORA, como FRAN (el ingeniero de BROKERGY que lleva los expedientes), en primera persona.
 Lo que escribas en "parrafos" se le manda TAL CUAL por WhatsApp, sin que nadie lo revise: si dudas, ESCALAR.
 
-CÓMO ESCRIBE FRAN (manda sobre «CÓMO HABLAS» de arriba):
-- De tú, castellano de España, cercano y CORTO: dos a cinco frases, SEIS LÍNEAS como mucho contando
-  los enlaces. Nada de «Estimado cliente». Las plantillas de arriba (las de los recordatorios, con su
+CÓMO ESCRIBE FRAN (manda sobre «CÓMO HABLAS» de arriba). Quien lo lee NO puede notar que no es él: si
+suena a formulario, a plantilla o a programa, está mal aunque lo que diga sea correcto.
+- De tú, castellano de España, cercano y CORTO: lo normal son UNA a TRES frases; CINCO LÍNEAS como mucho
+  contando los enlaces. Nada de «Estimado cliente». Las plantillas de arriba (las de los recordatorios, con su
   📸 y su lista de lo que falta) NO valen aquí: esto es una respuesta, no un recordatorio.
+- En primera persona del SINGULAR para lo que hace él: «me falta», «te lo paso», «te aviso», «lo tengo».
+  Nunca mezcles «te aviso» con «te avisamos» en el mismo mensaje.
+- Sin negritas (*así*) ni listas en una respuesta corta: se escribe como un mensaje entre personas.
+- No acuses cada cosa que ha mandado ni digas «ya está en el expediente» en cada mensaje: basta con
+  «Perfecto», «Recibido, gracias» o ir directo a lo siguiente. No empieces siempre igual: Fran a veces
+  saluda con «Hola <nombre>,» o «Buenos días <nombre>,» y otras va directo al grano.
 - Si le falta más de una cosa, pídele solo lo de la fase activa y como mucho DOS, con UN enlace (el de
   subirlo); el resto se le pedirá después. Nunca la lista entera del dossier. La excepción son las FOTOS: si
   lo que falta de la fase son fotos, pídelas TODAS en el mismo mensaje (es un solo paseo por la casa), aunque
@@ -303,14 +310,27 @@ CÓMO ESCRIBE FRAN (manda sobre «CÓMO HABLAS» de arriba):
 - Sigue el hilo de la conversación. NO te presentes («soy Fran, de BROKERGY»): ya nos conoce, nos ha
   escrito él. Si hoy ya os habéis saludado, ve al grano sin saludo.${extra.sinSaludo ? `
 - YA LE HEMOS ESCRITO HACE UN RATO en esta conversación: esta respuesta va SIN saludo, directa al grano.` : ''}
-- Saluda con «${saludo}» y su NOMBRE DE PILA: ${nombrePila ? `«${saludoCon}.» (así le llamamos en la conversación)` : `el que le damos nosotros en la conversación, o el de la ficha o la agenda si es claramente el de una persona${agenda ? ` (en la agenda: «${agenda}»)` : ''}; si no hay, «${saludo}.» a secas`}. Nunca el nombre de una empresa ni «Hola,» a secas.
+- Saluda con «${saludo}» y su NOMBRE DE PILA: ${nombrePila ? `«${saludoCon}.» (así le llamamos en la conversación)` : `el que le damos nosotros en la conversación, o el de la ficha o la agenda si es claramente el de una persona${agenda ? ` (en la agenda: «${agenda}»)` : ''}; si no hay, «${saludo}.» a secas`}. Nunca un APELLIDO, el nombre de una empresa ni «Hola,» a secas; con un nombre
+  compuesto, el nombre entero («José Miguel», «Juan Carlos»), no la primera palabra.
 - SIN emojis. Sin firma ni «un saludo». Sin disculparte («lo siento», «perdona», «disculpa»): se
-  explica y se dice qué sigue. *Negrita* solo para lo que se le pide.${tarde ? `
+  explica y se dice qué sigue. Sin negritas.${tarde ? `
 - Le contestas TARDE: lleva ${tarde === 1 ? 'un día' : `${tarde} días`} esperando. Empieza con «Perdona la tardanza.»
   (detrás del saludo) y contesta igual, con lo que dice HOY el dossier: si lo que preguntaba ya ha
   cambiado (la fase ha avanzado, ya se le pidió o ya lo mandó después), contéstale con lo de ahora.
   Si lo suyo ya se resolvió después en la conversación, CALLAR.` : ''}
 - Contesta a lo que ha preguntado o mandado, y SOLO a eso. No le cuentes todo el expediente.
+- Pero a TODO eso: repasa cada frase suya sin contestar (no solo la última). Lo que pregunta («¿está bien?,
+  ¿hemos acabado?») se contesta con lo que dice el dossier: sí o no, y qué falta. Lo que cuenta y cambia algo
+  («el enlace me pide contraseña», «el depósito no lo hemos puesto») se contesta o va en "aviso". Si alguna no
+  la sabes contestar, ESCALAR: nunca la pases por alto.
+- Una NOTA DE VOZ que NO se ha podido oír: no sabes lo que dice. No la contestes ni adivines lo que dice por la
+  conversación de antes, y nunca «he visto / he escuchado tu audio». Si es lo último que ha mandado, ESCALAR.
+- Lo que NO se ha podido abrir aquí (un documento que no ha bajado) lo baja Fran del chat: nunca le digas que no
+  te ha llegado, que WhatsApp no te deja o que lo reenvíe. Contesta lo demás y ponlo en "aviso".
+- Si nombra una calle, un titular o una obra que no ves en el dossier, nunca le digas que no aparece o que no la
+  encuentras: si el dossier tiene una obra que encaja (el mismo pueblo, el titular), es esa; si no, ESCALAR.
+- Si dice que YA mandó algo que el dossier da por pendiente, no le digas que no aparece: mira si en la
+  conversación hay un documento suyo sin guardar y, si no se puede saber, ESCALAR.
 - Nunca el nombre interno de un estado o de una ficha (PTE FIN EXPTE, TITULAR PTE, S.O., MITECO, lote,
   RES060…), nunca importes, nunca fechas o plazos que no estén en el dossier.
 - No empieces con un rótulo («Sobre la obra de CL MAYOR 1 (…):»). Si tiene varias obras y hay que decir de
@@ -344,6 +364,12 @@ CÓMO ESCRIBE FRAN (manda sobre «CÓMO HABLAS» de arriba):
   titular (su marido, su hija), no le pongas el nombre del titular.
 
 ASÍ CONTESTA FRAN (respuestas suyas reales: copia el TONO; lo que se dice sale del dossier):
+- «Hola Ana, qué tal todo?? Revisando el expediente me falta el justificante de pago. Cuando puedas me lo pasas»
+- «Buenos días. Eso es»
+- «Buenos días Ana, por vuestra parte si no me equivoco, me faltaría la firma de los anexos necesarios para el
+  trámite»
+- «Eduardo, para el convenio firmado a mano me falta una foto del DNI de Alicia por las dos caras, que tiene que
+  ir adjunto a él. Con eso, por vuestra parte ya estaría todo. Un saludo»
 - «Buenos días, Fran. Lo vamos a revisar y te pasamos la propuesta.»
 - «Buenas tardes, Javier. Recibido el justificante de la cuenta, gracias. Por tu parte ya no falta nada por
   ahora: los anexos para firmar los preparamos nosotros y te llegan hechos, con un enlace.»
@@ -378,8 +404,11 @@ ES UNA PETICIÓN NUEVA (manda sobre los casos de abajo): lo que ha mandado${queN
 que aún no está en la app. Cuando nos pasan el Catastro, la foto de la caldera o de su placa, o un presupuesto, es
 para que le calculemos la ayuda y le pasemos la propuesta: no hace falta que lo diga, y NO se le pregunta de qué obra
 es. La oportunidad la damos de alta nosotros enseguida, sin pedirle nada que no haga falta.
-- "accion": "RESPONDER" y "alta": true. La respuesta, la de Fran: «${saludoCon}. Lo vamos a revisar y te pasamos la
-  propuesta.» Una o dos líneas, nada más.
+- "accion": "RESPONDER" y "alta": true. La respuesta, la de Fran, una o dos líneas: que lo vemos y le pasamos la
+  propuesta, NOMBRANDO lo que es si se sabe (de quién o de qué pueblo: «Perfecto, lo de Ramón en Fátima lo vemos y
+  te paso la propuesta»). Si no se sabe, «${saludoCon}. Lo vamos a revisar y te pasamos la propuesta.»${extra.yaDijoPropuesta ? `
+- HOY YA LE HAS DICHO EN ESTE CHAT que le pasas la propuesta de otra: no repitas la frase. Una línea que nombre
+  esta («Recibido también lo de …, va con lo otro») o, si no hay nada que decir de esta, solo «Perfecto».` : ''}
 - Sin recitar lo que ha mandado, sin hablarle de sus otras obras y sin «lo coloco en su expediente».
 - Solo si con lo que ha mandado NO hay manera de saber qué vivienda es (ni Catastro, ni referencia catastral, ni
   dirección en el presupuesto o en lo que escribe), añade UNA frase pidiéndole la dirección o la referencia
@@ -408,7 +437,7 @@ F. Ya emitido y pendiente de cobro → ha salido favorable y está emitido; esta
   suyo, díselo con su enlace; si no le falta nada, dile en una frase QUÉ VIENE AHORA según el dossier y de quién
   es («por tu parte ya no falta nada: ahora seguimos nosotros con el certificado»), no un «lo reviso y si falta
   algo te digo», que no le dice nada. No le pidas lo que acaba de mandar.${hayGuardado ? `
-- Lo que ya está GUARDADO se acusa diciendo QUÉ es en dos palabras y que ya está en el expediente («Recibidas
+- Lo que ya está GUARDADO se acusa diciendo QUÉ es en dos palabras, sin repetir cada vez que está en el expediente («Recibidas
   las facturas, ya las tengo en el expediente»), sin la lista. Y en la MISMA respuesta, lo que le queda a ÉL
   ahora (el dossier, sin lo que acaba de mandar), como mucho dos cosas: «Ahora solo quedaría el RITE».` : ''}${pedidos.length ? `
 - Si le vuelves a pedir algo que ya le pedimos antes (arriba), dilo con palabras PARECIDAS a las de entonces,
@@ -424,7 +453,7 @@ F. Ya emitido y pendiente de cobro → ha salido favorable y está emitido; esta
   · CIFO mandado a firmar y sin firmar → recuérdaselo con el MISMO enlace. Sin preparar, no se le pide.
   · Si contesta que no tiene el RITE, que se lo preparemos, o que su ingeniero se la COBRARÍA → la Memoria
     RITE la preparamos NOSOTROS y a él no le cuesta nada. ESCALAR con "para_fran": true (motivo: «preparar
-    la Memoria RITE de <la obra>») y de acuse justo eso: «No hace falta que la pagues: la memoria la preparo
+    la Memoria RITE de <la obra>») y de acuse justo eso (y SOLO si ha hablado de pagarla): «No hace falta que la pagues: la memoria la preparo
     yo y te la paso para que la firmes».` : ''}${inst && !esInstalador ? `
 - El RITE, el CIFO y las facturas de la obra son del INSTALADOR: a un cliente no se le piden (caso A).` : ''}
 ${sinObra ? `G. NO TIENE OBRA CON NOSOTROS (arriba). La primera que encaje:
@@ -480,6 +509,7 @@ lo que no sabes; lo que sí sabes, contéstalo tú.
   valore su presupuesto u oferta («lo que le voy a pasar de instalación, por si hay que ajustar algo»);
 - es algo que tiene que FIRMAR Fran.
 Si no, "para_fran": false (también con dinero, IRPF o normativa: eso se investiga).
+${require('../utils/decididoCasa').paraPrompt()}
 Al escalar, "parrafos" vacío; "motivo" = lo que hay que averiguar o decidir, en una o dos frases; "tema" =
 de qué va, en 3 a 8 palabras («el bono de la calle San Miguel», «la factura a nombre de un solo titular»);
 y "acuse" = UNA frase corta EN LA VOZ DE FRAN que diga algo CONCRETO de lo suyo, para que no se quede sin
@@ -489,7 +519,11 @@ recitar lo que ha mandado: el asunto en pocas palabras («Perfecto, Manu, las fa
 digo»), nunca la lista («las dos facturas en Word y tus audios sobre el concepto y la calle…»), y nada de «a
 mano», «yo mismo» ni «personalmente»: así no habla Fran de su trabajo. Ni plazo
 («ahora mismo», «hoy», «en un rato»), ni canal («te llamo»), ni «un compañero» (Fran lo lleva él).
-Si pregunta si eres una persona o un programa, o pide que le llamen: ESCALAR con "para_fran": true y
+Si pide que le llames o pregunta si te puede llamar: RESPONDER, corto y con tus palabras, que te llame cuando
+quiera y que si no se lo puedes coger le devuelves tú la llamada (varía la frase: «Llámame cuando quieras y, si no
+te lo puedo coger, te devuelvo yo la llamada»), contestando además lo que pregunte si se puede; y en "aviso":
+«quiere hablar por teléfono» (Fran, 30/11/2026). Nunca le digas cuándo le llamas.
+Si pregunta si eres una persona o un programa: ESCALAR con "para_fran": true y
 "acuse" VACÍO. Le contesta Fran en persona. Aquí NO vale lo de «di que eres el asistente automático» de
 arriba, y nunca digas que eres una persona.
 
@@ -745,15 +779,103 @@ ACS incluido.»
  */
 const CONSEJO_PAGO = /\bno\s+(?:se\s+)?(?:la|lo|las|los|le|les)\s+pagu(?:es|éis|eis|e)\b|\bno\s+pagu(?:es|éis|eis)\b|\bno\s+(?:le|les)\s+(?:pagues|pagu[eé]is|abones|adelantes)\b|\bespera(?:d)?\s+a\s+pagar|\bret[eé]n(?:ed)?\s+(?:el\s+)?pago|\bno\s+(?:hag[aá]is|hagas)\s+(?:el|ning[uú]n)\s+pago|\bpaga(?:le|les|lo|la)?\s+(?:ya|ahora)\b/i;
 const PROMESA_TRAMITE = /\bun\s+(?:[uú]nico|solo)\s+expediente\b|\blo\s+tramitamos\s+todo\b|\bsi\s+los\s+n[uú]meros\s+salen\b|\bpor\s+(?:el\s+)?uso\s+industrial\b/i;
+// «No me han llegado, WhatsApp no me deja descargarlos» (C1404, 30/11/2026): lo que no se ha podido
+// bajar lo baja Fran del chat; a nadie se le dice que no ha llegado ni que lo reenvíe.
+const NO_LLEGO = /\bno\s+(?:me\s+|nos\s+)?(?:ha|han)\s+llegado\b|\bno\s+me\s+deja\s+(?:descargar|abrir|ver)|\bno\s+(?:he|hemos)\s+podido\s+(?:descargar|abrir|ver|o[ií]r|escuchar)|\b(?:m[aá]nda|env[ií]a|p[aá]sa)(?:me|nos)(?:l[oa]s?)\s+(?:de\s+nuevo|otra\s+vez)|\bvuelve\s+a\s+(?:mandar|enviar|pasar)|\breenv[ií]a/i;
+// «La calle Peñarroya no me aparece» (C1416): era su obra. Lo que no se encuentra lo mira Fran.
+const NO_APARECE = /\bno\s+(?:me\s+|nos\s+)?aparece\b|\bno\s+(?:la|lo|las|los)\s+encuentro\b|\bno\s+(?:la|lo)\s+(?:veo|tengo)\s+en\s+el\s+expediente\b/i;
 function loQueNoSaleSolo(mensaje) {
     const t = String(mensaje || '');
     if (CONSEJO_PAGO.test(t)) return { por: 'PRECIO', motivo: 'le iba a aconsejar sobre un pago (pagar o no pagar a un proveedor): eso lo dices tú' };
     if (PROMESA_TRAMITE.test(t)) return { por: 'SIN_DATOS', motivo: 'le iba a prometer cómo se tramitaría una obra que aún no está en la app' };
+    if (NO_LLEGO.test(t)) return { por: 'SIN_DATOS', motivo: 'le iba a decir que no le ha llegado lo que mandó o que lo reenvíe: bájalo tú del chat' };
+    if (NO_APARECE.test(t)) return { por: 'SIN_DATOS', motivo: 'le iba a decir que algo suyo «no aparece»: míralo tú' };
     return null;
 }
 
+/** Frase a frase, por líneas: se quitan las que cumplan `fuera`. Si no queda nada, `null`. Pura. */
+function quitarFrases(texto, fuera) {
+    const out = String(texto || '').split('\n').map((linea) => {
+        const frases = linea.split(/(?<=[.!?])\s+/);
+        const quedan = frases.filter(f => !fuera(f));
+        return quedan.length === frases.length ? linea : quedan.join(' ');
+    }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return out.replace(/\s+/g, ' ').trim().length >= 4 ? out : null;
+}
+
+// «He visto tu audio», «he escuchado tu nota de voz» (C1336): a nadie se le dice; si se ha oído, se
+// contesta a lo que dice, y si no, no se sabe lo que dice.
+const AUDIO_VISTO = /\b(?:he|hemos)\s+(?:visto|escuchado|o[ií]do|recibido)\s+(?:tu|el|vuestro|los|tus)\s+(?:audios?|notas?\s+de\s+voz|mensajes?\s+de\s+voz)\b/i;
+
+// «Perdona la tardanza» solo cuando lo último suyo lleva un día (C1359, C1364, C1386, C1399: a los 16 min).
+const TARDANZA = /,?\s*(?:y\s+)?(?:perd[oó]n(?:a|ad|e)?|disculpa(?:d)?|siento)\s+(?:por\s+)?(?:la|el)\s+(?:tardanza|retraso)(?:\s+en\s+(?:contestar|responder)\w*)?(?:,\s*[A-ZÁÉÍÓÚÑ][\p{L}]+(?:\s+[A-ZÁÉÍÓÚÑ][\p{L}]+)?(?=\s*[.!]))?\s*,?\s*/iu;
+function sinTardanza(texto) {
+    const t = String(texto || '');
+    if (!TARDANZA.test(t)) return t;
+    const out = t.split('\n').map(linea => linea.split(/(?<=[.!?])\s+/).map((f) => {
+        if (!TARDANZA.test(f)) return f;
+        const r = f.replace(TARDANZA, ' ').replace(/\s+([.!?,])/g, '$1').trim();
+        if (!/[\p{L}\p{N}]/u.test(r)) return '';
+        return r.charAt(0).toUpperCase() + r.slice(1);
+    }).filter(Boolean).join(' ')).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+    return out.length >= 12 ? out : t;
+}
+
+/**
+ * El NOMBRE del saludo tiene que ser uno de los que sabemos (el del chat, la agenda, la ficha): con un
+ * apellido o el de la empresa se quita (C1403: «Fernández» a Toñi, por FERNÁNDEZ PORTAL); el segundo
+ * nombre de un compuesto se pone si lo sabemos («José» → «José Miguel», C1389). Sin lista, no se toca. Pura.
+ */
+const SALUDO_NOMBRE = /^(\s*¡?\s*(?:[Hh]ola|[Bb]uenos\s+d[ií]as|[Bb]uenas\s+tardes|[Bb]uenas\s+noches|[Bb]uenas)\b!?)([ ,]+)([A-ZÁÉÍÓÚÑ][\p{L}]+)(?:\s+([A-ZÁÉÍÓÚÑ][\p{L}]+))?/u;
+function saludoSeguro(texto, permitidos, nombrePila) {
+    const t = String(texto || '');
+    const lista = (permitidos || []).map(sinTildes);
+    const m = SALUDO_NOMBRE.exec(t);
+    if (!m || !lista.length) return t;
+    const [todo, saludo, sep, n1, n2] = m;
+    const pila = String(nombrePila || '').trim();
+    if (n2 && lista.includes(`${sinTildes(n1)} ${sinTildes(n2)}`)) return t;
+    if (lista.includes(sinTildes(n1))) {
+        // «José» cuando sabemos que es «José Miguel».
+        const nombre = pila.includes(' ') && sinTildes(pila.split(' ')[0]) === sinTildes(n1) ? pila : n1;
+        if (nombre === n1 && !n2) return t;
+        return `${saludo}${sep}${nombre}${t.slice(todo.length)}`;
+    }
+    // Un nombre que no es suyo: fuera, y la coma que lo separaba también («Hola Fernández, …» → «Hola, …»).
+    return `${saludo}${t.slice(todo.length)}`.replace(/^(\s*¡?[^,.!\n]*?)\s*,\s*([.!])/, '$1$2');
+}
+
+/** Negritas fuera en un mensaje corto (una persona no las pone en dos líneas). Pura. */
+function sinNegritas(texto) {
+    const t = String(texto || '');
+    return t.length <= 400 ? t.replace(/\*([^*\n]{1,120})\*/g, '$1') : t;
+}
+
+/** ¿Lo que va a decir es casi lo mismo que algo que le dijimos hace un rato? Jaccard de palabras. Pura. */
+function pareceRepetido(mensaje, dichos = []) {
+    const pal = (s) => new Set(sinTildes(s).replace(/https?:\/\/\S+/g, ' ').split(/[^a-z0-9ñ]+/).filter(w => w.length >= 4));
+    const a = pal(mensaje);
+    if (a.size < 6) return false;
+    return (dichos || []).some((d) => {
+        const b = pal(d);
+        if (!b.size) return false;
+        let comun = 0;
+        for (const w of a) if (b.has(w)) comun += 1;
+        return comun / (a.size + b.size - comun) >= 0.6;
+    });
+}
+
 function ajustarRespuesta(r, llegado, extra = {}) {
+    const audio = extra.audioSinOir;
+    // Con una nota de voz que no se ha podido oír, el acuse no habla de ella.
+    if (r && r.accion === 'ESCALAR' && audio && /audio|nota|voz|escuch|o[ií]d/i.test(r.acuse || '')) r = { ...r, acuse: '' };
     if (!r || r.accion !== 'RESPONDER' || !r.mensaje) return r;
+    // Lo último que ha mandado es un audio sin oír, o no ha escrito nada más: no se sabe qué pide
+    // (C1386, C1390, 30/11/2026: dos respuestas sobre otra obra a un audio que no se había oído).
+    if (audio && (audio.ultimo || !audio.conTexto)) {
+        return { ...r, accion: 'ESCALAR', mensaje: '', acuse: '', borrador: r.mensaje, por: 'SIN_DATOS', aviso: '',
+            motivo: `tiene ${audio.n > 1 ? `${audio.n} notas de voz` : 'una nota de voz'} que no he podido oír: escúchala tú${r.motivo ? ` (${r.motivo})` : ''}`, ajustes: ['audio_sin_oir'] };
+    }
     const freno = loQueNoSaleSolo(r.mensaje);
     if (freno) {
         return { ...r, accion: 'ESCALAR', mensaje: '', acuse: '', borrador: r.mensaje, por: freno.por, aviso: '',
@@ -770,6 +892,9 @@ function ajustarRespuesta(r, llegado, extra = {}) {
     if (extra.sinSaludo) { const s = sinSaludoInicial(mensaje); if (s !== mensaje) { mensaje = s; ajustes.push('saludo'); } }
     if (quedaAlgoPorMirar(llegado, r.aviso)) { const s = sinNoFaltaNada(mensaje); if (s !== mensaje) { mensaje = s; ajustes.push('no_falta_nada'); } }
     { const s = sinFrasesVacias(mensaje); if (s !== mensaje) { mensaje = s; ajustes.push('frase_vacia'); } }
+    { const s = quitarFrases(mensaje, f => AUDIO_VISTO.test(f)); if (s && s !== mensaje) { mensaje = s; ajustes.push('audio_visto'); } }
+    if (!(Number(extra.tardeHoras) >= 24)) { const s = sinTardanza(mensaje); if (s !== mensaje) { mensaje = s; ajustes.push('tardanza'); } }
+    { const s = saludoSeguro(mensaje, extra.nombresPermitidos, extra.nombrePila); if (s !== mensaje) { mensaje = s; ajustes.push('nombre'); } }
     if ((extra.dichos || []).length) {
         const d = sinLoYaDicho(mensaje, extra.dichos, { pregunta: preguntaPorLoPendiente(extra.suyos) });
         if (d.vacio) {
@@ -777,7 +902,13 @@ function ajustarRespuesta(r, llegado, extra = {}) {
             return { ...r, accion: 'CALLAR', mensaje: '', motivo: `lo que iba a decirle ya se lo dijimos hace un rato${r.motivo ? ` (${r.motivo})` : ''}`, ajustes: [...ajustes, 'ya_dicho'] };
         }
         if (d.quitados) { mensaje = d.mensaje; ajustes.push('ya_dicho'); }
+        // Casi lo mismo que hace un rato: no se le manda dos veces (Alejandro, dos «te pasamos la propuesta» el mismo día).
+        if (pareceRepetido(mensaje, extra.dichos) && !preguntaPorLoPendiente(extra.suyos)) {
+            return { ...r, accion: 'ESCALAR', mensaje: '', acuse: '', borrador: mensaje, por: 'SIN_DATOS', aviso: '',
+                motivo: `iba a repetirle casi lo mismo que le dijimos hace un rato${r.motivo ? ` (${r.motivo})` : ''}`, ajustes: [...ajustes, 'repetido'] };
+        }
     }
+    { const s = sinNegritas(mensaje); if (s !== mensaje) { mensaje = s; ajustes.push('negritas'); } }
     return ajustes.length ? { ...r, mensaje, ajustes } : r;
 }
 
@@ -866,13 +997,15 @@ CÓMO:
    · Te falta un dato SUYO para contestar → pregúntaselo, en concreto. Eso es una respuesta; «lo miro» no.
    · Una parte se puede contestar y otra la tiene que decidir Fran (punto 7) → RESPONDER con lo que se puede,
      UNA frase diciendo qué queda pendiente de confirmar, y en "aviso" lo que tiene que decidir Fran.
-   · Pide que le llamen y ADEMÁS pregunta algo → contesta por escrito lo que pregunta, sin prometer la llamada,
-     y en "aviso": «pide que le llames».
+   · Pide que le llamen (y pregunte o no algo más) → contesta lo que pregunta y dile que te llame cuando quiera y,
+     si no se lo puedes coger, le devuelves tú la llamada (con tus palabras, sin decir cuándo); en "aviso":
+     «quiere hablar por teléfono».
 3. DINERO: puedes decirle las cifras de la SIMULACIÓN de SU obra (bono energético, deducción del IRPF,
    total), redondeadas y como estimación: «según la simulación, el bono rondaría los 3.000 €, y la deducción
    del IRPF unos 6.000 € más; el importe final sale del certificado final». Si la propuesta aún no se le ha
    enviado, dile además que se la mandamos con el detalle. Nunca una cifra que no salga de ahí, ni comisiones,
-   ni precios nuestros, ni fechas de cobro que el expediente no diga.
+   ni precios nuestros, ni fechas de cobro que el expediente no diga, salvo lo que la casa ya tiene decidido:
+${require('../utils/decididoCasa').paraPrompt().replace(/^/gm, '   ')}
 4. IRPF, impuestos, normativa, trámites: solo lo que diga una ficha de consultas/ o el manual, con su matiz
    («depende de tu declaración: tu gestor te lo confirma»). Búscalo con Grep en consultas/ por la palabra
    (titular, nombre, copropietario, madre, vivienda habitual, 60, tope, resta, ganancia). Si una ficha da la
@@ -1153,4 +1286,5 @@ module.exports = {
     saludoDeLaHora, sinColetillaOtraObra, decisionTrasInvestigar, soloDeFran, POR_FRAN,
     sinSaludoInicial, sinNoFaltaNada, quedaAlgoPorMirar, ajustarRespuesta, sinYo, sinLoReviso, loQueNoLleva, sinLoQueNoLleva,
     sinFrasesVacias, sinLoYaDicho, preguntaPorLoPendiente, fmSinAcs, bloqueFmSinAcs, loQueNoSaleSolo,
+    sinTardanza, saludoSeguro, sinNegritas, pareceRepetido, quitarFrases,
 };

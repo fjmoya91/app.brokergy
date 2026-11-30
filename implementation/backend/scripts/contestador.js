@@ -28,6 +28,12 @@
 //   node scripts/contestador.js nota "nota 26RES060_281: hablado por teléfono, ya lo tiene claro" [--api …]
 //       Apunta en la memoria de ese chat lo que diga Fran (también «nota C812: …» o «nota 6xx…: …»). Es lo
 //       mismo que escribir esa línea en su grupo. Solo con lo que Fran ha dicho: nunca de cosecha propia.
+//   node scripts/contestador.js promesas [--dias 4] [--json]
+//       Lo PROMETIDO en lo ya mandado (`detalle.promesa`: PROPUESTA, CONFIRMAR, COLOCAR) con su estado
+//       (VENCIDA a las 24 h sin un mensaje nuestro después · EN_PLAZO · CUMPLIDA). Solo lee la BD.
+//   node scripts/contestador.js guardar [--dias 2]
+//       Lo que se quedó «sin guardar», con lo que pasó luego con cada adjunto (GUARDADO_DESPUES,
+//       CON_EL_ALTA, A_PROPOSITO, SIN_COLOCAR). Solo lee.
 //   node scripts/contestador.js enviar C12 --si "<respuesta literal de Fran>" [--api …]
 //       «C12»: guarda lo suyo y envía tal cual lo que el contestador habría dicho (modo copia).
 //       Solo con el «C12» de Fran, que va LITERAL en --si. Con --texto, ese texto en su lugar
@@ -215,5 +221,30 @@ ${L}` : `La memoria de ${tel} está vacía.`);
         console.log(`${r.ok ? '✓' : '✗'} ${r.mensaje}`);
         return;
     }
-    console.log('Órdenes: seco [--tel …|--de …] [--max 8] [--cerebro claude|gemini] · estado · resumen · bandeja [--dias 7] · listado [--dias 7] · memoria --tel … · nota "…" · enviar C12 --si "…" [--texto "…"]');
+    if (orden === 'promesas' || orden === 'guardar') {
+        // Lo que vigila DIRECCIÓN. Solo lee, directo de la BD (no pasa por el servidor): las promesas
+        // con su estado, o lo que se quedó «sin guardar» con lo que pasó luego con cada adjunto.
+        const P = require('../services/contestadorPromesas');
+        const dias = Number(opt('dias', orden === 'promesas' ? 4 : 2));
+        if (orden === 'promesas') {
+            const ps = await P.abiertas({ dias });
+            const json = args.includes('--json');
+            if (json) { console.log(JSON.stringify(ps, null, 2)); return; }
+            const n = (e) => ps.filter(p => p.estado === e).length;
+            console.log(`Promesas de estos ${dias} días: ${ps.length} · vencidas ${n('VENCIDA')} · en plazo ${n('EN_PLAZO')} · cumplidas ${n('CUMPLIDA')} (sin leer los chats: lo cumplido por teléfono o desde el móvil no se ve aquí)`);
+            for (const p of ps.filter(x => x.estado !== 'CUMPLIDA')) console.log(`  C${p.id}  ${p.estado.padEnd(8)} ${p.tipo.padEnd(9)} ${String(p.horas).padStart(3)} h  ${(p.obra || '').padEnd(16)} ${String(p.a?.quien || p.nombre || '').slice(0, 28).padEnd(28)} «${String(p.que).slice(0, 90)}»`);
+            return;
+        }
+        const supabase = require('../services/supabaseClient');
+        const { data, error } = await supabase.from('wa_contestador').select('id, obra, nombre, guardar:detalle->guardar')
+            .gte('created_at', new Date(Date.now() - dias * 86_400_000).toISOString()).order('id').limit(1000);
+        if (error) throw new Error(error.message);
+        const filas = await P.conciliar((data || []).filter(f => Array.isArray(f.guardar) && f.guardar.length));
+        const cuenta = {};
+        for (const f of filas) for (const it of f.guardar) cuenta[it.luego] = (cuenta[it.luego] || 0) + 1;
+        console.log(`Adjuntos de estos ${dias} días: ${Object.entries(cuenta).map(([k, v]) => `${k} ${v}`).join(' · ')}`);
+        for (const f of filas) for (const it of f.guardar.filter(x => x.luego === 'SIN_COLOCAR')) console.log(`  C${f.id}  ${(it.obra || '').padEnd(16)} ${String(it.tipo || '').padEnd(14)} ${String(it.motivo || '').slice(0, 80)}`);
+        return;
+    }
+    console.log('Órdenes: promesas [--dias 4] [--json] · guardar [--dias 2] · seco [--tel …|--de …] [--max 8] [--cerebro claude|gemini] · estado · resumen · bandeja [--dias 7] · listado [--dias 7] · memoria --tel … · nota "…" · enviar C12 --si "…" [--texto "…"]');
 })().catch((e) => { console.error(`✗ ${e.message}`); process.exitCode = 1; });
