@@ -5616,21 +5616,28 @@ router.get('/:id/memoria-rite/check', enforceAuth, async (req, res) => {
 // generador solo aplica el factor de la zona. Se escribe con la RPC de MERGE y la
 // clave está en CLAVES_PROTEGIDAS: el autoguardado de la ficha no la toca.
 const MAX_LOCALES_RITE = 25; // filas de la tabla de la plantilla oficial de la JCCM
+// Emisor de UNA planta cuando no es el de la instalación (cascada con suelo radiante
+// abajo y conductos arriba, 26RES080_57). Espejo de EMISORES_PLANTA en localesRite.js.
+const EMISORES_PLANTA_RITE = ['suelo_radiante', 'radiadores_convencionales', 'radiadores_baja_temp', 'splits', 'conductos'];
 router.put('/:id/memoria-rite/locales', staffOnly, async (req, res) => {
     try {
         const body = req.body || {};
         const plantas = Array.isArray(body.plantas) ? body.plantas : null;
         if (!plantas) return res.status(400).json({ error: 'Faltan las plantas' });
-        const limpias = plantas.map(p => ({
-            planta: String(p?.planta ?? '0').slice(0, 4),
-            locales: (Array.isArray(p?.locales) ? p.locales : []).map(l => ({
-                tipo: String(l?.tipo || '').toLowerCase().slice(0, 20),
-                nombre: String(l?.nombre || '').toUpperCase().slice(0, 40),
-                orientacion: String(l?.orientacion || '-').toUpperCase().slice(0, 3),
-                m2: Math.max(0, Number(l?.m2) || 0),
-                manual: !!l?.manual,
-            })).filter(l => l.nombre),
-        }));
+        const limpias = plantas.map(p => {
+            const emisor = String(p?.emisor || '').trim().toLowerCase();
+            return {
+                planta: String(p?.planta ?? '0').slice(0, 4),
+                ...(EMISORES_PLANTA_RITE.includes(emisor) ? { emisor } : {}),
+                locales: (Array.isArray(p?.locales) ? p.locales : []).map(l => ({
+                    tipo: String(l?.tipo || '').toLowerCase().slice(0, 20),
+                    nombre: String(l?.nombre || '').toUpperCase().slice(0, 40),
+                    orientacion: String(l?.orientacion || '-').toUpperCase().slice(0, 3),
+                    m2: Math.max(0, Number(l?.m2) || 0),
+                    manual: !!l?.manual,
+                })).filter(l => l.nombre),
+            };
+        });
         const n = limpias.reduce((s, p) => s + p.locales.length, 0);
         if (!n) return res.status(400).json({ error: 'No hay ninguna estancia' });
         if (n > MAX_LOCALES_RITE) {

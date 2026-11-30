@@ -54,4 +54,34 @@ const reabierto = estadoInicial({ guardado: upper, superficie: 150, plantas: 2 }
 assert.deepEqual(cuenta(reabierto), cuenta(e2));
 assert.equal(reabierto.plantas[0].locales[0].m2, 40);
 
-console.log('✓ localesRite: 7 bloques OK');
+// 8 · El EMISOR de una planta (cascada: suelo abajo, conductos arriba) se conserva
+//     al guardar y al reabrir; uno que no está en la lista se cae.
+const conEmisor = { plantas: [{ ...e.plantas[0] }, { ...e.plantas[1], emisor: 'CONDUCTOS' }] };
+const g8 = paraGuardar(resolverLocales(conEmisor, 150));
+assert.equal(g8.plantas[0].emisor, undefined);
+assert.equal(g8.plantas[1].emisor, 'conductos');
+assert.equal(estadoInicial({ guardado: g8, superficie: 150, plantas: 2 }).plantas[1].emisor, 'conductos');
+assert.equal(paraGuardar(resolverLocales({ plantas: [{ ...e.plantas[0], emisor: 'chimenea' }] }, 80)).plantas[0].emisor, undefined);
+
+// 9 · El generador escribe ese emisor en la tabla de cargas, y la potencia con 2 decimales.
+{
+    const { execFileSync } = await import('node:child_process');
+    const path = await import('node:path');
+    const { fileURLToPath } = await import('node:url');
+    const dir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../rite-generator');
+    const py = `
+import json, sys
+from lib.cargas_termicas import cargas_desde_locales
+from lib.mapeo import _num
+loc = json.loads(sys.argv[1])
+c = cargas_desde_locales(loc, "D3", "SUELO RADIANTE")
+print(json.dumps({"emisores": [x["emisor"] for x in c], "num": _num(9.0 + 11.3), "num2": _num("12.50")}))`;
+    const out = JSON.parse(execFileSync(process.env.PYTHON || 'python', ['-I', '-c', `import sys; sys.path.insert(0, ${JSON.stringify(dir)})\n${py}`, JSON.stringify(g8)], { encoding: 'utf8' }));
+    const n0 = g8.plantas[0].locales.length;
+    assert.ok(out.emisores.slice(0, n0).every(x => x === 'SUELO RADIANTE'));
+    assert.ok(out.emisores.slice(n0).every(x => x === 'CONDUCTOS'));
+    assert.equal(out.num, '20.3');
+    assert.equal(out.num2, '12.5');
+}
+
+console.log('✓ localesRite: 9 bloques OK');

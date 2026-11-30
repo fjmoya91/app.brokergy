@@ -24,6 +24,19 @@ W_POR_ELEMENTO = 100
 MAX_FILAS = 25
 
 
+# Etiqueta del emisor (lo marcado en la app) para la tabla de cargas térmicas.
+# Fuente única: la usa también supabase_client para el emisor de la instalación.
+EMISOR_LABELS = {
+    "suelo_radiante": "SUELO RADIANTE",
+    "splits": "SPLITS",
+    "conductos": "CONDUCTOS",
+}
+
+
+def etiqueta_emisor(raw) -> str:
+    return EMISOR_LABELS.get(str(raw or "").strip().lower(), "RADIADORES")
+
+
 def elementos_radiador(potencia_w, emisor: str) -> str:
     """Elementos de radiador que cubren la potencia de la estancia. Solo con
     RADIADORES: con suelo radiante o unidades aire-aire la columna va en blanco."""
@@ -134,11 +147,14 @@ def cargas_desde_locales(rite_locales: dict, zona_climatica: str,
     100 W), y la carga de cálculo sigue siendo m² × factor de la zona. Sin
     `elementos` (modo rápido) se deduce como siempre: ⌈carga / 100 W⌉."""
     factor = factor_por_zona(zona_climatica)
-    radiadores = str(emisor or "").upper().startswith("RADIADOR")
     w_defecto = _w_elemento((rite_locales or {}).get("w_elemento"))
     cargas = []
     for p in (rite_locales or {}).get("plantas") or []:
         planta = str(p.get("planta", "0"))
+        # Una planta puede llevar SU emisor (cascada: suelo radiante abajo y
+        # conductos arriba, 26RES080_57); si no, el de la instalación.
+        emisor_planta = etiqueta_emisor(p.get("emisor")) if p.get("emisor") else emisor
+        radiadores = str(emisor_planta or "").upper().startswith("RADIADOR")
         for l in p.get("locales") or []:
             nombre = str(l.get("nombre") or "").strip()
             if not nombre:
@@ -150,13 +166,13 @@ def cargas_desde_locales(rite_locales: dict, zona_climatica: str,
                 elementos = str(n_real)
                 potencia = round(n_real * _w_elemento(l.get("w_elemento"), w_defecto))
             else:
-                elementos = elementos_radiador(w, emisor)
+                elementos = elementos_radiador(w, emisor_planta)
                 potencia = w
             cargas.append({
                 "planta": planta, "tipo_local": nombre, "num": len(cargas) + 1,
                 "superficie_m2": _m2_texto(m2),
                 "orientacion": str(l.get("orientacion") or "-"),
-                "cargas_calculo": f"{_m2_texto(m2)}x{factor}", "emisor": emisor,
+                "cargas_calculo": f"{_m2_texto(m2)}x{factor}", "emisor": emisor_planta,
                 "elementos": elementos, "potencia_instalada": potencia,
             })
     return cargas[:MAX_FILAS]
