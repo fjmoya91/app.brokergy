@@ -6,14 +6,16 @@ factura y con el **mes para registrarlo** todavía abierto. El CEE inicial es la
 un inicial firmado hoy de una obra facturada la semana pasada no se sostiene ante el verificador.
 Vale también aunque el usuario diga «firma», «presenta» o «doy por válido».
 
-**30/11/2026, Fran: «esto es muy importante».** Lo amplía en tres cosas:
-1. **No solo la factura**: si ya hay **fotos de la instalación NUEVA montada** (la aerotermia colgada,
-   la placa del equipo nuevo, la caldera vieja ya quitada), la obra ha empezado. La fecha de esas fotos
-   cuenta igual que una factura.
-2. **La normativa deja firmar el CEE hasta un mes antes de presentarlo.** Así que, al GENERAR un CEE
-   inicial que aún no está firmado, la fecha de visita y de firma se **echa hacia atrás** lo que haga
-   falta, como mucho un mes, para que quede ANTES de la factura o de las fotos. **Y se le NOTIFICA a
-   Fran.** No se espera a que lo pare `presentar`.
+**30/11/2026, Fran: «esto es muy importante», y a fuego: LO ÚNICO QUE DELIMITA ES LA FACTURA
+DEFINITIVA.**
+1. **Solo la factura DEFINITIVA.** La obra se puede empezar antes del CEE. Las **fotos** de la
+   instalación ya montada **NO cuentan** («por tener las fotos no pasa nada… lo que delimita es la factura. Si hay una factura no se puede hacer nada»). Una factura de **anticipo** o de acopio de
+   material **tampoco** («las facturas de anticipo sí se permiten, lo que no la definitiva»).
+2. **Con factura definitiva, hay 30 días hacia atrás para firmar.** La normativa deja firmar el CEE
+   hasta un mes antes de presentarlo. Así que, al GENERAR un CEE inicial que aún no está firmado, la
+   fecha de visita y de firma se **echa hacia atrás** lo que haga falta, como mucho 30 días desde hoy,
+   para que quede ANTES de la factura definitiva. **Y se le NOTIFICA a Fran.** No se espera a que lo
+   pare `presentar`.
 3. **Al PRESENTAR, salta el AVISO**: si hay una factura de por medio, se revisa que el CEE esté firmado
    antes. Si no lo está, se le dice que hay que **modificar la fecha y volver a firmarlo**.
 
@@ -21,14 +23,11 @@ Vale también aunque el usuario diga «firma», «presenta» o «doy por válido
 
 ## La comprobación
 
-- **Fecha de obra** = la PRIMERA de: las facturas DEFINITIVAS que computan para el CAE (no las de
-  placas fuera del alcance; **una de ANTICIPO o de acopio de material NO cuenta**: Fran, 30/11/2026,
-  «las facturas de anticipo sí se permiten, lo que no la definitiva»; los scripts aún las cuentan, así
-  que si el ⛔ sale solo por una de anticipo, dilo y no se re-fecha), el inicio de actuación tecleado en el CIFO y la fecha
-  de pruebas del Certificado RITE. **Y las fotos de la instalación nueva ya montada** (30/11/2026): la
-  fecha de la foto si se ve en sus datos (EXIF) o, si no, el día en que llegó (WhatsApp o subida a la
-  app). Esto los scripts no lo miran: lo mira Claude, foto a foto, en los apartados del expediente y en
-  lo que haya mandado el instalador.
+- **Fecha de obra** = la de la PRIMERA factura DEFINITIVA que computa para el CAE (no las de placas
+  fuera del alcance). **Nada más** (Fran, 30/11/2026): ni las fotos de la instalación montada, ni una
+  factura de ANTICIPO o de acopio de material. Los scripts de la regla 199, donde existen, cuentan
+  además las de anticipo, el inicio de actuación del CIFO y las pruebas del RITE: si el ⛔ sale solo por
+  una de esas, dilo y no se re-fecha.
 - **Vale** si la firma y la visita son ANTERIORES a esa fecha (el mismo día no vale), la visita no es
   posterior a la firma y hoy no han pasado 30 días desde la firma.
 - **Ventana de firma posible hoy**: de «hoy − 30 días» al día antes de la fecha de obra. Si la factura
@@ -42,18 +41,18 @@ No se calcula a mano: lo dicen los scripts, con la ventana y una propuesta.
 
 ## Al GENERAR el CEE inicial (aún sin firmar): se echa la fecha atrás y se NOTIFICA
 
-(Fran, 30/11/2026.) Antes de escribir el plan, mira si hay factura, inicio del CIFO, pruebas del RITE o
-fotos de la instalación nueva.
+(Fran, 30/11/2026.) Antes de escribir el plan, mira si hay factura DEFINITIVA. Las fotos de la
+instalación montada no cambian nada.
 
-- **Con algo de eso y una ventana posible**: pon la firma y la visita dentro de la ventana, el mismo
-  día las dos. Usa la propuesta de `cee_inicial.js fechas <nº> --firma <hoy>` (en seco) o, si ese
-  subcomando no existe donde corres, el día ANTERIOR a la primera de esas fechas, siempre que no sea
-  anterior a «hoy − 30 días». Escríbelo con `fechas … --escribir` si existe; si no, en `"fechas"` del
+- **Con factura definitiva y una ventana posible**: pon la firma y la visita dentro de la ventana, el
+  mismo día las dos. Usa la propuesta de `cee_inicial.js fechas <nº> --firma <hoy>` (en seco) o, si ese
+  subcomando no existe donde corres, el día ANTERIOR a esa factura, siempre que no sea anterior a
+  «hoy − 30 días». Escríbelo con `fechas … --escribir` si existe; si no, en `"fechas"` del
   plan, que solo vale si el expediente no tiene ya las suyas.
 - **Y NOTIFÍCALO**, en el informe y en el mensaje a Fran, en una línea con ⚠:
-  «⚠ Fecha de visita y firma echadas atrás al DD/MM: la factura es del DD/MM [o: las fotos de la
-  instalación son del DD/MM]. Hay que presentarlo antes del DD/MM (un mes desde la firma).»
-- **Sin ventana** (la factura o las fotos son de hace más de un mes): no hay fecha que valga. No lo
+  «⚠ Fecha de visita y firma echadas atrás al DD/MM: la factura definitiva es del DD/MM. Hay que
+  presentarlo antes del DD/MM (un mes desde la firma).»
+- **Sin ventana** (la factura definitiva es de hace más de un mes): no hay fecha que valga. No lo
   generes con una fecha inventada. Para y díselo a Fran: el CEE inicial irá posterior a la obra, que
   para el CAE es LEVE, pero el cliente puede perder la deducción del IRPF.
 

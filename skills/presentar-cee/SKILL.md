@@ -24,8 +24,9 @@ del usuario, con su certificado.
 - **Lo encargado a otra persona no se presenta sin preguntar**: si lo presentan los dos, se paga
   la tasa dos veces. `pendientes` dice si queda un encargo antiguo sin cerrar.
 - **⛔ Con la obra ya FACTURADA, el CEE inicial no se presenta sin comprobar la fecha** (Fran,
-  06/11/2026; el 30/11: «esto es muy importante»). Tiene que ir firmado y visitado ANTES de la primera
-  factura (o de las fotos de la instalación nueva) y con el mes de registro abierto. **Al pedir que se
+  06/11/2026; el 30/11: «esto es muy importante»). Tiene que ir firmado y visitado ANTES de la factura
+  DEFINITIVA (las fotos de la obra y las facturas de anticipo no cuentan) y con el mes de registro
+  abierto. **Al pedir que se
   presente, el AVISO sale siempre que haya una factura de por medio**: ✓ si va antes, y si no, ⛔ con
   «hay que modificar la fecha y volver a firmarlo». `preparar` da NO LISTO con la ventana de fechas
   posibles y **se le pregunta a Fran**. Un CEE ya firmado nunca se re-fecha por cuenta propia.

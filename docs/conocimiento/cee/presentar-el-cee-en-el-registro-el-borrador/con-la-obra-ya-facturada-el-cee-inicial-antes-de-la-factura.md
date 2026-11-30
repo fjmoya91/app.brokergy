@@ -16,14 +16,14 @@ con la primera factura. Un inicial firmado HOY de una obra facturada la semana p
 > «⚠ IRPF» en el informe, aunque el expediente sea APTO.
 
 > **30/11/2026, Fran: «esto es muy importante».** Lo amplía en tres cosas:
-> 1. **Las fotos de la instalación NUEVA ya montada** (la aerotermia colgada, la placa del equipo
->    nuevo, la caldera vieja quitada) dicen que la obra ha empezado, igual que una factura. Cuenta su
->    fecha: la del EXIF o, si no, el día en que llegaron. Los scripts no leen fotos: lo comprueba Claude
->    en las skills.
-> 2. **Al GENERAR un CEE inicial que aún no está firmado, la fecha se echa hacia atrás**, como mucho un
->    mes (la normativa deja firmarlo hasta un mes antes de presentarlo), para que la visita y la firma
->    queden antes de la factura o de las fotos. **Se le NOTIFICA a Fran** con una línea ⚠: la fecha
->    puesta, la factura o la foto que lo obliga, y hasta cuándo hay que presentarlo. Esto cambia lo de
+> 1. **Lo ÚNICO que delimita es la factura DEFINITIVA** (corregido el mismo 30/11). En un primer
+>    momento se entendió que las fotos de la instalación ya montada contaban como una factura. Fran lo
+>    corrigió: «por tener las fotos no pasa nada… lo que delimita es la factura. Si hay una factura no se puede hacer nada». La obra se puede empezar; las
+>    fotos no paran nada.
+> 2. **Al GENERAR un CEE inicial que aún no está firmado, la fecha se echa hacia atrás**, como mucho 30
+>    días (la normativa deja firmarlo hasta un mes antes de presentarlo), para que la visita y la firma
+>    queden antes de la factura definitiva. **Se le NOTIFICA a Fran** con una línea ⚠: la fecha
+>    puesta, la factura que lo obliga y hasta cuándo hay que presentarlo. Esto cambia lo de
 >    «decide él» solo para el CEE aún sin firmar. Uno ya firmado sigue sin re-fecharse sin su «sí».
 > 3. **Al PRESENTAR, el aviso sale siempre que haya una factura de por medio**: ✓ si la firma va antes;
 >    si no, ⛔ y «hay que modificar la fecha y volver a firmarlo».
@@ -62,6 +62,11 @@ MATERIAL o ANTICIPO (`motivo_no_inicio`: son facturas emitidas y `facturaInciden
 la firma igual; si Fran la da por buena, lo dice él), el **inicio de actuación tecleado en el CIFO**
 (`fecha_inicio_cifo_manual`) y la **fecha de pruebas del Certificado RITE**
 (`fecha_pruebas_cert_instalacion`). Sin ninguna, no hay nada que comprobar.
+
+> **Corregido el 30/11/2026 (Fran):** la fecha que manda es SOLO la de la primera factura DEFINITIVA.
+> Ni las de anticipo o acopio de material, ni las fotos de la obra. El inicio del CIFO y las pruebas del
+> RITE tampoco, porque lo que delimita es la factura. Cuando se rescate el código, `fechasDeObra` se
+> queda con las facturas sin `motivo_no_inicio`.
 
 **REGLA — la visita también**: anterior a la fecha de obra y no posterior a la firma. Sin visita
 declarada no se da por bueno.
