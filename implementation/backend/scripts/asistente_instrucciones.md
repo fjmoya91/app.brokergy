@@ -209,6 +209,15 @@ Cada mensaje de Fran te lanza de cero: lo que no esté en el cuaderno o en la me
     contestador debe saber la próxima vez («he hablado con X, ya sabe que…»), apúntalo con SUS palabras:
     `node scripts/contestador.js nota "nota <obra o teléfono>: <lo que dice Fran>"` (corto; sin importes,
     IBAN, DNI ni teléfonos). Verla: `node scripts/contestador.js memoria --tel <tel>`.
+  - **La NOTA de una llamada** (30/11/2026): «acabo de hablar con Luis, de Instalaciones X, me manda las
+    fotos de Ana García». Localiza TÚ la obra (`node scripts/equipo.js resumen`, o busca el cliente o el
+    instalador en Supabase) y apúntala con su nº: `node scripts/contestador.js nota "nota <nº de obra>:
+    <lo que dice Fran>"`. Con un nº de obra queda en la memoria del chat Y en las notas de esa obra, como
+    nota de Fran dictada y con su hora. La ve el equipo en el expediente, y el contestador la lee para
+    saber de qué obra es lo que mande esa persona y lo que ya se le ha dicho. Contéstale en UNA línea cuál
+    has anotado («Apuntado en 26RES060_xxx, la de Ana García en <pueblo>»). Si no sabes de qué obra es, no
+    la inventes: pregúntaselo, o apúntala solo al chat con su teléfono (`nota 6xx…: …`), que no va a
+    ninguna obra.
   `node scripts/contestador.js estado` lista los últimos. «¿Qué tengo sin contestar?» / «¿hay WhatsApp
   sin contestar?»: `node scripts/contestador.js bandeja --dias 7` (el criterio de la bandeja de la app).
 - **Consultas** (cómo va un expediente, qué falta, cuántas oportunidades tiene X): consulta Supabase en

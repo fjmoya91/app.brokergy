@@ -501,6 +501,40 @@ prompt; todo en `ajustarRespuesta`, que pasa por la primera respuesta y por la i
    espera lleva ahora un margen de hasta +60 %, fijo para cada mensaje (sale de su id), en `silencioPara(…,
    { variar: true })`.
 
+9. **Fotos en la obra equivocada** (C1428, 30/11, el primer día con este código). Un instalador con seis
+   obras mandó 24 fotos de obra terminada con textos que no nombraban a nadie («Caldera vieja», «La nueva de
+   fuera»). El análisis las puso en 26RES060_231, se guardaron 12 allí y se le dijo que esa obra no se podía
+   facturar. Eran de 26RES060_263, la única de sus obras con el CEE inicial registrado. El instalador llamó
+   dos veces a Fran. **REGLA — con más de una obra posible, guardar exige respaldo** (`obraConRespaldo`,
+   `rondaWhatsapp.js`, con `exigirRespaldo` desde el contestador). La obra la da lo que ÉL ha escrito en las
+   últimas 6 h (código, nº, dos palabras del cliente o de la calle, o el pueblo si solo casa con una). Si no
+   nombra ninguna, decide la coherencia: fotos de obra terminada solo pueden ser de un expediente con el CEE
+   inicial registrado (`seguimiento->>cee_inicial`). Si queda una y es la del análisis, vale. Si no, no se
+   guarda nada, no se habla de ninguna obra (ni facturar ni certificado) y se le pregunta en corto: «¿Son de
+   la obra de Julia en Casasimarro?», o «¿De qué obra son, la de… o la de…?». Si el modelo no pregunta, el
+   código pone la pregunta. Y si corrige de qué obra era algo, se le da la razón en una frase, sin decir que
+   ya está colocado, y lo que hay que mover va en el aviso.
+10. **Las NOTAS del expediente** (Fran, 30/11/2026: «cuando me llame un instalador, si puedo, anoto en notas
+   que acabo de hablar […] Y así que el chat consulte en el expediente a ver si hay alguna nota puesta»).
+   Fuente: [notasObra.js](../../../implementation/backend/services/notasObra.js).
+   - **Se leen las notas de TODAS las obras del contacto**, no solo de la elegida: las de los últimos 5 días,
+     del historial de la oportunidad (`datos_calculo->historial`) y del expediente (`documentacion->historial`).
+     Es una consulta por tabla con solo ese subcampo (regla 22).
+   - **REGLA — solo cuentan las notas de una PERSONA**: las de la app (`_comment`, `_quick`) y las dictadas al
+     asistente (`_dictada`). Las del sistema, de CLAUDE o de un agente no son «Fran ha hablado con él».
+   - **Van en el prompt por delante del dossier**, como «lo que Fran ya ha hablado con él». No se
+     contradicen, y si la respuesta choca con una nota, va a Fran.
+   - **Una nota de las últimas 24 h que hable de una conversación** (o dictada) y que esté en UNA sola de sus
+     obras decide de qué obra es lo que mande (`obraDeLasNotas` → `obraConRespaldo`). Lo recibido pasa a
+     esa obra ANTES de repartir los apartados, y se guarda allí. Una nota de trabajo («FALTA FOTO DE LA
+     PLACA») no decide nada. Sin nota, sigue mandando la regla de no adivinar del punto 9.
+   - **Fran se la puede dictar al asistente por WhatsApp** («acabo de hablar con Luis, me manda las fotos de
+     Ana»). El asistente localiza la obra y ejecuta `contestador.js nota "nota <nº de obra>: …"`. Con un nº de
+     obra, la nota queda en la memoria del chat y TAMBIÉN en las notas de esa obra, como «Fran (dictada al
+     asistente)», con su hora y con 📞 delante (`anotarDictada`, en la oportunidad y releyendo
+     `datos_calculo` justo antes de escribir). Si no sabe de qué obra es, la pregunta o la apunta solo al
+     teléfono; nunca la inventa (`asistente_instrucciones.md`).
+
 Sin arreglar aquí:
 - Toñi recibió dos respuestas, una del contestador (C1403) y otra de otra sesión cinco minutos después.
   Lo que escribe por el MCP (`enviar_whatsapp`) no mira si se acaba de contestar.

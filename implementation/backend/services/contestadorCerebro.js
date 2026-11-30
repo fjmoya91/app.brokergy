@@ -227,9 +227,18 @@ function construirPrompt(ch, obra, dossier, llegado, extra = {}) {
     const peticionNueva = nuevas.length > 0 || !!ch.obraNueva;
     const queNuevas = [...new Set(nuevas.map(n => NOMBRE_TIPO_NUEVA[n.tipo] || 'un documento'))];
     const memoriaTexto = Memoria.paraPrompt(extra.memoria);
+    const notasTexto = require('./notasObra').paraPrompt(extra.notas);
 
     const prompt = `${CONOCIMIENTO}
+${notasTexto ? `
+# LO QUE FRAN YA HA HABLADO CON ÉL (notas del expediente, lo último primero; manda sobre el dossier)
 
+${notasTexto}
+
+Es lo que Fran le ha dicho por teléfono o en persona, o lo que la casa sabe de sus obras estos días. No lo
+contradigas ni se lo vuelvas a explicar: si te dice de qué obra es algo, es esa. Si lo que ibas a contestar
+choca con una nota, ESCALAR con "para_fran": true y en el motivo la nota con la que choca.
+` : ''}
 # DOSSIER DE ESTA CONVERSACIÓN
 
 ${dossierTexto}
@@ -263,6 +272,12 @@ se sabe de cuál, se pregunta de cuál; antes mira lo que ya le hemos pedido (ab
 es de esa obra. Si es de una vivienda que no es ninguna de las suyas (otro Catastro, otra dirección, otro
 titular), es una PETICIÓN NUEVA. Y al preguntar, no le listes las direcciones de sus obras salvo que haga falta
 para que elija.
+Si CORRIGE de qué obra era algo que mandó antes («no es David, esas son de Julia»): dale la razón en una frase,
+sin explicaciones ni disculpas largas; no digas que ya está colocado en su sitio, y en "aviso" lo que hay que
+mover y adónde.${ch.obraDudosa ? `
+NO SE SABE DE QUÉ OBRA ES LO QUE HA MANDADO (tiene varias y no nombra ninguna${ch.obraDudosa.confirmar ? '; por cómo es, parece de UNA: confírmalo' : ''}).
+No se ha guardado en ninguna. Pregúntale en corto, con estas palabras o muy parecidas: «${ch.obraDudosa.pregunta}».
+No le hables de ninguna obra en concreto (ni de lo que le falta, ni de facturar, ni del certificado): solo la pregunta.` : ''}
 ${pedidos.length ? `
 # LO QUE YA LE HEMOS PEDIDO ANTES (mensajes de la app a este número, lo último primero)
 
@@ -876,13 +891,24 @@ function ajustarRespuesta(r, llegado, extra = {}) {
         return { ...r, accion: 'ESCALAR', mensaje: '', acuse: '', borrador: r.mensaje, por: 'SIN_DATOS', aviso: '',
             motivo: `tiene ${audio.n > 1 ? `${audio.n} notas de voz` : 'una nota de voz'} que no he podido oír: escúchala tú${r.motivo ? ` (${r.motivo})` : ''}`, ajustes: ['audio_sin_oir'] };
     }
+    // Con la obra en DUDA (C1428): solo la pregunta de cuál es. Si el modelo no la ha hecho, la pone el
+    // código; y nada de facturar ni del certificado de una obra que no se sabe cuál es.
+    if (extra.obraDudosa?.pregunta) {
+        let m = r.mensaje;
+        if (/factur|certificado|registrad/i.test(m) || !/¿[^?]*\bobras?\b[^?]*\?/i.test(m)) {
+            const sal = SALUDO_INICIAL.exec(m)?.[0]?.trim() || '';
+            const q = extra.obraDudosa.pregunta;
+            m = sal ? `${sal} ${/,$/.test(sal) ? q.charAt(0) + q.charAt(1).toLowerCase() + q.slice(2) : q}` : q;
+            r = { ...r, mensaje: m, ajustes: [...(r.ajustes || []), 'obra_dudosa'] };
+        }
+    }
     const freno = loQueNoSaleSolo(r.mensaje);
     if (freno) {
         return { ...r, accion: 'ESCALAR', mensaje: '', acuse: '', borrador: r.mensaje, por: freno.por, aviso: '',
             motivo: `${freno.motivo}${r.motivo ? ` (${r.motivo})` : ''}`, ajustes: ['no_sale_solo'] };
     }
     let mensaje = r.mensaje;
-    const ajustes = [];
+    const ajustes = [...(r.ajustes || [])];
     // Lo que dijo que no lleva y se le quitó de lo pendiente: que Fran lo confirme.
     const noLleva = [...new Set((extra.noLleva || []).map(q => q.cosa))];
     if (noLleva.length && !noLleva.every(c => sinTildes(r.aviso).includes(sinTildes(c)))) {
