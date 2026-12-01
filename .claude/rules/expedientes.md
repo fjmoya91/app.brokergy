@@ -38,7 +38,7 @@ paths:
 
 - `docs/conocimiento/expedientes/carpetas-de-drive-por-estado.md` — Carpetas de Drive por estado (2026-07-24) · 2,7 KB
 - `docs/conocimiento/expedientes/el-listado-de-expedientes-las-columnas-se-eligen.md` — El listado de expedientes: las columnas se ELIGEN (2026-09-15) · 13,4 KB
-- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 50,3 KB
+- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 52,8 KB
 - `docs/conocimiento/expedientes/modulo-lifecycle-de-expedientes.md` — Módulo Lifecycle de Expedientes (2026-05-20) · 6,7 KB
 - `docs/conocimiento/expedientes/pasar-a-doc-completa-se-valida-todo.md` — Pasar a DOC. COMPLETA es haberlo VALIDADO TODO (2026-11-05) · 3,4 KB
 
@@ -83,6 +83,7 @@ instalación», y el 3.c no se pide como papel aparte.**
   - **REGLA — el dato del fabricante va en `aerotermia`, con su fuente literal.**
   - **REGLA — el instalador certifica uno de dos casos, y el texto sale del catálogo.**
   - **REGLA — sin el dato acreditado, el CIFO FM no se genera.**
+  - **REGLA — la carta acompaña al CIFO FM de esa marca cuando va SIN depósito.**
   - **REGLA — en un FM el CIFO imprime la ficha FM entera y la cifra FM, nunca la vigente.**
   - **REGLA — la cifra es UNA: `res060fc.cae`, la de `calculateRes060FM`**
   - **REGLA — sin la cifra FM no se genera, y se imprime 0, nunca la vigente.**

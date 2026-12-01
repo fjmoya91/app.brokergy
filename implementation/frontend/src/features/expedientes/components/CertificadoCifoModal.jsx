@@ -25,6 +25,7 @@ import { CanalChip, avisoCanales } from '../../../components/CanalChip';
 // idéntico por app y por generación automática. NO dupliques la maquetación aquí.
 import { deriveCifoData, buildCifoHtml, buildDocCss, formatDateSpanish, EMITTER_OPTIONS } from '../logic/cifoDoc';
 import { useInerciaCatalogo } from '../utils/useInerciaCatalogo';
+import { aplicaInerciaFm, inerciaFm, ORIGEN_CARTA_INERCIA } from '../logic/inerciaFm';
 // Orden de los anexos + páginas excluidas de cada uno (documentacion.cifo_annex_prefs).
 import {
     readAnnexPrefs, orderAttachments, orderFromAttachments,
@@ -580,6 +581,45 @@ export function CertificadoCifoModal({ isOpen, onClose, expediente, results, rec
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, expediente?.id]);
+
+    // La CARTA del fabricante sobre la inercia (Panasonic, Aquarea K, L, M y N; Fran,
+    // 01/12/2026): un CIFO FM SIN depósito de un modelo que la tiene en el catálogo la
+    // lleva anexa. Al abrirse, el backend la copia a la carpeta del expediente y la
+    // registra (idempotente); aquí se suma a los anexos con su preview. Con depósito o
+    // con otro equipo, `anexoInerciaVigente` la deja fuera (DocumentacionModule).
+    const cartaPedida = useRef(null);
+    useEffect(() => {
+        if (!isOpen || !expediente?.id || !inerciaCatalogo) return;
+        if (!aplicaInerciaFm(expediente.numero_expediente)) return;
+        const fi = inerciaFm(expediente.instalacion || {}, inerciaCatalogo);
+        const tiene = (expediente.documentacion?.cifo_extra_annexes || []).filter(e => e?.origen === ORIGEN_CARTA_INERCIA);
+        const faltan = (fi.cartas || []).filter(c => !tiene.some(e => String(e.aerotermia_id) === String(c.id)));
+        const clave = `${expediente.id}:${faltan.map(c => c.id).join(',')}`;
+        if (!faltan.length || cartaPedida.current === clave) return;
+        cartaPedida.current = clave;
+        (async () => {
+            try {
+                const { data } = await axios.post(`/api/expedientes/${expediente.id}/anexos-cifo/inercia-fabricante`);
+                for (const annex of (data?.cartas || [])) {
+                    if (tiene.some(e => e.driveId === annex.driveId)) continue;
+                    let previewPages;
+                    try {
+                        const res = await axios.get(`/api/expedientes/${expediente.id}/anexos-cifo/${annex.driveId}/content`, { responseType: 'arraybuffer', validateStatus: s => s === 200 });
+                        previewPages = await renderPdfBufferToImages(res.data);
+                    } catch (_) { /* sin preview: el PDF la lleva igual */ }
+                    setAttachments(prev => prev.some(a => a.id === `extra_${annex.driveId}`) ? prev : [...prev, {
+                        id: `extra_${annex.driveId}`, label: annex.label, isExtra: true,
+                        file: { ...makeSlotFile({ driveId: annex.driveId, link: annex.link, fileName: annex.fileName, source: 'drive' }), ...(previewPages?.length ? { previewPages } : {}) },
+                    }]);
+                    if (onSaveExtraAnnexes) onSaveExtraAnnexes('add', annex);
+                }
+                for (const w of (data?.warnings || [])) console.warn('[CIFO] carta de inercia:', w);
+            } catch (e) {
+                console.warn('[CIFO] carta de inercia del fabricante:', e.message);
+            }
+        })();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, expediente?.id, inerciaCatalogo, expediente?.instalacion?.inercia_modo]);
 
     // La PLACA que justifica el COP del Anexo VI. Carga, elección y subida en
     // `PlacaScopAcs.jsx`, COMPARTIDO con el popup del Certificado RES080.

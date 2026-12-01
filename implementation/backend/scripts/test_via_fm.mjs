@@ -397,6 +397,28 @@ console.log('\n— La inercia del CIFO FM con el mínimo del FABRICANTE, del cat
 
     // El TEXTO del CIFO (los dos casos, con la cita del catálogo) lo comprueba
     // check_cifo_paginas.mjs, que es el que monta un expediente entero y lo pinta.
+
+    // La CARTA del fabricante (Panasonic, 01/12/2026): mínimo 0 = «no lo fija».
+    const { anexoInerciaVigente, ORIGEN_CARTA_INERCIA } = await import(pathToFileURL(path.join(__dirname, '../../frontend/src/features/expedientes/logic/inerciaFm.js')).href);
+    const PANA = { id: 446, marca: 'PANASONIC', modelo_comercial: 'Aquarea High Performance Serie M R290', inercia_min_litros: 0, inercia_exige_deposito: false,
+        inercia_fuente_documento: 'Panasonic España, nota informativa … Generaciones K, L, M y N, de 01/12/2026', inercia_fuente_cita: 'Panasonic declara que NO es condición necesaria …',
+        inercia_carta: 'https://drive.google.com/file/d/CARTA/view' };
+    const instP = (extra) => ({ aerotermia_cal: { aerotermia_db_id: 446, potencia: 12 }, ...extra });
+    ok(inerciaAcreditada(PANA) && !inerciaAcreditada({ ...PANA, inercia_min_litros: null }), 'mínimo 0 con documento y cita está ACREDITADO (no fija mínimo); sin número, no');
+    const p = inerciaFm(instP({ inercia_modo: 'sin_deposito', inercia_litros: 60 }), { 446: PANA });
+    ok(!p.falta.length && p.sinMinimo && p.minStr === null && /No lo fija/.test(p.minTexto) && p.cartas.length === 1,
+        'Panasonic sin depósito: se genera, sin mínimo, y su carta va anexa');
+    const pd = inerciaFm(instP({ inercia_modo: 'deposito', inercia_litros: 160, inercia_deposito_litros: 100 }), { 446: PANA });
+    ok(!pd.falta.length && pd.cartas.length === 0, 'Panasonic con depósito: se genera y la carta NO va');
+    const mix = inerciaFm({ aerotermia_cal: { aerotermia_db_id: 446, potencia: 12, equipos_extra: [{ aerotermia_db_id: 87, potencia: 12 }] }, inercia_modo: 'sin_deposito', inercia_litros: 30 }, { 446: PANA, 87: SIME });
+    ok(falta(mix, /MENOR que el mínimo/) && mix.minTotal === 40 && !mix.sinMinimo, 'cascada Panasonic + SIME: manda el mínimo del SIME (40 L)');
+    const carta = { driveId: 'x', origen: ORIGEN_CARTA_INERCIA, aerotermia_id: 446 };
+    ok(anexoInerciaVigente(carta, instP({ inercia_modo: 'sin_deposito' }), '26RES060FM_227')
+        && !anexoInerciaVigente(carta, instP({ inercia_modo: 'deposito' }), '26RES060FM_227')
+        && !anexoInerciaVigente(carta, { aerotermia_cal: { aerotermia_db_id: 211 }, inercia_modo: 'sin_deposito' }, '26RES060FM_227')
+        && !anexoInerciaVigente(carta, instP({ inercia_modo: 'sin_deposito' }), '26RES060_227')
+        && anexoInerciaVigente({ driveId: 'y' }, instP({ inercia_modo: 'deposito' }), '26RES060FM_227'),
+        'la carta solo va con el CIFO FM sin depósito y el mismo equipo; los demás anexos, siempre');
 }
 
 console.log(fallos ? `\n✗ ${fallos} fallo(s)` : '\n✓ todo correcto');

@@ -66,10 +66,35 @@ const THERMOR_EXCELLIA_14 = {
     inercia_fuente_url: 'https://thermor.es/content/download/2022/file/CAP-TECNICO.pdf?version=1',
 };
 
+// Panasonic (01/12/2026): no da un volumen mínimo; manda una NOTA INFORMATIVA firmada
+// (Ferran Moyano, Product Manager A2W) que dice que en las Aquarea de las
+// generaciones K, L, M y N no es condición necesaria ningún depósito de inercia. No
+// vale para las Big Aquarea de la serie M (20-30 kW) ni para generaciones anteriores
+// (F, H, J). La nota se guarda en la carpeta del catálogo y va ANEXA al CIFO FM de
+// cada obra sin depósito (`inercia_carta`); el mínimo queda en 0 = «no lo fija».
+const CARTA_PANASONIC = 'PANASONIC AQUAREA K-L-M-N - NOTA SIN DEPOSITO DE INERCIA (01-12-2026).pdf';
+const PANASONIC_KLMN = {
+    inercia_min_litros: 0, inercia_min_cascada_litros: null, inercia_exige_deposito: false,
+    inercia_fuente_documento: 'Panasonic España (sucursal de Panasonic Marketing Europe GmbH), nota informativa «Exención de instalación de depósito de inercia en bombas de calor aire-agua AQUAREA Generaciones K, L, M y N», de 01/12/2026',
+    inercia_fuente_pagina: 'pág. 1 (no aplica a los Big Aquarea de la serie M)',
+    inercia_fuente_cita: 'Panasonic declara que NO es condición necesaria para cumplir con los requisitos exigidos por Panasonic como empresa fabricante, la instalación de ninguno de los siguientes elementos externos en una instalación de bomba de calor AQUAREA generaciones K, L, M* y N: Depósito de agua de inercia que aporte un volumen de agua adicional. Depósito de agua que actúe como separador hidráulico. Una o varias bombas que impulsen circuitos secundarios.',
+    inercia_fuente_url: null,
+};
+// [id, código de la unidad exterior que tiene que casar]. Fuera: 1, 3, 47 (gen. H),
+// 69, 107 (F), 434, 584, 585 (J), 512 y 625 (PACi, aire-aire) y 74 («Aquarea HT 7 KW»:
+// la fila mezcla un conjunto F con unidades L; se aclara antes de darle la nota).
+const PANASONIC_IDS = [
+    [515, 'WH-UDZ05KE5'], [566, 'WH-UDZ09KE5'], [594, 'WH-UDZ12KE5'], [615, 'WH-UDZ09KE5'], [622, 'WH-UDZ09KE5'],
+    [510, 'WH-WDG09LE5'], [511, 'WH-WDG09LE5'],
+    [109, 'WH-WXG16ME8'], [127, 'WH-WXG12ME5'], [587, 'WH-WXG09ME5'],
+    [446, 'WH-WDG12ME5'], [447, 'WH-WDG16ME5'], [448, 'WH-WDG09ME8'], [449, 'WH-WDG12ME8'], [450, 'WH-WDG16ME8'],
+    [451, 'WH-WDG12ME5'], [452, 'WH-WDG12ME5'], [453, 'WH-WDG12ME5'], [454, 'WH-WDG16ME5'], [455, 'WH-WDG16ME5'],
+    [456, 'WH-WDG16ME5'], [457, 'WH-WDG09ME8'], [458, 'WH-WDG09ME8'], [459, 'WH-WDG09ME8'], [460, 'WH-WDG12ME8'],
+    [461, 'WH-WDG12ME8'], [462, 'WH-WDG12ME8'], [463, 'WH-WDG16ME8'], [464, 'WH-WDG16ME8'], [465, 'WH-WDG16ME8'],
+    [523, 'WH-WDG12ME5'], [616, 'WH-WDG12ME5'],
+];
+
 // ── Modelos: id del catálogo, lo que tiene que casar y su fuente ───────────────
-// Sin fuente del fabricante (30/11/2026): Panasonic 127 (WH-WXG12ME5) y 446
-// (WH-WDG12ME5). El manual de instalación está en el PRO Club de Panasonic; hasta
-// tenerlo, el CIFO FM de esos modelos no se genera.
 const ENTRADAS = [
     { id: 87,  casa: 'SHP M PRO 012', ...SIME },
     { id: 53,  casa: 'SHP M PRO 014', ...SIME },
@@ -79,7 +104,29 @@ const ENTRADAS = [
     { id: 471, casa: 'AURUM160YMT', ...JOHNSON_AURUM_M },
     { id: 78,  casa: 'EXCELLIA', ...THERMOR_EXCELLIA_14, inercia_fuente_pagina: 'ficha Alféa Excellia A.I., «Conexión hidráulica», pág. 24 del PDF' },
     { id: 621, casa: 'EXCELLIA', ...THERMOR_EXCELLIA_14, inercia_fuente_pagina: 'ficha Alféa Excellia Duo A.I., «Conexión hidráulica», pág. 42 del PDF' },
+    ...PANASONIC_IDS.map(([id, casa]) => ({ id, casa, ...PANASONIC_KLMN, inercia_carta: '@CARTA_PANASONIC' })),
 ];
+
+// La carta, en la carpeta del catálogo (`catalogoFichas.CARPETAS.aerotermia`): si ya
+// está, se usa; si no, se sube desde `--carta-panasonic=<ruta del PDF>`.
+async function enlaceCartaPanasonic() {
+    const { CARPETAS } = require('../services/catalogoFichas');
+    const drive = require('../services/driveService');
+    const carpeta = CARPETAS.aerotermia.id;
+    let id = await drive.findFileByName(carpeta, CARTA_PANASONIC);
+    const arg = process.argv.find(a => a.startsWith('--carta-panasonic='));
+    if (!id && arg) {
+        if (!ESCRIBIR) return { link: '(se subirá)', nueva: true };
+        const buf = require('fs').readFileSync(arg.slice('--carta-panasonic='.length));
+        if (buf.subarray(0, 4).toString() !== '%PDF') throw new Error('La carta no es un PDF');
+        const subida = await drive.saveFileToFolder(carpeta, CARTA_PANASONIC, 'application/pdf', buf);
+        if (!subida) throw new Error('No se pudo subir la carta a Drive');
+        return { link: subida.link, nueva: true };
+    }
+    if (!id) return null;
+    const meta = await drive.getFileMetadata(id);
+    return { link: meta?.webViewLink || `https://drive.google.com/file/d/${id}/view`, nueva: false };
+}
 
 const norm = (s) => String(s || '').toUpperCase().replace(/[\s\-_.]/g, '');
 
@@ -93,13 +140,24 @@ const norm = (s) => String(s || '').toUpperCase().replace(/[\s\-_.]/g, '');
         if (ESCRIBIR) process.exit(1);
     }
     const porId = Object.fromEntries(data.map((r) => [r.id, r]));
+    const carta = await enlaceCartaPanasonic();
+    console.log(carta ? `Carta Panasonic: ${carta.nueva ? 'SE SUBE a' : 'ya está en'} la carpeta del catálogo (${CARTA_PANASONIC}).` : `✗ Carta Panasonic: no está en la carpeta del catálogo; pásala con --carta-panasonic=<ruta>.`);
     let cambios = 0, malos = 0;
-    for (const { id, casa, ...valores } of ENTRADAS) {
+    for (const { id, casa, ...entrada } of ENTRADAS) {
+        const valores = { ...entrada };
+        if (valores.inercia_carta === '@CARTA_PANASONIC') {
+            if (!carta) { console.log(`✗ ${id}: sin la carta de Panasonic — no se toca`); malos++; continue; }
+            valores.inercia_carta = carta.link;
+        }
         const fila = porId[id];
         const nombre = fila ? [fila.marca, fila.modelo_comercial || fila.modelo_conjunto].filter(Boolean).join(' ') : '—';
         if (!fila) { console.log(`✗ ${id}: no está en el catálogo`); malos++; continue; }
         const texto = norm([fila.modelo_comercial, fila.modelo_conjunto, fila.modelo_ud_exterior, fila.modelo_ud_interior].join(' '));
         if (!texto.includes(norm(casa))) { console.log(`✗ ${id} (${nombre}): no casa con «${casa}» — no se toca`); malos++; continue; }
+        // La nota de Panasonic no vale para los Big Aquarea (20-30 kW).
+        if (valores.inercia_fuente_documento === PANASONIC_KLMN.inercia_fuente_documento && Number(fila.potencia_calefaccion) >= 20) {
+            console.log(`✗ ${id} (${nombre}): ${fila.potencia_calefaccion} kW — Big Aquarea, la nota no aplica`); malos++; continue;
+        }
         const nuevo = { ...valores, inercia_comprobado_por: COMPROBADO_POR, inercia_comprobado_at: new Date().toISOString() };
         const dif = Object.entries(valores).filter(([k, v]) => String(fila[k] ?? '') !== String(v ?? ''));
         console.log(`${dif.length ? '→' : '='} ${id} ${nombre}: mínimo ${valores.inercia_min_litros} L${valores.inercia_exige_deposito ? ' · EXIGE depósito' : ''} · ${valores.inercia_fuente_documento}, ${valores.inercia_fuente_pagina}`);

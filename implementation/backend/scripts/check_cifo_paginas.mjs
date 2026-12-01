@@ -67,6 +67,12 @@ const INERCIA_CAT = {
          inercia_fuente_documento: 'Daikin, manual de instalación EBVH/X11+16S18+23D, 4P643599-1C (2022.08)', inercia_fuente_pagina: '§5.3.1, pág. 15',
          inercia_fuente_cita: 'Compruebe que el volumen de agua total en la instalación, EXCLUYENDO el volumen de agua interno de la unidad interior, sea superior al volumen de agua mínimo: Refrigeración 20 l · Calefacción 20 l',
          inercia_fuente_url: 'https://www.daikin.es/content/dam/document-library/installation-manuals/heat/air-to-water-heat-pump-low-temperature/ebvh-d6v/EBVH-D6V.EBVH-D9W.EBVX-D6V.EBVX-D9W_Installation%20manual_4PES643599-1C_Spanish.pdf' },
+    // Panasonic (01/12/2026): no fija mínimo (0) y su CARTA va anexa sin depósito.
+    3: { id: 3, marca: 'PANASONIC', modelo_comercial: 'Aquarea High Performance Serie M R290', inercia_min_litros: 0, inercia_exige_deposito: false,
+         inercia_fuente_documento: 'Panasonic España (sucursal de Panasonic Marketing Europe GmbH), nota informativa «Exención de instalación de depósito de inercia en bombas de calor aire-agua AQUAREA Generaciones K, L, M y N», de 01/12/2026',
+         inercia_fuente_pagina: 'pág. 1 (no aplica a los Big Aquarea de la serie M)',
+         inercia_fuente_cita: 'Panasonic declara que NO es condición necesaria para cumplir con los requisitos exigidos por Panasonic como empresa fabricante, la instalación de ninguno de los siguientes elementos externos en una instalación de bomba de calor AQUAREA generaciones K, L, M* y N: Depósito de agua de inercia que aporte un volumen de agua adicional. Depósito de agua que actúe como separador hidráulico. Una o varias bombas que impulsen circuitos secundarios.',
+         inercia_fuente_url: null, inercia_carta: 'https://drive.google.com/file/d/CARTA/view' },
 };
 
 const base = (numero_expediente = '26RES060_146') => ({
@@ -301,6 +307,19 @@ const casos = [
         const e = fmCaso(cascada(5), '26RES060FM_1');
         e.instalacion.aerotermia_cal.equipos_extra[3].aerotermia_db_id = 2;
         return conDelegacion(e, { largos: true });
+    })()],
+    // Panasonic sin depósito (01/12/2026): sin mínimo, con la cita de su carta (la
+    // más larga) y la carta anexa; zona D y textos largos, el peor caso de la hoja.
+    ['RES060_FM · inercia · Panasonic sin mínimo · carta anexa · zona D', (() => {
+        const e = fmCaso(cascada(1), '26RES060FM_1');
+        e.instalacion.aerotermia_cal.aerotermia_db_id = 3;
+        return conDelegacion(e, { largos: true });
+    })()],
+    ['RES060_FM · inercia · Panasonic con depósito', (() => {
+        const e = fmCaso(cascada(1), '26RES060FM_1');
+        e.instalacion.aerotermia_cal.aerotermia_db_id = 3;
+        e.instalacion.inercia_modo = 'deposito'; e.instalacion.inercia_deposito_litros = 100;
+        return e;
     })()],
     // ── Vía FM: el CIFO como SU ficha (RES060_FM / RES093_FM, -S) ─────────────
     // La cifra la da `fmExpediente.js` (la de la pestaña Económico). Lo que cambia
@@ -540,10 +559,14 @@ for (const [nombre, exp, opts = {}] of casos) {
     // y dice el caso que se ha elegido (logic/inerciaFm.js, 30/11/2026).
     if (data.fmInercia) {
         const fi = data.fmInercia;
-        const textoOk = htmlCifo.includes(fi.minStr) && fi.fuentes.every((f) => htmlCifo.includes(f.cita) && htmlCifo.includes(f.documento))
+        const textoOk = htmlCifo.includes(fi.minTexto) && fi.fuentes.every((f) => htmlCifo.includes(f.cita) && htmlCifo.includes(f.documento))
             && (fi.modo === 'deposito'
                 ? htmlCifo.includes(`depósito de inercia de ${fi.depositoStr}`) && !htmlCifo.includes('no necesita depósito')
-                : htmlCifo.includes('no necesita depósito de inercia') && htmlCifo.includes('también con todas las válvulas de zona cerradas'));
+                    && !htmlCifo.includes('Se adjunta en anexo')
+                : htmlCifo.includes('no necesita depósito de inercia') && htmlCifo.includes('también con todas las válvulas de zona cerradas'))
+            // Sin mínimo (Panasonic): lo dice, no imprime «0 litros», y sin depósito la carta va anexa.
+            && (!fi.sinMinimo || (htmlCifo.includes('no fija un volumen mínimo') && !/(^|[^\d.,])0 litros/.test(htmlCifo)
+                && (fi.modo !== 'sin_deposito' || (htmlCifo.includes('su carta se adjunta en anexo') && htmlCifo.includes('Se adjunta en anexo')))));
         if (!textoOk) { console.log(`❌ ${nombre}: la hoja de inercia no dice el caso (${fi.modo}) con el mínimo y la cita del catálogo`); malos++; }
     }
     await page.setContent(htmlCifo, { waitUntil: 'load' });

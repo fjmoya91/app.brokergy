@@ -26,6 +26,14 @@
 // Sin el dato acreditado de CADA modelo, sin el caso o con Y < X, el CIFO FM NO se
 // genera: todo eso va a `falta`, que es lo que para la puerta de «Generar».
 //
+// LA CARTA DEL FABRICANTE (Fran, 01/12/2026)
+// Hay marcas que no dan un volumen mínimo, sino una carta: Panasonic declara que en
+// sus Aquarea K, L, M y N no es condición necesaria ningún depósito de inercia. En el
+// catálogo eso es `inercia_min_litros = 0` («no fija mínimo»), con la cita de la carta
+// y la carta en `inercia_carta`. Cuando la obra va SIN depósito, la carta ACOMPAÑA al
+// CIFO FM como anexo (`cifo_extra_annexes` con `origen: 'inercia_fabricante'`; ver
+// `anexoInerciaVigente`): con depósito, o si se cambia de equipo, deja de anexarse.
+//
 // Este módulo es ESM puro: lo importan el frontend y el backend (cifoService). El
 // catálogo NO lo carga él: se le pasa (`catalogo`), como array de filas o como
 // objeto/Map por id.
@@ -49,6 +57,13 @@ const num = (v) => {
     return Number.isFinite(n) && n > 0 ? n : null;
 };
 
+// El mínimo del catálogo admite 0: «el fabricante no fija un mínimo» (con su cita).
+const num0 = (v) => {
+    if (v === null || v === undefined || v === '') return null;
+    const n = Number(String(v).replace(',', '.'));
+    return Number.isFinite(n) && n >= 0 ? n : null;
+};
+
 const es = (n, dec = 0) => n.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
 /** Los ids de catálogo de las unidades de calefacción (la 1 y las de cascada), en orden. */
@@ -56,10 +71,31 @@ export function idsCatalogoInercia(inst = {}) {
     return getUnidades(inst?.aerotermia_cal || {}).map(u => u?.aerotermia_db_id ?? null);
 }
 
-/** ¿La fila del catálogo trae el mínimo del fabricante ACREDITADO (número + documento + cita)? */
+/** ¿La fila del catálogo trae el mínimo del fabricante ACREDITADO (número —0 vale— + documento + cita)? */
 export function inerciaAcreditada(fila) {
-    return !!(fila && num(fila.inercia_min_litros) && String(fila.inercia_fuente_documento || '').trim()
+    return !!(fila && num0(fila.inercia_min_litros) !== null && String(fila.inercia_fuente_documento || '').trim()
         && String(fila.inercia_fuente_cita || '').trim());
+}
+
+/** Marca de los anexos del CIFO que son la carta del fabricante sobre la inercia. */
+export const ORIGEN_CARTA_INERCIA = 'inercia_fabricante';
+
+/** Nombre del fichero de la carta en la carpeta del expediente (uno por modelo). */
+export function nombreCartaInercia(numero, fila) {
+    const marca = String(fila?.marca || 'FABRICANTE').toUpperCase().replace(/[\\/:*?"<>|]/g, '-').trim();
+    return `${numero} - CARTA ${marca} INERCIA (catálogo ${fila?.id}).pdf`;
+}
+
+/**
+ * ¿Este anexo extra del CIFO va en el PDF? Todos sí, salvo la carta del fabricante
+ * sobre la inercia, que solo acompaña a un CIFO FM SIN depósito y del MISMO equipo
+ * (si se pasa a «con depósito» o se cambia de modelo, se queda fuera sin borrarla).
+ */
+export function anexoInerciaVigente(extra, inst = {}, numero = '') {
+    if (!extra || extra.origen !== ORIGEN_CARTA_INERCIA) return true;
+    if (!aplicaInerciaFm(numero)) return false;
+    if (String(inst?.inercia_modo || '').toLowerCase() !== 'sin_deposito') return false;
+    return idsCatalogoInercia(inst).some(id => id != null && String(id) === String(extra.aerotermia_id));
 }
 
 const buscar = (catalogo, id) => {
@@ -101,24 +137,30 @@ export function inerciaFm(inst = {}, catalogo = null) {
             falta.push(`Volumen mínimo de agua del fabricante de ${nombreModelo(fila, u)}, con su documento y su cita — en el catálogo de aerotermia (inercia, vía FM)`);
             continue;
         }
-        const min = num(fila.inercia_min_litros);
-        const porUnidad = unidades > 1 ? (num(fila.inercia_min_cascada_litros) || min) : min;
+        const min = num0(fila.inercia_min_litros);
+        const porUnidad = unidades > 1 ? (num(fila.inercia_min_cascada_litros) ?? min) : min;
         minTotal += porUnidad;
         if (fila.inercia_exige_deposito) exigeDeposito = true;
         if (!fuentes.some(f => String(f.id) === String(fila.id))) {
             fuentes.push({
-                id: fila.id, modelo: nombreModelo(fila, u), min, porUnidad,
+                id: fila.id, modelo: nombreModelo(fila, u), marca: fila.marca || null, min, porUnidad,
+                sinMinimo: min === 0,
                 cascada: num(fila.inercia_min_cascada_litros),
                 documento: String(fila.inercia_fuente_documento).trim(),
                 pagina: String(fila.inercia_fuente_pagina || '').trim() || null,
                 cita: String(fila.inercia_fuente_cita).trim(),
                 url: String(fila.inercia_fuente_url || '').trim() || null,
+                carta: String(fila.inercia_carta || '').trim() || null,
                 exigeDeposito: !!fila.inercia_exige_deposito,
             });
         }
     }
     if (!unidadesArr.length) falta.push('Modelo de la bomba de calor (del catálogo) — en Instalación');
     if (!acreditado) minTotal = null;
+    // Ningún modelo fija un mínimo (todos en 0, p. ej. la carta de Panasonic).
+    const sinMinimo = acreditado && minTotal === 0;
+    // Las cartas del fabricante que acompañan al CIFO cuando va SIN depósito.
+    const cartas = modo === 'sin_deposito' ? fuentes.filter(f => f.carta) : [];
 
     if (!modo) falta.push('Inercia (vía FM): si la instalación lleva depósito de inercia o no — en Instalación');
     if (!litros) falta.push('Volumen de agua total de la instalación (inercia, vía FM) — en Instalación');
@@ -137,11 +179,13 @@ export function inerciaFm(inst = {}, catalogo = null) {
 
     return {
         modo, litros, depositoLitros, minTotal, potenciaKw, unidades, especifico, fuentes, exigeDeposito,
+        acreditado: acreditado && unidadesArr.length > 0, sinMinimo, cartas,
         litrosStr: litros ? `${es(litros)} litros` : '—',
         depositoStr: depositoLitros ? `${es(depositoLitros)} litros` : null,
         potenciaStr: potenciaKw ? `${es(potenciaKw, potenciaKw % 1 ? 1 : 0)} kW${unidades > 1 ? ` (${unidades} unidades en cascada)` : ''}` : '—',
         especificoStr: especifico ? `${es(especifico, 1)} l/kW` : '—',
         minStr: minTotal ? `${es(minTotal)} litros` : null,
+        minTexto: minTotal ? `${es(minTotal)} litros` : (sinMinimo ? 'No lo fija: no exige depósito' : null),
         falta,
         avisos,
     };

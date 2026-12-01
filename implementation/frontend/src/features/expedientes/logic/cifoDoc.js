@@ -1544,16 +1544,22 @@ export function buildCifoHtml({ data, appUrl, attachments = [], withAnnexPreview
 
             ${subLabel(`${++n}. Inercia hidráulica · documento 3.c`, '#6E6E66', '14px')}
             ${pDecl(`La empresa instaladora <b>certifica</b> que la instalación dispone de la <b>inercia hidráulica necesaria para garantizar el correcto funcionamiento de la bomba de calor en todas las condiciones de operación previstas, de acuerdo con las especificaciones del fabricante</b>${fi.modo === 'deposito'
-                ? `: lleva un <b>depósito de inercia de ${fi.depositoStr}</b>, y el volumen de agua total de la instalación, <b>${fi.litrosStr}</b>, cumple el mínimo de <b>${fi.minStr}</b> que exige el fabricante${fi.unidades > 1 ? ` para las ${fi.unidades} unidades en cascada` : ''}.`
-                : `, y que <b>no necesita depósito de inercia</b>: el fabricante exige un volumen mínimo de agua en la instalación de <b>${fi.minStr}</b>${fi.unidades > 1 ? ` para las ${fi.unidades} unidades en cascada` : ''}, y la instalación dispone de <b>${fi.litrosStr}</b> de agua siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>.`}`)}
+                ? (fi.sinMinimo
+                    ? `: lleva un <b>depósito de inercia de ${fi.depositoStr}</b>, y el volumen de agua total de la instalación es de <b>${fi.litrosStr}</b> (el fabricante no fija un volumen mínimo).`
+                    : `: lleva un <b>depósito de inercia de ${fi.depositoStr}</b>, y el volumen de agua total de la instalación, <b>${fi.litrosStr}</b>, cumple el mínimo de <b>${fi.minStr}</b> que exige el fabricante${fi.unidades > 1 ? ` para las ${fi.unidades} unidades en cascada` : ''}.`)
+                : (fi.sinMinimo
+                    // La carta del fabricante (p. ej. Panasonic, Aquarea K, L, M y N): no
+                    // fija mínimo y deja al instalador asegurar el caudal mínimo de trabajo.
+                    ? `, y que <b>no necesita depósito de inercia</b>: el fabricante declara que no es condición necesaria instalar un depósito de inercia${(fi.cartas || []).length ? ' (su carta se adjunta en anexo)' : ''} y no fija un volumen mínimo de agua; la instalación dispone de <b>${fi.litrosStr}</b> de agua siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>, y garantiza el caudal mínimo de trabajo del equipo.`
+                    : `, y que <b>no necesita depósito de inercia</b>: el fabricante exige un volumen mínimo de agua en la instalación de <b>${fi.minStr}</b>${fi.unidades > 1 ? ` para las ${fi.unidades} unidades en cascada` : ''}, y la instalación dispone de <b>${fi.litrosStr}</b> de agua siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>.`)}`)}
             ${rowsBox(`
                 ${kv('Depósito de inercia', fi.modo === 'deposito' ? `Sí, de ${fi.depositoStr}` : 'No lo necesita')}
                 ${kv('Volumen de agua total', `<b>${fi.litrosStr}</b>`)}
-                ${kv('Volumen mínimo del fabricante', fi.minStr || '—')}
+                ${kv('Volumen mínimo del fabricante', fi.minTexto || '—')}
                 ${kv('Potencia térmica nominal de la bomba de calor', fi.potenciaStr)}
                 ${kv('Volumen específico', `<b>${fi.especificoStr}</b>`, true)}
             `)}
-            ${(fi.fuentes || []).map(f => `<p style="margin:8px 0 0;font-size:10.5px;line-height:1.5;color:#4a4a44;"><b>Especificación del fabricante${fi.fuentes.length > 1 ? ` · ${f.modelo}` : ''}:</b> ${f.documento}${f.pagina ? `, ${f.pagina}` : ''}: <i>«${f.cita}»</i>${f.url ? ` <span style="color:#6E6E66;word-break:break-all;">(${f.url})</span>` : ''}</p>`).join('')}
+            ${(fi.fuentes || []).map(f => `<p style="margin:8px 0 0;font-size:10.5px;line-height:1.5;color:#4a4a44;"><b>Especificación del fabricante${fi.fuentes.length > 1 ? ` · ${f.modelo}` : ''}:</b> ${f.documento}${f.pagina ? `, ${f.pagina}` : ''}: <i>«${f.cita}»</i>${f.url ? ` <span style="color:#6E6E66;word-break:break-all;">(${f.url})</span>` : ''}${(fi.cartas || []).some(c => String(c.id) === String(f.id)) ? ' <b>Se adjunta en anexo.</b>' : ''}</p>`).join('')}
             <p style="margin:8px 0 0;font-size:10.5px;line-height:1.5;color:#6E6E66;">El volumen de agua total es el contenido en el circuito hidráulico de la instalación (depósito de inercia, si lo hay, tuberías y unidades terminales). El volumen específico es ese volumen dividido entre la potencia térmica nominal de la bomba de calor instalada${fi.unidades > 1 ? ' (suma de las unidades en cascada)' : ''}.</p>
             ${footer}
         </div>

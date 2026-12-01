@@ -8888,6 +8888,29 @@ router.post('/:id/anexos-cifo/upload', enforceAuth, async (req, res) => {
     }
 });
 
+// ─── POST /api/expedientes/:id/anexos-cifo/inercia-fabricante ────────────────
+// La CARTA del fabricante sobre la inercia (Panasonic, Aquarea K, L, M y N; Fran,
+// 01/12/2026): si el CIFO FM va SIN depósito y el modelo del catálogo tiene carta
+// (`aerotermia.inercia_carta`), la copia a la carpeta del expediente y la registra en
+// `cifo_extra_annexes` (origen 'inercia_fabricante'). Idempotente. La llama el modal
+// del CIFO al abrirse; `generar_cifo` hace lo mismo por su cuenta (cifoService).
+router.post('/:id/anexos-cifo/inercia-fabricante', enforceAuth, async (req, res) => {
+    try {
+        const cifo = require('../services/cifoService');
+        const loaded = await cifo.loadExpedientePayload(req.params.id);
+        if (!loaded?.exp) return res.status(404).json({ error: 'expediente_not_found' });
+        const catalogo = await cifo.cargarCatalogoInercia(loaded.exp);
+        const { nuevos, warnings } = await cifo.ensureCartaInercia(loaded.exp, catalogo, { persistir: true });
+        // Todas las cartas registradas (las de antes y las nuevas): si la copia local
+        // de la app no las tenía, el modal las suma igual.
+        const cartas = (loaded.exp.documentacion?.cifo_extra_annexes || []).filter(e => e?.origen === 'inercia_fabricante');
+        res.json({ nuevos, cartas, warnings });
+    } catch (err) {
+        console.error('Error POST /:id/anexos-cifo/inercia-fabricante:', err);
+        res.status(500).json({ error: 'internal', message: err.message });
+    }
+});
+
 // ─── GET /api/expedientes/:id/anexos-cifo/:driveId/content ───────────────────
 // Sirve el contenido binario de un anexo extra del CIFO. Solo lo permite si el
 // driveId aparece en documentacion.cifo_extra_annexes del expediente (para no

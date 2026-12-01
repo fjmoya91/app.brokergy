@@ -522,6 +522,7 @@ function buildPayload(body) {
         inercia_fuente_pagina:      str(body.inercia_fuente_pagina),
         inercia_fuente_cita:        str(body.inercia_fuente_cita),
         inercia_fuente_url:         str(body.inercia_fuente_url),
+        inercia_carta:              str(body.inercia_carta),
         inercia_comprobado_por:     str(body.inercia_comprobado_por),
         inercia_comprobado_at:      str(body.inercia_comprobado_at) || (num(body.inercia_min_litros) ? new Date().toISOString() : null),
     } : {};

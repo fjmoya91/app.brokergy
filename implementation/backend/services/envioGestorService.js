@@ -299,7 +299,10 @@ async function anexosFichaTecnica(ctx) {
         // Y los anexos SUELTOS que se le añadieron al certificado a mano: en el
         // fichero presentado son fichas de materiales, así que forman parte de lo
         // que hay que entregar aparte.
+        // La carta del fabricante sobre la inercia solo cuando el CIFO FM la lleva.
+        const { anexoInerciaVigente } = await import(require('url').pathToFileURL(require('path').join(__dirname, '../../frontend/src/features/expedientes/logic/inerciaFm.js')).href);
         for (const ex of (Array.isArray(doc.cifo_extra_annexes) ? doc.cifo_extra_annexes : [])) {
+            if (!anexoInerciaVigente(ex, ctx.exp?.instalacion || {}, ctx.exp?.numero_expediente)) continue;
             const id = ex.driveId || driveIdDe(ex.link);
             if (id) attachments.push({ id: `extra_${id}`, label: ex.label || 'Documento anexo', file: { driveId: id } });
         }

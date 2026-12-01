@@ -116,10 +116,21 @@ lo hay; en Daikin manda la unidad INTERIOR), apartado del caudal y el volumen de
 | `inercia_fuente_pagina` | Apartado y página («§5.3.1, pág. 15») |
 | `inercia_fuente_cita` | La frase **LITERAL** del manual, sin resumir |
 | `inercia_fuente_url` | URL del PDF oficial |
+| `inercia_carta` | Solo si el fabricante da una **carta** en vez de un mínimo: el enlace del PDF en la carpeta del catálogo. Va anexa al CIFO FM sin depósito |
 
 Lo que el manual diga de las **válvulas de zona** (que el mínimo se mantenga con todas cerradas) se dice
 en el informe: es lo que el instalador certifica. Si el manual no da ningún mínimo, se deja vacío y se
-DICE: ese modelo no puede ir por la vía FM hasta tener la especificación. Los modelos ya dados de alta
+DICE: ese modelo no puede ir por la vía FM hasta tener la especificación.
+
+**Carta del fabricante.** Hay marcas que, en lugar de un mínimo, firman una carta que dice que el
+equipo no necesita depósito de inercia. **Panasonic** tiene una (nota informativa del 01/12/2026) para
+las Aquarea de las **generaciones K, L, M y N**: ni Big Aquarea serie M (20-30 kW) ni generaciones
+anteriores (F, H, J). La generación es la letra tras la potencia en el código de la unidad exterior
+(WH-UDZ09**K**E5, WH-WDG09**L**E5, WH-WDG12**M**E5). Un Panasonic nuevo de esas generaciones se da de
+alta con los mismos datos que los demás: `inercia_min_litros` = 0 (no fija mínimo), la cita y el
+documento de la nota, `inercia_fuente_url` vacío e `inercia_carta` = el enlace del PDF que ya está en
+la carpeta del catálogo (`PANASONIC AQUAREA K-L-M-N - NOTA SIN DEPOSITO DE INERCIA (01-12-2026).pdf`).
+Se copian de cualquier modelo Panasonic M del catálogo. Los modelos ya dados de alta
 se completan con `--actualizar <id>` y solo estas columnas en el `datos.json`.
 
 Cuando dos documentos discrepan en decimales (manual 192,7 % y Keymark 192 %), manda el

@@ -30,7 +30,7 @@ import { incidenciasFechasCifo } from '../logic/cifoFechas';
 import { IncidenciasSlotPanel } from './IncidenciasSlotPanel';
 import { HitosActuacionModal } from './HitosActuacionModal';
 import { hitosActuacion, avisosHitos } from '../logic/hitosActuacion';
-import { aplicaInerciaFm, inerciaFm } from '../logic/inerciaFm';
+import { aplicaInerciaFm, inerciaFm, anexoInerciaVigente } from '../logic/inerciaFm';
 import { useInerciaCatalogo } from '../utils/useInerciaCatalogo';
 import { esNumeroFm } from '../logic/viaFm';
 import { deriveCifoData } from '../logic/cifoDoc';
@@ -1293,7 +1293,10 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
     // la descarga). Por eso CONSERVAMOS el slot previo cuando ya existe por driveId
     // (mantiene previewPages); solo creamos slot nuevo para anexos no vistos aún.
     React.useEffect(() => {
-        const extras = expediente?.documentacion?.cifo_extra_annexes || [];
+        // La carta del fabricante sobre la inercia solo con el CIFO FM sin depósito y
+        // el mismo equipo (inerciaFm.anexoInerciaVigente); si no, se queda fuera.
+        const extras = (expediente?.documentacion?.cifo_extra_annexes || [])
+            .filter(e => anexoInerciaVigente(e, expediente?.instalacion, expediente?.numero_expediente));
         setCifoAttachments(prev => {
             // Los huecos fijos se REDERIVAN de la instalación (al cambiar el equipo o
             // añadir uno en cascada cambian), conservando el fichero ya cargado de

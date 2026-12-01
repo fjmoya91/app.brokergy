@@ -408,12 +408,44 @@ En Daikin manda la unidad INTERIOR. Ningún fabricante exige depósito de inerci
 mínimo. **Thermor** lo da por circuito y por emisor (74 L con ventiloconvector, obligatorio; 66 L con
 radiadores y 35 L con suelo, recomendados): el catálogo guarda el más exigente, 74 L, que cumple los
 tres, y la cita lleva la tabla entera. En la Duo, el manual de instalación en castellano (U0611410_1880,
-2017) da el módulo 024212, no el 024116 del catálogo; las cifras son las mismas. **Panasonic** (127,
-WH-WXG12ME5; 446, WH-WDG12ME5, el del 227): sin fuente del fabricante. Ni los catálogos ni el manual de
-la exterior trifásica dan un mínimo, y el manual de instalación está en el PRO Club; hasta tenerlo, su
-CIFO FM no se genera. Se cargan con
+2017) da el módulo 024212, no el 024116 del catálogo; las cifras son las mismas. **Panasonic**: ver
+la carta, abajo. Se cargan con
 [seed_inercia_catalogo.js](implementation/backend/scripts/seed_inercia_catalogo.js), en seco y con
 `--escribir`; los modelos nuevos, con la skill `alta-aerotermia`.
+
+### La carta del fabricante: Panasonic (01/12/2026, Fran)
+
+Panasonic no da un volumen mínimo: Ferran Moyano (Product Manager A2W & Hydronics) nos mandó el
+01/12/2026 una **nota informativa** de Panasonic España, «Exención de instalación de depósito de
+inercia en bombas de calor aire-agua AQUAREA Generaciones K, L, M y N». Dice que no es condición
+necesaria del fabricante ningún depósito de inercia, separador hidráulico ni bomba de circuito
+secundario. **No vale** para los Big Aquarea de la serie M (20-30 kW) ni para generaciones anteriores
+(F, H, J), y deja a quien diseña la instalación asegurar el caudal mínimo de trabajo. Fran: «la
+aportaremos siempre que no se instale inercia».
+
+**REGLA — la carta acompaña al CIFO FM de esa marca cuando va SIN depósito.**
+- **Catálogo**: `inercia_min_litros = 0` («no lo fija»; con documento y cita sigue acreditado), la cita
+  literal de la nota y `inercia_carta` = el PDF en la carpeta del catálogo (Drive, «06. CALIDAD / 01.
+  FICHAS TECNICAS AEROTERMIA», `PANASONIC AQUAREA K-L-M-N - NOTA SIN DEPOSITO DE INERCIA
+  (01-12-2026).pdf`), nunca en la carpeta de un expediente (`catalogoFichas.js`). 32 modelos: los K, L y
+  M del catálogo. Fuera: 1, 3, 47 (H), 69, 107 (F), 434, 584, 585 (J), los PACi aire-aire y el **74**
+  («Aquarea HT 7 KW»: mezcla un conjunto F con unidades L; se aclara antes de dársela).
+- **El anexo**: con `inercia_modo = 'sin_deposito'`, `ensureCartaInercia` (cifoService) la COPIA a «3.
+  FICHAS TÉCNICAS Y CERTIFICACIONES» del expediente (`{nº} - CARTA PANASONIC INERCIA (catálogo
+  {id}).pdf`) y la registra en `cifo_extra_annexes` con `origen: 'inercia_fabricante'` y
+  `aerotermia_id`. Lo hace `generar_cifo` y, en la app, el modal del CIFO al abrirse
+  (`POST /api/expedientes/:id/anexos-cifo/inercia-fabricante`, RPC atómica). Idempotente por modelo.
+- **Solo cuando toca**: `anexoInerciaVigente` (inerciaFm.js) la deja fuera del PDF si la obra pasa a
+  «con depósito», si se cambia de equipo o si no es un `26RES060FM_N`; no se borra.
+- **El texto del CIFO** sin mínimo: «…no necesita depósito de inercia: el fabricante declara que no es
+  condición necesaria instalar un depósito de inercia (su carta se adjunta en anexo) y no fija un
+  volumen mínimo de agua; la instalación dispone de Y litros de agua siempre en circulación, también
+  con todas las válvulas de zona cerradas, y garantiza el caudal mínimo de trabajo del equipo». La
+  tabla dice «No lo fija: no exige depósito» y la cita, «Se adjunta en anexo». Con depósito: «…el
+  volumen de agua total de la instalación es de Y litros (el fabricante no fija un volumen mínimo)», y
+  la carta no va. En cascada con otro modelo, manda el mínimo del otro.
+
+Medido: la hoja con la cita de Panasonic (la más larga) en zona D cabe con +174 px.
 
 Medido con `check_cifo_paginas.mjs`, que además comprueba que la hoja dice el caso con el mínimo y la
 cita del catálogo: el peor caso (zona D con el sistema de seguridad, cascada de dos modelos, dos citas

@@ -2679,15 +2679,16 @@ export function InstalacionModule({ expediente, onSave, onLiveUpdate, saving, re
                             <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[11px] leading-snug">
                                 {inerciaCatalogo == null ? (
                                     <span className="text-white/40">Cargando el mínimo del fabricante…</span>
-                                ) : fi.minStr ? (
+                                ) : fi.acreditado ? (
                                     <>
                                         <span className="text-white/50">Mínimo del fabricante: </span>
-                                        <b className="text-white">{fi.minStr}</b>
-                                        {fi.unidades > 1 && <span className="text-white/50"> ({fi.unidades} unidades en cascada)</span>}
+                                        <b className="text-white">{fi.minTexto}</b>
+                                        {fi.unidades > 1 && fi.minStr && <span className="text-white/50"> ({fi.unidades} unidades en cascada)</span>}
                                         {fi.exigeDeposito && <span className="text-amber-300"> · el fabricante EXIGE depósito</span>}
                                         {fi.fuentes.map(f => (
                                             <span key={f.id} className="block text-white/40 mt-1">
                                                 {f.documento}{f.pagina ? `, ${f.pagina}` : ''}: «{f.cita}»
+                                                {f.carta && <span className="text-emerald-300/80"> · Su carta va anexa al CIFO cuando la obra va sin depósito.</span>}
                                             </span>
                                         ))}
                                     </>

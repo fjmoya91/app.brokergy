@@ -27,3 +27,13 @@ COMMENT ON COLUMN public.aerotermia.inercia_min_cascada_litros IS
     'Mínimo POR UNIDAD en cascada (L). Null = el mismo que inercia_min_litros.';
 COMMENT ON COLUMN public.aerotermia.inercia_exige_deposito IS
     'true si el fabricante exige depósito de inercia: el CIFO no admite el caso «sin depósito».';
+
+-- 01/12/2026 (Fran): la CARTA del fabricante que acompaña a sus expedientes cuando la
+-- instalación va SIN depósito de inercia (Panasonic, nota informativa de las Aquarea
+-- K, L, M y N). Enlace de Drive a la carpeta del catálogo «01. FICHAS TECNICAS
+-- AEROTERMIA»: el CIFO FM la copia a la carpeta del expediente y la anexa. Con ella,
+-- inercia_min_litros = 0 quiere decir «el fabricante no fija un mínimo».
+ALTER TABLE public.aerotermia
+    ADD COLUMN IF NOT EXISTS inercia_carta               text;
+COMMENT ON COLUMN public.aerotermia.inercia_carta IS
+    'Enlace de Drive (carpeta del catálogo) a la carta del fabricante que se anexa al CIFO FM cuando la instalación va sin depósito de inercia.';
