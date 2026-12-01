@@ -200,7 +200,7 @@ const Ico = ({ size = 22, sw = 2, children }) => (
         {children}
     </svg>
 );
-const IcoAlerta = (p) => <Ico {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></Ico>;
+export const IcoAlerta = (p) => <Ico {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></Ico>;
 const IcoEscudo = (p) => <Ico {...p}><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></Ico>;
 const IcoPluma = (p) => <Ico {...p}><path d="M4 20c3-1 5-1 7 0s4 1 6-1" /><path d="M14.5 4.5l5 5L11 18H6v-5l8.5-8.5z" /></Ico>;
 const IcoPapel = (p) => <Ico {...p}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></Ico>;
@@ -212,14 +212,14 @@ const IcoFlecha = (p) => <Ico {...p}><path d="M9 6l6 6-6 6" /></Ico>;
 const IcoAtras = (p) => <Ico {...p}><path d="M15 6l-6 6 6 6" /></Ico>;
 const IcoMano = (p) => <Ico {...p}><path d="M14 4.5l5.5 5.5M5 19l3.5-.8L19 7.7a1.9 1.9 0 0 0-2.7-2.7L5.8 15.5 5 19z" /></Ico>;
 
-const Spinner = ({ size = 20 }) => (
+export const Spinner = ({ size = 20 }) => (
     <svg className="fa-spin" width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" />
         <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     </svg>
 );
 
-const CheckDibujado = () => (
+export const CheckDibujado = () => (
     <svg className="fa-check" viewBox="0 0 60 60" width="76" height="76" aria-hidden="true">
         <circle cx="30" cy="30" r="26.5" pathLength="100" />
         <path d="M19 31l7.5 7.5L42 23" pathLength="100" />
@@ -237,7 +237,7 @@ async function fetchPdfBase64(url) {
 const b64ToBlob = (b64) => new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'application/pdf' });
 
 // El nombre de pila en minúsculas con la inicial en mayúscula: en la ficha viene en MAYÚSCULAS.
-const nombrePila = (s) => {
+export const nombrePila = (s) => {
     const p = String(s || '').trim().split(/\s+/)[0] || '';
     return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : '';
 };
@@ -288,7 +288,7 @@ function Campo({ label, value, onChange, type = 'text', placeholder, uppercase, 
     );
 }
 
-const Aviso = ({ tono = 'ambar', titulo, children }) => (
+export const Aviso = ({ tono = 'ambar', titulo, children }) => (
     <div className={`fa-aviso fa-aviso-${tono}`} role={tono === 'ambar' ? 'alert' : undefined}>
         <span className="fa-ico-tile">{tono === 'ok' ? <IcoOk size={20} /> : <IcoAlerta size={20} />}</span>
         <div>
@@ -298,7 +298,7 @@ const Aviso = ({ tono = 'ambar', titulo, children }) => (
     </div>
 );
 
-const Marco = ({ info, saludo, demo = false, children }) => (
+export const Marco = ({ info, saludo, demo = false, children }) => (
     <div className="fa">
         <style>{CSS}</style>
         <div className="fa-filete-top" />

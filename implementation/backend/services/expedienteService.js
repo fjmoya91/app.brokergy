@@ -744,6 +744,14 @@ async function createExpediente(uuid_oportunidad, id_cliente, manualNumber = nul
         // Su chat de WhatsApp pasa a llevar el nº del expediente (apagado salvo WA_AUTO_SYNC).
         require('./whatsappAutoSync').programarCliente(id_cliente, `expediente ${numeroExpediente}`);
 
+        // Si la comunidad de la instalación pide papeles del propietario para registrar
+        // el CEE (Valencia, Andalucía), sale el enlace de firma (regla 255). Apagado
+        // salvo REGISTRO_CCAA_ENVIO_AUTO=true; nunca tumba el alta.
+        setImmediate(() => {
+            require('./registroCeeCcaa').alAceptar(newExp.id)
+                .catch(e => console.warn('[ExpedienteService] registro CCAA:', e.message));
+        });
+
         return {
             ...newExp,
             referencia_cliente: cliente ? `${cliente.nombre_razon_social} ${cliente.apellidos || ''}`.trim().toUpperCase() : null

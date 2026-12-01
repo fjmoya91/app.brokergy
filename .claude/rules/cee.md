@@ -11,6 +11,9 @@ paths:
   - "implementation/backend/scripts/{revisar_cee,agente_ia,probar_pre_revision,presentar_cee,firmar_cee}*.js"
   - "implementation/backend/scripts/presentar_cee/**"
   - "skills/presentar-cee/**"
+  - "implementation/backend/{services,utils}/registroCeeCcaa.js"
+  - "implementation/frontend/src/features/expedientes/components/RegistroCcaaModal.jsx"
+  - "implementation/frontend/src/features/public/views/FirmarRegistroCeeView.jsx"
 ---
 # Módulo CEE — encargo al técnico, subida, revisión, visto bueno, presentación en el Registro, IRPF, Agente IA (nivel 2)
 
@@ -59,6 +62,8 @@ paths:
 
 199. **Con la obra ya FACTURADA, el CEE inicial no se FIRMA ni se PRESENTA si no va firmado y visitado ANTES de la factura y con el mes de registro abierto** (2026-11-06, Fran: «si ya tiene factura emitida, no debe dejar presentarlo antes revisar para ver si se puede firmar con un mes de antelación antes de la factura»). **El porqué es sobre todo el IRPF del cliente** (Fran, 15/11/2026: «la regla es buena para que me avise al menos»): la deducción de la DA 50ª LIRPF mide la mejora con el CEE expedido antes del inicio de las obras. Para el CAE un inicial posterior es como mucho LEVE (regla 93), así que la parada se queda como AVISO para Fran y la auditoría lo recuerda, pero no tumba un expediente. Manda la fecha de la PRIMERA factura DEFINITIVA que computa para el CAE (30/11/2026, Fran: «lo que delimita es la factura»; ni anticipo ni acopio de material, ni fotos, ni el inicio del CIFO ni las pruebas del RITE, aunque el código sin rescatar aún los cuenta); el mismo día no vale, y la visita tampoco puede ser posterior a la firma. La firma tiene que caer entre hoy − 30 días y el día antes de esa fecha. Si no cae, `presentar_cee.js preparar` da **NO LISTO** con el ⛔ delante, `pendientes` lo lista aparte y `firmar_cee.js` no firma; los tres dicen la VENTANA de fechas posibles y una propuesta, o que no hay ninguna. La revisión del CEE lo marca como `fecha_obra` (NO APTO si es de ese día o después; también al técnico de fuera, que lo corrige él) y la ronda de las 21:00 lo deja fuera del pago. **Decide Fran**: nadie re-fecha por su cuenta, tampoco el asistente del PC. Con su «sí»: `cee_inicial.js fechas <nº> --firma … --escribir` (las del expediente mandan sobre las del plan, `conLaReceta`) → `calificar` → `listo` → firmar → preparar. `--factura-revisada` solo con su «sí» para ESE expediente. Medido el 06/11/2026: 34 de 126 expedientes facturados no lo cumplían. Fuente única: `firmaCeeFrenteAObra` en [utils/ceeFechas.js](implementation/backend/utils/ceeFechas.js). Tras tocarlo: `node implementation/backend/scripts/test_cee_fecha_factura.js`, `test_revision_cee.js` y `test_presentar_noche.js`. Ver "Con la obra ya FACTURADA, el CEE inicial va firmado ANTES de la factura". **30/11/2026, Fran («esto es muy importante»)**: con factura definitiva hay 30 días hacia atrás para firmar: al GENERAR un inicial aún sin firmar, la visita y la firma se echan atrás (máx. 30 días) para que queden antes de ella, y se le NOTIFICA con ⚠. Las FOTOS de la obra no cuentan («por tener las fotos no pasa nada»). Al PRESENTAR, el aviso sale siempre que haya una factura de por medio. ⚠ El código de esta regla está SIN COMMIT en el checkout principal del PC: no está en `main` ni en el VPS.
 
+255. **Donde la comunidad lo pide, el PROPIETARIO firma con el dedo en el móvil los papeles para REGISTRAR el CEE, con su DNI, que es OBLIGATORIO** (2026-12-01, Fran, 26RES060_291). Comunitat Valenciana (IVACE): delegación + acta de visita; Andalucía (Junta): Anexo II; las demás, nada. La comunidad sale de la dirección de la INSTALACIÓN (regla 149). Los PDF son los impresos oficiales rellenos en el servidor con el expediente y la fecha de hoy (el acta, con la visita del CEE inicial y la firma del técnico ya impresa). Se firman en `/firmar-registro-cee/:id` con el MISMO `AsistenteFirmaManuscrita` del Convenio (prop `config`) y van a «1. CEE / CEE INICIAL» como `{nº} - … _fdo.pdf` con el DNI detrás; el DNI nuevo, además, a «6. ANEXOS CAE» (`dni_link`). El enlace va al INSTALADOR de la obra y, sin instalador, al contacto del cliente; sale solo al ACEPTAR con `REGISTRO_CCAA_ENVIO_AUTO=true` y una vez (`registro_ccaa.enviado_at`), y a mano con «Firmas registro CEE» del módulo CEE (staff, `SendActionOverlay`). `documentacion.registro_ccaa` va en la BLACKLIST de `normalizeData` y en `CLAVES_PROTEGIDAS`. Una comunidad nueva es una entrada en `COMUNIDADES` + su plantilla + su recuadro en `CAJAS_REGISTRO_CCAA`. Fuente única: [utils/registroCeeCcaa.js](implementation/backend/utils/registroCeeCcaa.js) y [services/registroCeeCcaa.js](implementation/backend/services/registroCeeCcaa.js). Tras tocarlo: `auditar_rutas_sin_guardian.js`, el build y una firma con el móvil emulado con el POST bloqueado (local escribe en PRODUCCIÓN). Ver "Los PAPELES del PROPIETARIO que pide cada comunidad".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
@@ -79,6 +84,7 @@ paths:
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/firmar-el-cee-sin-ventanas-firmar-cee-js.md` — FIRMAR el CEE sin ventanas — `scripts/firmar_cee.js` (2026-10-15) · 5,4 KB
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/la-calificacion-de-emisiones-no-se-guardaba.md` — La calificación de EMISIONES no se guardaba · 1,6 KB
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/los-dos-pasos-del-certificador-presentar-cee-id-token-phase.md` — Los DOS PASOS del certificador — `/presentar-cee/:id?token=&phase=` · 3,5 KB
+- `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/los-papeles-del-propietario-que-pide-cada-comunidad.md` — Los PAPELES del PROPIETARIO que pide cada comunidad para registrar el CEE (2026-12-01) · 7,1 KB
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/presentarlo-sin-tocar-el-pc-skill-presentar-cee.md` — PRESENTARLO sin tocar el PC — skill `presentar-cee` (2026-10-15) · 21,8 KB
 - `docs/conocimiento/cee/revisar-el-cee-que-entrega-el-certificador/00-revisar-el-cee-que-entrega-el-certificador.md` — REVISAR el CEE que entrega el certificador (2026-09-21) · 2,4 KB
 - `docs/conocimiento/cee/revisar-el-cee-que-entrega-el-certificador/con-el-cex-delante-y-la-medida-de-mejora.md` — Con el `.cex` delante, y la MEDIDA DE MEJORA (2026-09-29) · 6,8 KB
@@ -207,6 +213,13 @@ SEGUIMIENTO**
   - **REGLA — el LOGO de Brokergy solo cuando firma Brokergy.**
   - **REGLA — esto NO valida la firma.**
   - **REGLA — el Paso 2 se atenúa, no se bloquea.**
+- `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/los-papeles-del-propietario-que-pide-cada-comunidad.md`
+  - **REGLA — la comunidad la decide la dirección de la INSTALACIÓN, no la del cliente.**
+  - **REGLA — los PDF se rellenan en el servidor, con los datos del expediente y la FECHA DE HOY.**
+  - **REGLA — un mismo asistente para todo lo que se firma con el dedo.**
+  - **REGLA — a quién se le manda: al INSTALADOR de la obra; sin instalador, al cliente.**
+  - **REGLA — sale SOLO al ACEPTAR, con el flag `REGISTRO_CCAA_ENVIO_AUTO=true`, y una sola vez.**
+  - **REGLA — lo que ya se tiene no se vuelve a pedir.**
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/presentarlo-sin-tocar-el-pc-skill-presentar-cee.md`
   - **REGLA — la firma se automatiza FIJANDO el certificado por HUELLA, nunca pulsando a ciegas**
   - **REGLA — la solicitud se ENVÍA con `enviar.js`, nunca con el botón «Enviar»**

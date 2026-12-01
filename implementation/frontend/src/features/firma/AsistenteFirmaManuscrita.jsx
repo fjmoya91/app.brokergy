@@ -126,7 +126,19 @@ function CapturaDni({ titulo, ayuda, valor, onElegir, onQuitar }) {
 
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, onSalir }) {
+/**
+ * `config` (opcional) reutiliza el asistente para OTROS papeles que firma el cliente
+ * con el mismo recorrido — los del registro del CEE en su comunidad (regla 255,
+ * `FirmarRegistroCeeView`) —, sin un flujo paralelo:
+ *   - docs        [{ which, label, corto, boxDe, fichero, campo, firmantes: 1 }] (memoizado)
+ *   - urlDoc(d)   de dónde se baja cada documento
+ *   - urlEnviar   adónde se mandan los firmados y el DNI (mismos campos `dni_*`)
+ *   - dniYaEsta   el expediente ya tiene el DNI: no se vuelve a pedir
+ *   - textoDni    por qué se pide el DNI
+ *   - intro       el texto de la preparación
+ * Sin `config`, el de siempre: Convenio de Cesión + Anexo I (+ documentos FM).
+ */
+export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, onSalir, config = null }) {
     // El orden es el de siempre: primero el Convenio, después el Anexo I.
     // Va en un `useMemo` porque entra en las dependencias de `abrirDocumento`:
     // un array nuevo en cada render dejaría ese callback sin estabilidad ninguna.
@@ -141,7 +153,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
     // Anexo B). Esos los firma UNA persona, el titular: `firmantes: 1`.
     const nombreAnexo = info?.anexo_a ? 'Anexo A' : 'Anexo I';
     const fmFirmar = info?.fm_firmar;
-    const docs = useMemo(() => {
+    const docsAnexos = useMemo(() => {
         const lista = [];
         if (info?.anexo_cesion_disponible) lista.push({ which: 'cesion', label: 'Convenio de Cesión de Ahorros', corto: 'Cesión de Ahorros', boxDe: (i) => cajaConvenioCedente(i), fichero: `${info.numero_expediente} - Anexo Cesion_fdo.pdf`, campo: 'anexo_cesion' });
         if (info?.anexo_i_disponible) lista.push({ which: 'anexo_i', label: `${nombreAnexo} · Declaración Responsable`, corto: nombreAnexo, boxDe: (i) => anexoISignBoxCedente(i, nCed), fichero: `${info.numero_expediente} - ${nombreAnexo}_fdo.pdf`, campo: 'anexo_i' });
@@ -152,6 +164,14 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
         }
         return lista;
     }, [info?.anexo_cesion_disponible, info?.anexo_i_disponible, info?.numero_expediente, nCed, nombreAnexo, fmFirmar]);
+    const docs = config?.docs || docsAnexos;
+    const urlDoc = useCallback((d) => (config?.urlDoc
+        ? config.urlDoc(d)
+        : `${apiUrl}/anexos-upload/${expedienteId}/descargar/${d.which}${d.q || ''}`), [config, apiUrl, expedienteId]);
+    // ¿Se puede enviar sin pedir el DNI? Con `config`, si el expediente ya lo tiene;
+    // si no, solo documentos de la vía FM con el DNI ya subido (lo exige el Convenio
+    // a mano, que esta vez no va).
+    const sinDni = config ? !!config.dniYaEsta : (docs.every(d => d.fm) && !!info?.dni_subido);
     const firmantesDe = (d) => d?.firmantes || nCed;
 
     // preparar | leer | movil | firmar | componiendo | revisar | dni_frontal | dni_trasero | enviando
@@ -223,7 +243,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
         if (!d) return;
         setCargando(true); setError(null); setLeido(false);
         try {
-            const { data } = await axios.get(`${apiUrl}/anexos-upload/${expedienteId}/descargar/${d.which}${d.q || ''}`, { responseType: 'arraybuffer' });
+            const { data } = await axios.get(urlDoc(d), { responseType: 'arraybuffer' });
             pdfRef.current = data;
             // Se abre aquí, donde el cliente ya está esperando, y no al firmar:
             // al pulsar "Firmar" la hoja tiene que salir al instante.
@@ -248,7 +268,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
         } finally {
             setCargando(false);
         }
-    }, [apiUrl, expedienteId, docs, nCed]);
+    }, [urlDoc, docs, nCed]);
 
     // Con un dedo delante se va derecho a la hoja; con un ratón se ofrece antes
     // pasar la firma al móvil, que es lo que de verdad se parece a su firma.
@@ -289,9 +309,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
 
     const continuarTrasRevisar = () => {
         if (idx + 1 < docs.length) { abrirDocumento(idx + 1); return; }
-        // Solo documentos de la vía FM y el DNI ya está: no se vuelve a pedir
-        // (el DNI lo exige el Convenio a mano, que esta vez no va).
-        if (docs.every(d => d.fm) && info?.dni_subido) { enviar(); return; }
+        if (sinDni) { enviar(); return; }
         setDniIdx(0);
         setPaso('dni_frontal');
     };
@@ -327,7 +345,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
                     if (dd.trasero) form.append(`dni_trasero${suf}`, dd.trasero);
                 }
             }
-            await axios.post(`${apiUrl}/anexos-upload/${expedienteId}`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
+            await axios.post(config?.urlEnviar || `${apiUrl}/anexos-upload/${expedienteId}`, form, { headers: { 'Content-Type': 'multipart/form-data' } });
             onHecho();
         } catch (e) {
             setError(e.response?.data?.error || 'No se ha podido enviar. Comprueba la conexión e inténtalo otra vez.');
@@ -379,9 +397,11 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
         <div className="space-y-5 animate-fade-in">
             {/* Cabecera del asistente: dónde estoy y cómo salgo. */}
             <div className="flex items-center justify-between gap-3">
-                <button onClick={onSalir} className="text-[11px] text-white/40 hover:text-white/70 font-black uppercase tracking-widest">
-                    ← Otra forma de firmar
-                </button>
+                {onSalir ? (
+                    <button onClick={onSalir} className="text-[11px] text-white/40 hover:text-white/70 font-black uppercase tracking-widest">
+                        ← Otra forma de firmar
+                    </button>
+                ) : <span />}
                 {paso !== 'preparar' && doc && ['leer', 'movil', 'componiendo', 'revisar'].includes(paso) && (
                     <span className="text-[10px] font-black uppercase tracking-[0.15em] text-brand/70">Documento {paso1}</span>
                 )}
@@ -395,18 +415,18 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
                     <div>
                         <h2 className="text-lg font-black text-white uppercase tracking-widest">Firma desde aquí mismo</h2>
                         <p className="text-white/50 text-sm leading-relaxed mt-2">
-                            No hace falta impresora ni escáner: lees los documentos, los firmas con el dedo y nos mandas la foto de tu DNI. Son unos tres minutos.
+                            {config?.intro || 'No hace falta impresora ni escáner: lees los documentos, los firmas con el dedo y nos mandas la foto de tu DNI. Son unos tres minutos.'}
                         </p>
                     </div>
                     <div className="rounded-2xl border border-brand/20 bg-brand/[0.05] p-5 space-y-3">
                         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-brand">Ten a mano</p>
                         {[
-                            varios
+                            sinDni ? null : varios
                                 ? ['Los DNI de todos', `Firmáis ${cedentes.map(c => c.nombre).filter(Boolean).join(' y ')}: cada uno en su casilla, y después una foto de cada DNI por delante y por detrás. En PDF también vale.`]
                                 : ['Tu DNI', 'Vas a hacerle una foto por delante y otra por detrás. Si lo tienes en PDF, también vale.'],
                             ['Un rato tranquilo', `Vas a firmar ${docs.length === 1 ? 'un documento' : `${['dos', 'tres', 'cuatro', 'cinco', 'seis'][docs.length - 2] || docs.length} documentos`} y conviene leerlos antes.`],
                             ['El dedo o el lápiz', 'Se firma en la pantalla, como en el datáfono de una tienda. Se puede repetir las veces que haga falta.'],
-                        ].map(([t, d]) => (
+                        ].filter(Boolean).map(([t, d]) => (
                             <div key={t} className="flex gap-3">
                                 <Icono d={D_OK} className="w-4 h-4 text-brand shrink-0 mt-0.5" w={3} />
                                 <div>
@@ -419,7 +439,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
                     <button className={BOTON} disabled={!docs.length || cargando} onClick={() => abrirDocumento(0)}>
                         {cargando ? 'Abriendo…' : <>Empezar<Icono d={D_FLECHA} w={3} /></>}
                     </button>
-                    {!docs.length && <p className="text-[12px] text-white/40 text-center">Todavía no hay anexos disponibles para firmar.</p>}
+                    {!docs.length && <p className="text-[12px] text-white/40 text-center">Todavía no hay documentos disponibles para firmar.</p>}
                 </div>
             )}
 
@@ -433,7 +453,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
                 <LectorDocumento
                     buffer={buffer}
                     titulo={doc.label}
-                    urlDescarga={`${apiUrl}/anexos-upload/${expedienteId}/descargar/${doc.which}${doc.q || ''}`}
+                    urlDescarga={urlDoc(doc)}
                     onLeido={() => setLeido(true)}
                     onCerrar={() => setPaso(idx > 0 ? 'revisar' : 'preparar')}
                     pie={<>
@@ -491,7 +511,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
                         <img src={firmados[doc.which].vista} alt="Documento firmado" className="w-full h-auto" />
                     </div>
                     <button className={BOTON} onClick={continuarTrasRevisar}>
-                        {idx + 1 < docs.length ? <>Continuar con el siguiente<Icono d={D_FLECHA} w={3} /></> : (docs.every(d => d.fm) && info?.dni_subido) ? <>Enviar<Icono d={D_FLECHA} w={3} /></> : <>Continuar con el DNI<Icono d={D_FLECHA} w={3} /></>}
+                        {idx + 1 < docs.length ? <>Continuar con el siguiente<Icono d={D_FLECHA} w={3} /></> : sinDni ? <>Enviar<Icono d={D_FLECHA} w={3} /></> : <>Continuar con el DNI<Icono d={D_FLECHA} w={3} /></>}
                     </button>
                     <button onClick={volverAFirmar}
                         className="w-full py-3 rounded-xl border border-white/10 bg-white/[0.02] text-white/60 text-[11px] font-black uppercase tracking-widest">
@@ -511,7 +531,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
                             {dniPdf ? 'Ya lo tenemos' : paso === 'dni_frontal' ? 'La cara de la foto' : 'La cara de atrás'}
                         </h2>
                         <p className="text-white/45 text-[12px] leading-snug mt-2">
-                            Se adjunta al Convenio de Cesión: es lo que identifica a quien firma ante el verificador.
+                            {config?.textoDni || 'Se adjunta al Convenio de Cesión: es lo que identifica a quien firma ante el verificador.'}
                         </p>
                     </div>
 

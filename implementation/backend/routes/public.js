@@ -4414,6 +4414,85 @@ router.get('/anexos-upload/:expedienteId/descargar/:doc', async (req, res) => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
+// REGISTRO DEL CEE EN LA COMUNIDAD — /firmar-registro-cee/:id (regla 255)
+// Los papeles que el PROPIETARIO firma para que el técnico registre el CEE donde la
+// comunidad los pide (Valencia: delegación + acta de visita; Andalucía: Anexo II),
+// con el MISMO asistente de firma a mano que el Convenio. El UUID del expediente es
+// la credencial del enlace (mismo patrón que /firmar-anexos). No se devuelve ni un
+// enlace de Drive ni un dato personal más que el nombre para saludar.
+// ─────────────────────────────────────────────────────────────────────────────
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const registroCcaa = () => require('../services/registroCeeCcaa');
+
+router.get('/registro-ccaa/:id', async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Enlace no válido' });
+    try {
+        const ctx = await registroCcaa().contexto(req.params.id);
+        if (!ctx.comunidad) return res.status(404).json({ error: 'Este expediente no necesita documentos para registrar el certificado' });
+        res.json({
+            numero_expediente: ctx.numero,
+            cliente_nombre: String(ctx.cli?.nombre_razon_social || '').split(/\s+/)[0] || '',
+            comunidad: ctx.comunidad,
+            docs: ctx.docs.map(d => ({ clave: d.clave, titulo: d.titulo, corto: d.corto, enMensaje: d.enMensaje, firmado: d.firmado || d.omitido, disponible: !d.problema })),
+            pendientes: ctx.pendientes.filter(d => !d.problema).map(d => d.clave),
+            dni_tenemos: ctx.dniTenemos,
+            firmado_at: ctx.registro.firmado_at || null,
+        });
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.status ? e.message : 'No se pudo cargar' });
+    }
+});
+
+// El PDF relleno con la fecha de HOY, para leerlo y firmarlo.
+router.get('/registro-ccaa/:id/descargar/:doc', async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Enlace no válido' });
+    try {
+        const r = registroCcaa();
+        const ctx = await r.contexto(req.params.id);
+        if (!ctx.comunidad) return res.status(404).json({ error: 'Documento no disponible' });
+        const buf = await r.generarPdf(ctx, req.params.doc);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `inline; filename="${ctx.numero} - ${req.params.doc}.pdf"`);
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(buf);
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.status ? e.message : 'No se pudo generar el documento' });
+    }
+});
+
+// Lo firmado (los PDF ya estampados por el navegador) + el DNI.
+router.post('/registro-ccaa/:id',
+    upload.fields([
+        { name: 'delegacion', maxCount: 1 }, { name: 'acta', maxCount: 1 }, { name: 'anexo_ii', maxCount: 1 },
+        { name: 'dni_frontal', maxCount: 1 }, { name: 'dni_trasero', maxCount: 1 }, { name: 'dni_pdf', maxCount: 1 },
+    ]),
+    async (req, res) => {
+        if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Enlace no válido' });
+        try {
+            const r = registroCcaa();
+            const ctx = await r.contexto(req.params.id);
+            if (!ctx.comunidad) return res.status(404).json({ error: 'Este expediente no necesita documentos' });
+            const f = req.files || {};
+            const firmados = {};
+            for (const d of ctx.docs) {
+                const x = f[d.clave]?.[0];
+                if (!x) continue;
+                if (x.mimetype !== 'application/pdf' && !/\.pdf$/i.test(x.originalname || '')) return res.status(400).json({ error: `${d.corto}: tiene que ser un PDF` });
+                firmados[d.clave] = x.buffer;
+            }
+            const out = await r.guardarFirmados(ctx, firmados, {
+                pdf: f.dni_pdf?.[0]?.buffer || null,
+                frontal: f.dni_frontal?.[0] || null,
+                trasero: f.dni_trasero?.[0] || null,
+            }, { origen: req.body?.firma_origen === 'asistente' ? 'asistente' : 'papel' });
+            res.json({ ok: true, recibido: out.recibido });
+        } catch (e) {
+            console.error('[registro-ccaa upload]', e.message);
+            res.status(e.status || 500).json({ error: e.status ? e.message : 'No se pudo guardar. Inténtalo de nuevo.' });
+        }
+    });
+
+// ─────────────────────────────────────────────────────────────────────────────
 // FIRMA EN CADENA DEL LOTE POR EL SUJETO OBLIGADO — /firmar-lote/:loteId
 // El S.O. recibe el enlace en el email de "Enviar al S.O." y firma en cadena con
 // su certificado (Autofirma) los documentos del lote (Anexo I + fichas RES +
