@@ -148,8 +148,17 @@ const uni = back.documentosFm(ctx('26RES060FM_9', {}, { inputs: { tipo: 'unifami
 const base = ['FM_DECL_INSTALADOR', 'FM_ANEXO_A', 'FM_CERT_INSTALACION', 'FM_CERT_INERCIA', 'FM_VIVIENDA_HABITUAL', 'FM_FACTURAS', 'FM_FOTOS',
     'FM_OFERTA_MANTENIMIENTO', 'FM_BOLETIN_BT', 'FM_PUESTA_SERVICIO', 'FM_CEE_POSTERIOR', 'FM_CONSENTIMIENTO_IRPF', 'FM_INFORMADO_FG'];
 ok(igual(claves(uni), base), 'unifamiliar en D3: los 13 puntos (BT y F/G condicionados)');
-ok(uni.find((d) => d.key === 'FM_BOLETIN_BT').required === false && uni.find((d) => d.key === 'FM_INFORMADO_FG').required === false,
-    'sin declarar la potencia ni el CEE F/G, BT y F/G no son obligatorios (y dicen cuándo)');
+ok(uni.find((d) => d.key === 'FM_BOLETIN_BT').required === false, 'sin declarar la potencia, el BT no es obligatorio (y dice cuándo)');
+{
+    // Punto 13 (30/11/2026): lo cubre una cláusula del Convenio, en todos los de D/E y
+    // sea cual sea la letra; sin documento suelto, ni en el gestor ni en el enlace.
+    const p13 = uni.find((d) => d.key === 'FM_INFORMADO_FG');
+    ok(p13.required === true && p13.cubre === 'convenio_fg' && !p13.slot && !p13.genera, 'D3 sin letra: el F/G lo cubre el Convenio (obligatorio, sin documento suelto)');
+    ok(!back.slotsFm(ctx('26RES060FM_9', {}, { zona: 'D3' })).some((s) => s.key === 'FM_INFORMADO_FG'), 'y no se le pide al cliente en el gestor');
+    ok(/^\d{4}-\d{2}-\d{2}/.test(back.CONVENIO_FG_DESDE), 'la fecha de la V7 del Convenio es una fecha ISO');
+    ok(uni[0].label.includes('sistema de seguridad') && uni[0].help.includes('resistencias'), 'D3: la declaración del instalador lleva el sistema de seguridad (apartado 2)');
+    ok(!back.documentosFm(ctx('26RES060FM_9', { bt_aplica: false }, { inputs: { tipo: 'piso' }, zona: 'C2' }))[0].label.includes('seguridad'), 'C2: la declaración solo de tipología');
+}
 ok(back.tipologiaFm({ tipo: 'unifamiliar' }).fm === 2 && back.tipologiaFm({ tipo: 'piso' }).fm === 2.5 && back.tipologiaFm({ tipoInmueble: 'bloque' }).fm === 3, 'tipología: unifamiliar 2 · piso 2,5 · centralizado 3');
 const piso = back.documentosFm(ctx('26RES060FM_9', { bt_aplica: false }, { inputs: { tipo: 'piso' }, zona: 'C2' }));
 ok(!claves(piso).includes('FM_BOLETIN_BT') && !claves(piso).includes('FM_INFORMADO_FG') && piso[0].help.includes('Piso'), 'piso en C2 sin aumento de potencia: ni BT ni F/G, y la declaración dice «piso»');
@@ -161,7 +170,7 @@ const inercia = uni.find((d) => d.key === 'FM_CERT_INERCIA');
 ok(inercia.cubre === 'cifo' && !inercia.slot && !back.slotsFm(ctx('26RES060FM_9', {}, { zona: 'D3' })).some((s) => s.key === 'FM_CERT_INERCIA'),
     'la inercia (3.c) la cubre el CIFO: no se pide como papel aparte en el gestor');
 const fg = back.documentosFm(ctx('26RES060FM_9', {}, { zona: 'E1', letrasFinal: ['G'] })).find((d) => d.key === 'FM_INFORMADO_FG');
-ok(fg && fg.required === true && fg.help.includes('CEE final con G'), 'D/E con el CEE final en G → el documento informado es OBLIGATORIO');
+ok(fg && fg.required === true && fg.help.includes('CEE final con G') && fg.cubre === 'convenio_fg', 'D/E con el CEE final en G → lo cubre el Convenio y lo dice');
 const fgIni = back.contextoFm({ numero: '26RES060FM_9', zona: 'D2', letrasInicial: ['F'] });
 ok(fgIni.letraFg === 'F' && fgIni.letraFgDe === 'inicial', 'sin final, el F del inicial ya avisa');
 const hib = back.documentosFm(ctx('26RES093FM_4', { caldera_nueva: true }, { zona: 'D3' }));
@@ -201,7 +210,9 @@ console.log('\n— Los documentos que GENERA la app (Anexo A, declaración, F/G,
         ...back.documentosFm(ctx('26RES093FM_4', {}, { zona: 'D3' })),
     ];
     const genera = [...new Set(todos.filter((d) => d.genera).map((d) => d.genera))];
-    ok(genera.length === 4 && genera.every((g) => G[g]), `la ficha pide generar ${genera.join(', ')} y todos están en GENERADOS_FM`);
+    ok(genera.length === 2 && !genera.includes('informado_fg') && !genera.includes('declaracion_instalador') && genera.every((g) => G[g]), `la ficha pide generar ${genera.join(', ')} (el F/G va en el Convenio y la tipología en el CIFO) y todos están en GENERADOS_FM`);
+    const p1 = todos.find((d) => d.punto === '1');
+    ok(p1 && p1.cubre === 'cifo_tipologia' && !p1.slot && !p1.genera, 'punto 1 (tipología): lo cubre el CIFO, sin documento suelto');
     ok(Object.values(G).every((m) => back.SLOTS_FM.includes(m.slot)), 'cada documento generado firma en un slot de SLOTS_FM');
     ok(todos.filter((d) => d.genera).every((d) => d.slot === G[d.genera].slot), 'y es el MISMO slot que declara la ficha');
     ok(Object.keys(G).every((g) => typeof docFm.GENERADORES_FM[g] === 'function') && Object.keys(docFm.GENERADORES_FM).length === Object.keys(G).length,
@@ -220,13 +231,13 @@ console.log('\n— Los documentos que GENERA la app (Anexo A, declaración, F/G,
 
     // Qué se le ofrece a firmar a cada uno.
     const cx = ctx('26RES060FM_9', { vulnerable: true }, { zona: 'E1', letrasFinal: ['G'] });
-    const fmDocs = { informado_fg: { drive_id: 'abc', drive_at: '2026-11-07T10:00:00Z' }, declaracion_instalador: { drive_link: 'https://drive/x', drive_at: '2026-11-07T09:00:00Z' } };
+    const fmDocs = { informado_fg: { drive_id: 'viejo', drive_at: '2026-11-07T08:00:00Z' }, oferta_mantenimiento: { drive_id: 'abc', drive_at: '2026-11-07T10:00:00Z' }, declaracion_instalador: { drive_link: 'https://drive/x', drive_at: '2026-11-07T09:00:00Z' } };
     const cli = back.generadosParaFirmar(cx, { quien: 'cliente', fmDocs });
-    ok(cli.length === 1 && cli[0].genera === 'informado_fg' && cli[0].firmado === false, 'al cliente, solo lo que ya tiene BORRADOR (el F/G), sin firmar');
+    ok(cli.length === 1 && cli[0].genera === 'oferta_mantenimiento' && cli[0].firmado === false, 'al cliente, solo lo que ya tiene BORRADOR (la oferta), sin firmar; un F/G suelto de antes ya no se ofrece');
     const ins = back.generadosParaFirmar(cx, { quien: 'instalador', fmDocs });
-    ok(ins.length === 1 && ins[0].genera === 'declaracion_instalador', 'al instalador, su declaración');
+    ok(ins.length === 0, 'al instalador, nada aparte: la tipología va en su CIFO');
     ok(back.generadosParaFirmar({ ...cx, activa: false }, { quien: 'cliente', fmDocs }).length === 0, 'fuera de la vía FM, nada');
-    const subido = { FM_INFORMADO_FG: [{ name: 'x.pdf', at: '2026-11-07T11:00:00Z' }] };
+    const subido = { FM_OFERTA_MANTENIMIENTO: [{ name: 'x.pdf', at: '2026-11-07T11:00:00Z' }] };
     ok(back.generadosParaFirmar(cx, { quien: 'cliente', fmDocs, uploads: subido })[0].firmado === true, 'firmado después del borrador → firmado');
     ok(back.firmadoVigente([{ at: '2026-11-07T08:00:00Z' }], '2026-11-07T10:00:00Z') === false, 'borrador REGENERADO después de firmarlo → vuelve a pedir la firma');
     ok(back.firmadoVigente([{ name: 'viejo.pdf' }], '2026-11-07T10:00:00Z') === true && back.firmadoVigente([], null) === false, 'subida sin fecha cuenta; sin subidas, no');
@@ -298,9 +309,9 @@ console.log('\n— El Convenio FM cubre las DOS fichas (Fran, 08/11/2026) —');
     ok(cfm.fichaGeneralDeFm('26RES093FM_2') === 'RES093' && cfm.fichaGeneralDeFm('26RES060FM_2') === 'RES060', 'la subsidiaria de RES093FM es RES093');
     const html = buildAnexoCesionHtml(exp('26RES060FM_9'), R, { previo: true });
     const hojas = (h) => (h.match(/class="conv-page[ "]/g) || []).length;
-    ok(hojas(html) === 3 && html.includes('conv-page-firmas'), 'un cedente FM: tres hojas, la 3 de firmas');
+    ok(hojas(html) === 2 && !html.includes('class="conv-page conv-page-firmas"') && html.includes('V8 FM'), 'un cedente FM: DOS hojas, la firma al pie de la 2 (V8 FM)');
     ok(/66\.818 kWh\/año/.test(html) && /43\.268 kWh\/año/.test(html) && /6\.682 €/.test(html) && /4\.327 €/.test(html), 'el convenio lleva las dos cifras y los dos importes');
-    ok(html.includes('subsidiaria') && html.includes('sin necesidad de novar este convenio ni de suscribir uno nuevo') && html.includes('agotado el cupo'),
+    ok(html.includes('subsidiaria') && html.includes('sin novar este convenio') && html.includes('agotarse el cupo'),
         'y la autorización para pasar a la ficha general sin firmar otro');
     ok(html.includes('<strong>Cuarto.</strong> Que el Cedente ha sido informado'), 'el consentimiento del IRPF va como «Cuarto» del EXPONEN');
     const vig = buildAnexoCesionHtml(exp('26RES060_9'), R, { previo: true });
@@ -310,11 +321,11 @@ console.log('\n— El Convenio FM cubre las DOS fichas (Fran, 08/11/2026) —');
     ok(sb.cajaConvenioCedente(0)({ numPaginas: 4 }).page === 4 && sb.cajaConvenioCesionario({ numPaginas: 4 }).page === 4, 'y la firma se busca en la 4');
     ok(sb.cajaConvenioCedente(0)({ numPaginas: 3 }).page === 3 && sb.cajaConvenioCedente(0)({ numPaginas: 2 }).page === 2, 'con 3 hojas en la 3, con 2 la de siempre');
     ok(sb.cajaConvenioCesionario({ numPaginas: 6 }).page === 3, 'un firmado a mano con los DNI detrás (≥ 5) sigue en la 3, como antes');
-    // La hoja 1 no se queda a medias (08/11): la Tercera FM —autorización y tabla— cierra la 1.
+    // La hoja 1 no se queda a medias (08/11): la Tercera FM entera —autorización, tabla y estimaciones— cierra la 1.
     const p1 = html.split(/class="conv-page[ "]/)[1] || '';
     ok(p1.includes('Tercera. Ahorro anual de energía y ficha por la que se tramita') && p1.includes('conv-tabla-fm'), 'la Tercera FM y su tabla van en la hoja 1');
-    const p3 = html.split(/class="conv-page[ "]/)[3] || '';
-    ok(!p3.includes('Notificaciones') && p3.includes('conv-firmas-pie'), 'con un cedente, la hoja de firmas solo lleva el cierre, pegado a las casillas');
+    const p2 = html.split(/class="conv-page[ "]/)[2] || '';
+    ok(p1.includes('Son estimaciones') && p2.includes('Cuarta. Tipo de contraprestación') && p2.includes('Novena. Notificaciones') && p2.includes('conv-sign'), 'con un cedente, la hoja 2 abre con la Cuarta y cierra con las Notificaciones y las firmas');
 
     console.log('\n— El aviso de ESPERAR al 15/01/2027 (panel «Vía FM») —');
     // Las dos cifras salen para CUALQUIER RES060/RES093, vaya ya por la FM o no.
@@ -348,6 +359,44 @@ console.log('\n— El Convenio FM cubre las DOS fichas (Fran, 08/11/2026) —');
     const alMomento = cfm.cifrasViaFm({ ...exp('26RES060_9'), oportunidades: { datos_calculo: dcSinVia } }, {}, { rateMwh: 100 });
     ok(alMomento?.estimada && alMomento.general.eur === 2400 && alMomento.fm.kwh > 0 && alMomento.fm.eur > 0,
         'sin `via_fm` guardado, la cifra FM se calcula al momento desde la simulación', JSON.stringify(alMomento?.fm));
+}
+
+console.log('\n— La inercia del CIFO FM con el mínimo del FABRICANTE, del catálogo (30/11/2026) —');
+{
+    const { inerciaFm, aplicaInerciaFm, inerciaAcreditada, idsCatalogoInercia } = await import(pathToFileURL(path.join(__dirname, '../../frontend/src/features/expedientes/logic/inerciaFm.js')).href);
+    const SIME = { id: 87, modelo_comercial: 'SHP M PRO 012', inercia_min_litros: 40, inercia_min_cascada_litros: 40, inercia_exige_deposito: false,
+        inercia_fuente_documento: 'SIME, manual de instalación SHP M PRO, cód. 6332386, rev. R3', inercia_fuente_pagina: '§9.3.2, pág. 166',
+        inercia_fuente_cita: 'Compruebe que el volumen de agua total de la instalación … sea de al menos 40 L' };
+    const unidad = (id) => ({ aerotermia_db_id: id, marca: 'SIME', modelo: 'SHP M PRO 012', potencia: 12 });
+    const inst = (n, extra = {}) => ({ aerotermia_cal: { ...unidad(87), equipos_extra: Array.from({ length: n - 1 }, () => unidad(87)) }, ...extra });
+    const falta = (r, re) => r.falta.some((t) => re.test(t));
+
+    ok(aplicaInerciaFm('26RES060FM_318') && !aplicaInerciaFm('26RES093FM_3') && !aplicaInerciaFm('26RES060_12'), 'la hoja de inercia solo en RES060FM');
+    ok(igual(idsCatalogoInercia(inst(3)), [87, 87, 87]), 'los ids del catálogo: la unidad 1 y las de cascada');
+    ok(inerciaAcreditada(SIME) && !inerciaAcreditada({ ...SIME, inercia_fuente_cita: '' }) && !inerciaAcreditada({ ...SIME, inercia_min_litros: null }),
+        'acreditado = litros + documento + cita literal');
+
+    const sinCat = inerciaFm(inst(1, { inercia_modo: 'sin_deposito', inercia_litros: 60 }), null);
+    ok(falta(sinCat, /mínimo de agua del fabricante de SHP M PRO 012/), 'sin el dato en el catálogo, NO se genera (falta el mínimo del fabricante)');
+    const sinModo = inerciaFm(inst(1, { inercia_litros: 60 }), { 87: SIME });
+    ok(falta(sinModo, /si la instalación lleva depósito/), 'sin elegir el caso, NO se genera');
+
+    const a = inerciaFm(inst(1, { inercia_modo: 'sin_deposito', inercia_litros: 60 }), { 87: SIME });
+    ok(!a.falta.length && a.minTotal === 40 && a.fuentes.length === 1 && a.fuentes[0].pagina === '§9.3.2, pág. 166',
+        'caso a) sin depósito: 60 L ≥ 40 L del fabricante, con su fuente', JSON.stringify(a.falta));
+    ok(!inerciaFm(inst(1, { inercia_modo: 'SIN_DEPOSITO', inercia_litros: 60 }), [SIME]).falta.length, 'el caso se lee aunque llegue en MAYÚSCULAS, y el catálogo como array');
+
+    const c3 = inerciaFm(inst(3, { inercia_modo: 'sin_deposito', inercia_litros: 100 }), { 87: SIME });
+    ok(c3.minTotal === 120 && falta(c3, /MENOR que el mínimo del fabricante \(120 L\)/), 'cascada de 3: 40 × 3 = 120 L; con 100 L NO se genera');
+    const exige = inerciaFm(inst(1, { inercia_modo: 'sin_deposito', inercia_litros: 200 }), { 87: { ...SIME, inercia_exige_deposito: true } });
+    ok(falta(exige, /EXIGE depósito/), 'si el fabricante exige depósito, «sin depósito» NO se genera');
+    const dep = inerciaFm(inst(1, { inercia_modo: 'deposito', inercia_litros: 150 }), { 87: SIME });
+    ok(falta(dep, /Capacidad del depósito/), 'caso b) con depósito: sin sus litros NO se genera');
+    const b = inerciaFm(inst(1, { inercia_modo: 'deposito', inercia_litros: 150, inercia_deposito_litros: 100 }), { 87: SIME });
+    ok(!b.falta.length && b.depositoStr === '100 litros' && b.especificoStr === '12,5 l/kW', 'caso b) con depósito de 100 L: total 150 L, 12,5 l/kW');
+
+    // El TEXTO del CIFO (los dos casos, con la cita del catálogo) lo comprueba
+    // check_cifo_paginas.mjs, que es el que monta un expediente entero y lo pinta.
 }
 
 console.log(fallos ? `\n✗ ${fallos} fallo(s)` : '\n✓ todo correcto');

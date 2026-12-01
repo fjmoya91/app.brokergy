@@ -11,7 +11,7 @@ import { buildFontFaces, FUENTE_INTER } from '../logic/fuentesDoc.js';
 import { cedentesDe, repartoPago, cuotaTxt } from '../logic/cedentes.js';
 import { representacionDe } from '../logic/representacion.js';
 import { casillaFirmaConvenioPx, CONVENIO_FIRMAS } from '../logic/signBoxes.js';
-import { fichaOficialDeExpediente, textoConsentimientoFm, textoConsentimientoFmVarios } from '../logic/viaFm.js';
+import { fichaOficialDeExpediente, textoConsentimientoFm, textoConsentimientoFmVarios, informadoFgEnConvenio, textoInformadoFg } from '../logic/viaFm.js';
 import { cifrasConvenioFm, CAUSAS_SUBSIDIARIA_FM } from '../logic/convenioFm.js';
 import { usaDireccionCliente, direccionDelCliente } from '../logic/direccionInstalacion.js';
 
@@ -924,16 +924,28 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
     // 08/11/2026): la FM como PRINCIPAL y la general como SUBSIDIARIA, con la
     // autorización ya firmada para pasar de una a otra si la FM no se puede
     // justificar. Así un rechazo de la vía no obliga a firmar otro convenio.
-    // Con eso no cabe en dos hojas, así que el convenio FM va siempre en TRES, la
-    // tercera solo de firmas, como el de varios cedentes: la firma decide la casilla
+    // Del 08/11 al 30/11/2026 eso lo llevó a TRES hojas (la tercera, de firmas); desde
+    // la V8 FM vuelve a DOS con un cedente (ver `tresHojas`). La firma decide la casilla
     // por el nº de páginas (signBoxes.cajaConvenioCedente), así que vale tal cual.
     const fmConvenio = fichaOficialDeExpediente(expediente);
     const fmCifras = fmConvenio ? cifrasConvenioFm(expediente, results, { rateMwh }) : null;
     const fmDoble = !!fmCifras?.doble;
-    const tresHojas = varios || !!fmConvenio;
+    // Fran, 30/11/2026: «que sean 2 páginas para firmar, como lo teníamos». Con UN
+    // cedente el convenio FM vuelve a DOS hojas, con la firma al pie de la 2 (las
+    // casillas de siempre, SIGN_BOXES.anexo_cesion_*): para que quepa, los textos FM
+    // van condensados (V8 FM). Con varios cedentes sigue en tres o cuatro.
+    const tresHojas = varios;
+    // En dos hojas, la Tercera entera (autorización, tabla y estimaciones) cierra la
+    // hoja 1, y la Cuarta y la Quinta abren la 2. Lo mide check_anexo_cesion_2pag.mjs.
+    const fmEnDos = !!fmConvenio && !varios;
+    // Punto 13 de la RES060_FM (zona D o E): la cláusula del «informado» va en la
+    // hoja de FIRMAS, encima de las casillas (logic/viaFm.js · informadoFgEnConvenio).
+    const informadoFg = fmConvenio ? informadoFgEnConvenio(expediente) : null;
     // FM con VARIOS cedentes: la tabla no cabe ni en tres; va en CUATRO y las firmas
     // pasan a la cuarta (signBoxes.paginaFirmasConvenio). Lo mide check_anexo_cesion_2pag.mjs.
-    const cuatroHojas = varios && fmDoble;
+    // Con la cláusula del punto 13 también: con varios en tres hojas, la de firmas
+    // lleva las Notificaciones y no le queda sitio encima de las casillas.
+    const cuatroHojas = varios && (fmDoble || !!informadoFg);
     const paginaFirmas = cuatroHojas ? 4 : 3;
     // Con tres o cuatro hojas, la Tercera SUBE a la hoja 1 detrás de la Segunda si
     // cabe, para que la hoja 1 no se quede a medias y el hueco, si lo hay, caiga al
@@ -947,7 +959,7 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
     const eurKwhTxt = (mwh) => (mwh > 0 ? (mwh / 1000).toLocaleString('es-ES', { minimumFractionDigits: 3, maximumFractionDigits: 5 }) : '___________');
     // En la vía FM la cifra que se declara primero es la de la ficha FM.
     const ahorroPrincipalKwh = fmDoble ? kwhTxt(fmCifras.fm.kwh) : ahorroEstimadoKwh;
-    const sufijoSubsidiaria = !fmDoble ? '' : ` por la ficha <strong>${fmConvenio.codigo}</strong>, con factor multiplicador (o por la ficha general <strong>${fmCifras.fichaGeneral}</strong>, según la cláusula tercera)`;
+    const sufijoSubsidiaria = !fmDoble ? '' : ` por la ficha <strong>${fmConvenio.codigo}</strong>, con factor multiplicador (o por la general <strong>${fmCifras.fichaGeneral}</strong>, cláusula tercera)`;
 
     // ── Redacción según el estado de la obra ─────────────────────────────────
     // Es el MISMO convenio: lo que cambia es el tiempo verbal y el carácter del
@@ -983,11 +995,14 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
     // La Tercera FM va en DOS trozos: la autorización con su tabla cierra la hoja 1 y
     // el párrafo de las estimaciones abre la 2 (ver p1/p2). La ficha se nombra por su
     // código y su BOE: el título entero de la ficha (dos líneas) no cabía.
-    const clTerceraFmA = !fmDoble ? '' : `El Cesionario solicitará los Certificados de Ahorro Energético por la ficha <strong>${fmConvenio.codigo}</strong>, con factor multiplicador (BOE-A-2026-23367). Si la actuación no pudiera acogerse a ella o justificarse su cumplimiento —${CAUSAS_SUBSIDIARIA_FM}—, el Cedente autoriza desde ahora al Cesionario a solicitarlos por la ficha general <strong>${fmCifras.fichaGeneral}</strong>, comunicándoselo al Cedente, sin necesidad de novar este convenio ni de suscribir uno nuevo. En cada caso, el ahorro y la contraprestación estimados son:`;
-    const clTerceraFmB = !fmDoble ? '' : `Ambas partes reconocen que se trata de estimaciones: el ahorro que finalmente genere Certificados de Ahorro Energético será el que resulte del proceso de verificación y del dictamen final del Ministerio para la Transición Ecológica y el Reto Demográfico para la ficha por la que finalmente se tramite, pudiendo ser superior o inferior al estimado. La contraprestación prevista en la cláusula cuarta se ajustará automáticamente al ahorro finalmente certificado, sin necesidad de novar este convenio, sin que la diferencia constituya incumplimiento ni dé derecho a indemnización a ninguna de las partes.`;
+    // V8 FM (30/11/2026): condensada para que el convenio de un cedente vuelva a dos
+    // hojas. Dice lo mismo: ficha principal, autorización para la subsidiaria con sus
+    // causas (cupo agotado incluido), tabla y ajuste al ahorro certificado.
+    const clTerceraFmA = !fmDoble ? '' : `El Cesionario solicitará los Certificados de Ahorro Energético por la ficha <strong>${fmConvenio.codigo}</strong>, con factor multiplicador (BOE-A-2026-23367). Si no pudieran tramitarse por ella —${CAUSAS_SUBSIDIARIA_FM}—, el Cedente autoriza desde ahora al Cesionario a solicitarlos por la ficha general <strong>${fmCifras.fichaGeneral}</strong>, comunicándoselo y sin novar este convenio. Las estimaciones son:`;
+    const clTerceraFmB = !fmDoble ? '' : `Son estimaciones: el ahorro certificado será el que resulte de la verificación y del dictamen final del Ministerio para la Transición Ecológica y el Reto Demográfico, y la contraprestación se ajustará a él automáticamente, al alza o a la baja, sin novar este convenio.`;
 
     const clCuarta = fmDoble
-        ? `Las partes acuerdan fijar el valor del incentivo económico por participación en el precio por kWh de ahorro certificado que la tabla de la cláusula tercera asigna a la ficha por la que finalmente se certifique la actuación${fmCifras.mismoPrecio ? ` (<strong>${eurKwhTxt(fmCifras.fm.rateMwh)} €/kWh</strong> en los dos casos)` : ''}. La contraprestación de esa tabla es orientativa y se ajustará al alza o a la baja conforme a dicha cláusula.`
+        ? `El incentivo económico será el precio por kWh certificado que la tabla de la cláusula tercera asigna a la ficha por la que se certifique${fmCifras.mismoPrecio ? ` (<strong>${eurKwhTxt(fmCifras.fm.rateMwh)} €/kWh</strong> en los dos casos)` : ''}; la contraprestación de la tabla es orientativa y se ajustará conforme a esa cláusula.`
         : `Las partes acuerdan fijar el valor del incentivo económico por participación en <strong>${precioCaeEurKwh} €/kWh</strong> de ahorro certificado. Aplicado al ahorro estimado en la cláusula tercera, la contraprestación ascendería, a título orientativo, a <strong>${importeOrientativo} €</strong>, importe que se ajustará al alza o a la baja conforme a dicha cláusula.`;
 
     const bloqueCoste = certCost > 0
@@ -1013,6 +1028,8 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
     const bloqueCuenta = varios ? bloqueCuentaVarios : hayCuenta
         ? `<p class="conv-p">El CEDENTE recibirá el pago mediante transferencia bancaria a la siguiente cuenta de su titularidad, que deberá acreditar mediante el correspondiente justificante de titularidad emitido por la entidad bancaria:</p>
             <div class="conv-cuenta">${numCuenta}</div>`
+        : fmConvenio
+        ? `<p class="conv-p">El CEDENTE recibirá el pago por transferencia a la cuenta que aporte al Cesionario, cuya titularidad acreditará con el justificante de la entidad bancaria, requisito sin el cual no podrá efectuarse el pago.</p>`
         : `<p class="conv-p">El CEDENTE recibirá el pago mediante transferencia bancaria al número de cuenta bancaria que él mismo aporte al Cesionario a tal efecto. En todo caso, el Cedente deberá acreditar la titularidad de dicha cuenta mediante el correspondiente justificante de titularidad emitido por la entidad bancaria, requisito sin el cual no podrá efectuarse el pago.</p>`;
 
     const clVidaUtilCompromiso = previo
@@ -1067,7 +1084,11 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
             <div class="conv-cl">
               <p><strong>Cuarta. Tipo de contraprestación</strong><br>${clCuarta}</p>
             </div>`;
-    const clNotificaciones = (ordinal) => `
+    // V8 FM: las Notificaciones en un párrafo (los cuatro datos en una línea).
+    const clNotificaciones = (ordinal) => fmConvenio ? `
+            <div class="conv-cl">
+              <p><strong>${ordinal}. Notificaciones</strong><br>Las comunicaciones entre las partes se harán por escrito, por cualquier medio que deje constancia de su contenido y de su recepción, en los domicilios indicados; al Cesionario, a la atención de Francisco Javier Moya López: Calle Don Sergio, 12 – 1ºE, 13700 Tomelloso (Ciudad Real) · 623926179 · info@brokergy.es.</p>
+            </div>` : `
             <div class="conv-cl">
               <p><strong>${ordinal}. Notificaciones</strong><br>Todas las comunicaciones y notificaciones que deban realizarse las partes en virtud de este CONTRATO deberán efectuarse por escrito, por cualquier medio que deje constancia de su contenido, y la debida recepción por el destinatario.</p>
               <p>Las comunicaciones y notificaciones entre las Partes deberán ser remitidas a los domicilios y a la atención de las personas que se indican a continuación:</p>
@@ -1078,7 +1099,7 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
             </div>`;
     const clQuinta = `
             <div class="conv-cl">
-              <p><strong>Quinta. Forma de pago de la contraprestación</strong><br>El Cesionario pagará al Cedente el importe bruto acordado en la cláusula cuarta en el plazo máximo de sesenta (60) días contados desde la fecha en la que el Órgano Territorial emita a nombre del Sujeto Obligado, comprador de los CAEs asociados a los ahorros cedidos a través de este convenio.</p>
+              <p><strong>Quinta. Forma de pago de la contraprestación</strong><br>${fmConvenio ? 'El Cesionario pagará al Cedente el importe bruto acordado en la cláusula cuarta en el plazo máximo de sesenta (60) días desde que el Órgano Territorial emita los CAE a nombre del Sujeto Obligado que los adquiere.</p>' : `El Cesionario pagará al Cedente el importe bruto acordado en la cláusula cuarta en el plazo máximo de sesenta (60) días contados desde la fecha en la que el Órgano Territorial emita a nombre del Sujeto Obligado, comprador de los CAEs asociados a los ahorros cedidos a través de este convenio.</p>`}
             </div>`;
     // Las casillas de la hoja de firmas: 0 = el Cesionario, 1..n = los cedentes.
     const casilla = (i, etiqueta, dentro, nombre, extra = '') => {
@@ -1100,7 +1121,7 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
         </div>`;
     const footer = (pg) => `
         <div class="conv-footer">
-          <span class="conv-footer-v">${fmConvenio ? 'V6 FM – 08/11/2026' : 'V5 – 09/09/2026'} · ${previo ? 'Actuación prevista' : 'Actuación ejecutada'}</span>
+          <span class="conv-footer-v">${fmConvenio ? 'V8 FM – 30/11/2026' : 'V5 – 09/09/2026'} · ${previo ? 'Actuación prevista' : 'Actuación ejecutada'}</span>
           <span class="conv-footer-b">BROKERGY</span>
           <span class="conv-footer-pg">${pg}</span>
         </div>`;
@@ -1135,13 +1156,18 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
               <p>${clSegundaLugar} en la localidad de <strong>${municipioAct}</strong>, provincia de <strong>${provinciaAct}</strong> de la Comunidad Autónoma de <strong>${ccaa}</strong>, siendo la referencia catastral de su ubicación <strong>${refCatastral}</strong> y sus coordenadas UTM${husoSuffix} X: <strong>${coordX}</strong> Y: <strong>${coordY}</strong></p>
             </div>
             ${(!tresHojas || terceraEnHoja1) ? clTerceraHtml : ''}
-            ${tresHojas ? '' : clCuartaHtml}
-            ${tresHojas ? '' : clQuinta}
+            ${fmEnDos ? clTerceraSigue : ''}
+            ${tresHojas || fmEnDos ? '' : clCuartaHtml}
+            ${tresHojas || fmEnDos ? '' : clQuinta}
           </div>
           ${footer(1)}
         </div>`;
 
-    const clSextaHtml = `
+    // V8 FM: la Sexta en un solo párrafo.
+    const clSextaHtml = fmConvenio ? `
+            <div class="conv-cl">
+              <p><strong>Sexta. Vida útil de la actuación de eficiencia energética</strong><br>Cedente y Cesionario se comprometen a que la medida generadora de ahorro${previo ? ', una vez ejecutada,' : ''} se mantenga activa durante toda su vida útil, que es ${fichaType === 'RES080' ? 'de 15 años para las bombas de calor aire-agua y de 25 años para la sustitución de ventanas y el aislamiento térmico' : 'de 15 años'}. Si por causa imputable al Cedente se anulase o invalidase el CAE, este devolverá la contraprestación recibida en el plazo máximo de tres (3) días.</p>
+            </div>` : `
             <div class="conv-cl">
               <p><strong>Sexta. Vida útil de la actuación de eficiencia energética</strong><br>${clVidaUtilCompromiso}</p>
               <p>En caso de que por causa imputable a una actuación del CEDENTE se anulase o invalidase el CAE, este estará obligado a devolver la contraprestación recibida por parte del CESIONARIO, en el plazo máximo de tres (3) días desde que esto se produzca.</p>
@@ -1149,11 +1175,17 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
             </div>`;
     const clSeptimaOctavaHtml = `
             <div class="conv-cl">
-              <p><strong>Séptima. Percepción de financiación pública.</strong><br>La información relativa a la solicitud y/o percepción de ayudas o subvenciones públicas vinculadas a la actuación de ahorro energético objeto del presente convenio será proporcionada mediante el documento denominado "${anexoAyudas}: Declaración responsable formalizada por el propietario inicial del ahorro referida a la solicitud y/u obtención de ayudas o subvenciones públicas para la misma actuación de ahorro de energía"${fmConvenio ? ' (que sustituye al anterior Anexo I en todas las fichas del Catálogo y vale, por tanto, para las dos de la cláusula tercera)' : ''}. Dicho anexo, debidamente firmado por el Cedente, se incorpora como parte integrante del presente convenio y deberá ser presentado junto con la documentación del expediente.</p>
-              <p>En todo caso, el Cedente se compromete a informar al Cesionario de todas las ayudas públicas que finalmente obtenga para, o con motivo de, la ejecución de la actuación, incluso si estas ayudas se conceden con posterioridad a la firma de este convenio.</p>
+              <p><strong>Séptima. Percepción de financiación pública.</strong><br>${fmConvenio
+                ? 'Las ayudas o subvenciones públicas solicitadas u obtenidas para la actuación se declaran en el «Anexo A» del BOE-A-2026-23367 (antes Anexo I; vale para las dos fichas de la cláusula tercera), que firma el Cedente, forma parte de este convenio y se presenta con el expediente.'
+                : `La información relativa a la solicitud y/o percepción de ayudas o subvenciones públicas vinculadas a la actuación de ahorro energético objeto del presente convenio será proporcionada mediante el documento denominado "${anexoAyudas}: Declaración responsable formalizada por el propietario inicial del ahorro referida a la solicitud y/u obtención de ayudas o subvenciones públicas para la misma actuación de ahorro de energía"${fmConvenio ? ' (antes Anexo I; vale para las dos fichas de la cláusula tercera)' : ''}. Dicho anexo, debidamente firmado por el Cedente, se incorpora como parte integrante del presente convenio y deberá ser presentado junto con la documentación del expediente.`}</p>
+              <p>${fmConvenio ? 'El Cedente informará al Cesionario de todas las ayudas públicas que obtenga para la actuación, también de las concedidas después de firmar este convenio.' : 'En todo caso, el Cedente se compromete a informar al Cesionario de todas las ayudas públicas que finalmente obtenga para, o con motivo de, la ejecución de la actuación, incluso si estas ayudas se conceden con posterioridad a la firma de este convenio.'}</p>
             </div>
             <div class="conv-cl">
-              <p><strong>Octava. Declaración responsable</strong><br>${clDeclaracion}</p>
+              <p><strong>Octava. Declaración responsable</strong><br>${fmConvenio ? `El Cedente no suscribirá otros convenios por los ahorros de energía ${previo ? 'previstos o generados por' : 'generados por'} esta actuación y declara que no están comprometidos con ninguna otra entidad o acuerdo previo.` : clDeclaracion}</p>
+            </div>`;
+    const clInformadoFg = !informadoFg ? '' : `
+            <div class="conv-cl"${tresHojas ? ' style="margin-top:auto"' : ''}>
+              <p><strong>${varios ? 'Undécima' : 'Décima'}. Información sobre las prestaciones de la bomba de calor</strong><br>${textoInformadoFg({ zona: informadoFg.zona, varios, codigo: fmConvenio.codigo })}</p>
             </div>`;
     const notaFirmas = `<p class="conv-p" style="margin-top:12px"><em>Las firmas de las partes figuran en la página ${paginaFirmas} de este convenio.</em></p>`;
 
@@ -1161,12 +1193,13 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
         <div class="conv-page">
           ${hdr}
           <div class="conv-body">
-            ${tresHojas ? (terceraEnHoja1 ? '' : clTerceraHtml) + clTerceraSigue + clCuartaHtml + clQuinta : ''}
+            ${tresHojas ? (terceraEnHoja1 ? '' : clTerceraHtml) + clTerceraSigue + clCuartaHtml + clQuinta : fmEnDos ? clCuartaHtml + clQuinta : ''}
             ${bloqueCoste}
             ${bloqueCuenta}
             ${clSextaHtml}
             ${clSeptimaOctavaHtml}
             ${cuatroHojas ? '' : (varios ? clPluralidad : clNotificaciones('Novena'))}
+            ${tresHojas ? '' : clInformadoFg}
             ${cuatroHojas ? '' : tresHojas ? notaFirmas : `<div class="conv-sign">
               <p class="conv-sign-intro">Habiendo leído por sí mismos y hallándose conformes, las partes firman el presente documento por duplicado y a un solo efecto, en el lugar y fecha arriba indicados.</p>
               <div class="conv-sign-grid">
@@ -1202,11 +1235,11 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
           ${footer(3)}
         </div>`;
 
-    // Hoja de FIRMAS — con VARIOS cedentes y en la vía FM (la 3; la 4 si `cuatroHojas`,
-    // y signBoxes.paginaFirmasConvenio la busca ahí). Las casillas van en posiciones
+    // Hoja de FIRMAS — solo con VARIOS cedentes (la 3; la 4 si `cuatroHojas`, y
+    // signBoxes.paginaFirmasConvenio la busca ahí). Las casillas van en posiciones
     // FIJAS (absolutas sobre la hoja): es lo que permite firmar cada una sin medir.
-    // Con UN cedente (FM) son dos: el Cesionario (0) y el Cedente (1).
-    // Con UN cedente las Notificaciones cierran la hoja 2 (que así no queda a medias)
+    // (Con UN cedente, también en la vía FM desde la V8, firma al pie de la hoja 2.)
+    // En la FM con varios, las Notificaciones cierran la hoja de texto
     // y aquí solo van el título y la fórmula de cierre, PEGADOS encima de las casillas
     // (`margin-top:auto` + el relleno de debajo, que llega desde la casilla hasta el
     // final del cuerpo: 52 px de cabecera + 1039 de cuerpo − 16 de padding = 1075).
@@ -1214,11 +1247,17 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
     // con varios (cuatro hojas) cierran la 3.
     const notifEnTexto = !varios || cuatroHojas;
     const altoBajoFirmas = 1075 - (CONVENIO_FIRMAS.top0 - 18);
+    // Punto 13 de la RES060_FM: la última cláusula, justo encima de las firmas (en
+    // las hojas de texto no cabe: la 1 queda a 18 px). Es la Décima con un cedente
+    // (la Novena son las Notificaciones) y la Undécima con varios (Novena la
+    // pluralidad, Décima las Notificaciones). Siempre con `notifEnTexto`: arriba
+    // queda sitio (175 px) y el bloque baja pegado a las casillas.
     const p3 = !tresHojas ? '' : `
         <div class="conv-page conv-page-firmas">
           ${hdr}
           <div class="conv-body">
-            <div class="conv-subtitle"${notifEnTexto ? ' style="margin-top:auto"' : ''}>FIRMAS</div>
+            ${clInformadoFg}
+            <div class="conv-subtitle"${notifEnTexto && !clInformadoFg ? ' style="margin-top:auto"' : ''}>FIRMAS</div>
             ${notifEnTexto ? '' : clNotificaciones('Décima')}
             <p class="conv-sign-intro" style="margin-top:14px">Habiendo leído por sí mismos y hallándose conformes, las partes firman el presente Convenio de Cesión de Ahorros Energéticos del expediente ${numexpte} en el lugar y fecha indicados en su encabezamiento. ${varios ? 'Firman todos los Cedentes y el Cesionario.' : 'Firman el Cedente y el Cesionario.'}</p>
             ${notifEnTexto ? `<div class="conv-firmas-pie" style="height:${altoBajoFirmas}px;flex:none"></div>` : ''}

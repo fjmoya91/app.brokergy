@@ -8265,7 +8265,21 @@ function estadoDocCubierto(cubre, exp, uploads) {
             const firmadoAt = doc.anexo_cesion_signed_at;
             return activada && (!firmadoAt || firmadoAt < activada) ? 'sin_clausula' : 'firmado';
         }
+        case 'convenio_fg': {
+            // Punto 13 (RES060_FM en zona D/E): la cláusula del «informado» va en el
+            // Convenio desde su V7. Uno enviado (o firmado) antes no la lleva. Un
+            // documento suelto ya firmado (el de antes del 30/11/2026) también vale.
+            if ((uploads.FM_INFORMADO_FG || []).length) return 'aportado';
+            const base = estadoDocCubierto('convenio', exp, uploads);
+            if (base !== 'firmado') return base;
+            const cuando = doc.anexo_cesion_sent_at || doc.anexo_cesion_signed_at;
+            return cuando && String(cuando) >= require('../utils/viaFm').CONVENIO_FG_DESDE ? 'firmado' : 'sin_clausula';
+        }
         case 'cifo': return firmado('cert_cifo_signed_link') || 'pendiente';
+        // Punto 1 (tipología y, en D/E, sistema de seguridad): va dentro del CIFO desde
+        // el 30/11/2026. Una declaración suelta ya subida también vale.
+        case 'cifo_tipologia':
+            return (uploads.FM_DECL_INSTALADOR || []).length ? 'aportado' : estadoDocCubierto('cifo', exp, uploads);
         case 'anexo_fotografico': return firmado('anexo_fotografico_signed_link') || 'pendiente';
         case 'DOC_RITE': return doc.cert_rite_drive_link || (uploads.DOC_RITE || []).length ? 'aportado' : 'pendiente';
         case 'DOC_FACTURAS': return (doc.facturas || []).length || (uploads.DOC_FACTURAS || []).length ? 'aportado' : 'pendiente';
@@ -8286,6 +8300,7 @@ async function cargarViaFm(id) {
             'anexo_i_signed_link:documentacion->>anexo_i_signed_link',
             'anexo_cesion_signed_link:documentacion->>anexo_cesion_signed_link',
             'anexo_cesion_signed_at:documentacion->>anexo_cesion_signed_at',
+            'anexo_cesion_sent_at:documentacion->>anexo_cesion_sent_at',
             'cert_cifo_signed_link:documentacion->>cert_cifo_signed_link',
             'anexo_fotografico_signed_link:documentacion->>anexo_fotografico_signed_link',
             'cert_rite_drive_link:documentacion->>cert_rite_drive_link',

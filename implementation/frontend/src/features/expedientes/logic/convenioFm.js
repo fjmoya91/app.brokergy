@@ -170,4 +170,4 @@ export function lineaMensajeConvenioFm(cifras) {
  */
 // El cupo de la vía FM se reparte por orden de fecha de resolución (1.287 GWh, el 15 %
 // de la obligación de 2026: avisos de res060fc.js), así que «agotarse» es una causa real.
-export const CAUSAS_SUBSIDIARIA_FM = 'por no reunir alguno de sus requisitos, por haberse agotado el cupo de ahorro de la ficha o haber dejado esta de estar vigente, por no admitirla el verificador o el órgano competente, o por cualquier otra causa';
+export const CAUSAS_SUBSIDIARIA_FM = 'por no reunir sus requisitos, por agotarse el cupo de la ficha o su vigencia, por no admitirla el verificador o el órgano competente, o por cualquier otra causa';

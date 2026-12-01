@@ -613,7 +613,9 @@ export function deriveCifoData({ expediente, results }) {
         // hitos de la actuación (fechas + aclaración)
         hitos,
         // vía FM (RES060_FM): la inercia hidráulica, en hoja propia. null fuera de la vía.
-        fmInercia: aplicaInerciaFm(numexpte) ? inerciaFm(inst) : null,
+        // El mínimo del fabricante sale del CATÁLOGO (`results.inerciaCatalogo`: las
+        // filas de `aerotermia` de las unidades), con su fuente: ver inerciaFm.js.
+        fmInercia: aplicaInerciaFm(numexpte) ? inerciaFm(inst, results?.inerciaCatalogo || null) : null,
         // vía FM (RES060_FM / RES09x_FM): la ficha, sus variables y lo que impide
         // generar el certificado. null fuera de la vía. `fmVars` sustituye las
         // variables de la fórmula por las FM.
@@ -1512,21 +1514,47 @@ export function buildCifoHtml({ data, appUrl, attachments = [], withAnnexPreview
     // porque las de arriba no tienen holgura (regla «una hoja por bloque») y porque
     // va DESPUÉS de la página 2, la del recuadro de firma (`SIGN_BOXES.cifo_res060`):
     // no lo mueve. Sin los litros la puerta de «Generar» lo pide (`inerciaFm().falta`).
+    // Fran, 30/11/2026: «todo lo técnico que se pueda meter en el CIFO, que vaya en
+    // el certificado del instalador». En la misma hoja van también la TIPOLOGÍA del
+    // edificio (documento 1, antes una declaración aparte que firmar) y, en las zonas
+    // D y E, el SISTEMA DE SEGURIDAD (resistencias) que pide el apartado 2. Caben en
+    // la hoja de la inercia, que iba medio vacía: el CIFO no crece.
     if (fmInercia) {
         const fi = fmInercia;
+        const clase = fm?.res?.clase || null;
+        const letra = String(zoneStr || '').charAt(0);
+        const seguridad = letra === 'D' || letra === 'E';
+        const pDecl = (html, mb = '10px') => `<p style="margin:0 0 ${mb};font-size:12.5px;line-height:1.6;color:#1A1A1A;">${html}</p>`;
+        const casilla = (on, t) => `<div style="display:flex;gap:10px;align-items:center;margin:0 0 6px 4px;font-size:12.5px;color:#1A1A1A;"><span style="display:inline-flex;width:14px;height:14px;border:1.5px solid #1A1A1A;align-items:center;justify-content:center;font-size:11px;font-weight:800;line-height:1;">${on ? 'X' : ''}</span><span${on ? ' style="font-weight:700;"' : ''}>${t}</span></div>`;
+        let n = 0;
         pages.push(`
         <div class="doc-page">
             ${pageHeader}
-            ${sectionTitle('Certificado de inercia hidráulica de la instalación', '16px')}
-            <p style="margin:0 0 12px;font-size:11.5px;color:#6E6E66;">Ficha ${fm ? fm.codigo : 'RES060_FM'} (Resolución de 3 de noviembre de 2026, BOE núm. 278, de 7 de noviembre de 2026), apartado 3, documento 3.c).</p>
-            <p style="margin:0 0 14px;font-size:12.5px;line-height:1.6;color:#1A1A1A;">La empresa instaladora <b>certifica</b> que la instalación dispone de la <b>inercia hidráulica necesaria para garantizar el correcto funcionamiento de la bomba de calor en todas las condiciones de operación previstas, de acuerdo con las especificaciones del fabricante</b> del equipo instalado.</p>
+            ${sectionTitle('Declaraciones de la empresa instaladora · vía FM', '16px')}
+            <p style="margin:0 0 4px;font-size:11.5px;color:#6E6E66;">Ficha ${fm ? fm.codigo : 'RES060_FM'} (Resolución de 3 de noviembre de 2026, BOE núm. 278, de 7 de noviembre de 2026): apartado 3, documentos 1 y 3.c)${seguridad ? ', y apartado 2' : ''}.</p>
+
+            ${subLabel(`${++n}. Tipología del edificio · documento 1`, '#6E6E66', '14px')}
+            ${pDecl('La empresa instaladora <b>declara responsablemente</b> que la actuación se ha realizado sobre la siguiente tipología de edificio, y que <b>no ha modificado la tipología de la instalación térmica existente</b> (centralizada o individual):', '8px')}
+            ${casilla(clase === 'unifamiliar', 'a) Edificio unifamiliar.')}
+            ${casilla(clase === 'piso', 'b) Piso con sistema individual de calefacción y ACS.')}
+            ${casilla(clase === 'bloque', 'c) Edificio con sistema centralizado de calefacción y ACS.')}
+            ${seguridad ? `
+            ${subLabel(`${++n}. Sistema de seguridad · apartado 2`, '#6E6E66', '14px')}
+            ${pDecl(`La empresa instaladora <b>declara</b> que la bomba de calor dispone de un <b>sistema de seguridad (resistencias eléctricas de apoyo)</b> que garantiza el servicio en períodos con temperaturas exteriores negativas, como exige la ficha en la zona climática <b>${zoneStr}</b>.`, '0')}` : ''}
+
+            ${subLabel(`${++n}. Inercia hidráulica · documento 3.c`, '#6E6E66', '14px')}
+            ${pDecl(`La empresa instaladora <b>certifica</b> que la instalación dispone de la <b>inercia hidráulica necesaria para garantizar el correcto funcionamiento de la bomba de calor en todas las condiciones de operación previstas, de acuerdo con las especificaciones del fabricante</b>${fi.modo === 'deposito'
+                ? `: lleva un <b>depósito de inercia de ${fi.depositoStr}</b>, y el volumen de agua total de la instalación, <b>${fi.litrosStr}</b>, cumple el mínimo de <b>${fi.minStr}</b> que exige el fabricante${fi.unidades > 1 ? ` para las ${fi.unidades} unidades en cascada` : ''}.`
+                : `, y que <b>no necesita depósito de inercia</b>: el fabricante exige un volumen mínimo de agua en la instalación de <b>${fi.minStr}</b>${fi.unidades > 1 ? ` para las ${fi.unidades} unidades en cascada` : ''}, y la instalación dispone de <b>${fi.litrosStr}</b> de agua siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>.`}`)}
             ${rowsBox(`
+                ${kv('Depósito de inercia', fi.modo === 'deposito' ? `Sí, de ${fi.depositoStr}` : 'No lo necesita')}
                 ${kv('Volumen de agua total', `<b>${fi.litrosStr}</b>`)}
+                ${kv('Volumen mínimo del fabricante', fi.minStr || '—')}
                 ${kv('Potencia térmica nominal de la bomba de calor', fi.potenciaStr)}
-                ${kv('Volumen específico', `<b>${fi.especificoStr}</b>`, !fi.minStr)}
-                ${fi.minStr ? kv('Volumen mínimo especificado por el fabricante', fi.minStr, true) : ''}
+                ${kv('Volumen específico', `<b>${fi.especificoStr}</b>`, true)}
             `)}
-            <p style="margin:12px 0 0;font-size:11px;line-height:1.55;color:#6E6E66;">El volumen de agua total es el contenido en el circuito hidráulico de la instalación (depósito de inercia, si lo hay, tuberías y unidades terminales). El volumen específico es el volumen de agua total dividido entre la potencia térmica nominal de la bomba de calor instalada${fi.unidades > 1 ? ' (suma de las unidades en cascada)' : ''}.</p>
+            ${(fi.fuentes || []).map(f => `<p style="margin:8px 0 0;font-size:10.5px;line-height:1.5;color:#4a4a44;"><b>Especificación del fabricante${fi.fuentes.length > 1 ? ` · ${f.modelo}` : ''}:</b> ${f.documento}${f.pagina ? `, ${f.pagina}` : ''}: <i>«${f.cita}»</i>${f.url ? ` <span style="color:#6E6E66;word-break:break-all;">(${f.url})</span>` : ''}</p>`).join('')}
+            <p style="margin:8px 0 0;font-size:10.5px;line-height:1.5;color:#6E6E66;">El volumen de agua total es el contenido en el circuito hidráulico de la instalación (depósito de inercia, si lo hay, tuberías y unidades terminales). El volumen específico es ese volumen dividido entre la potencia térmica nominal de la bomba de calor instalada${fi.unidades > 1 ? ' (suma de las unidades en cascada)' : ''}.</p>
             ${footer}
         </div>
     `);
@@ -1569,7 +1597,11 @@ export function buildCifoHtml({ data, appUrl, attachments = [], withAnnexPreview
         ${pJ(`Se ha utilizado un rendimiento estacional de ${b(etaStr)}, el que asigna el ${fmAnexo.eta} «Rendimiento de caldera ${fm.esHib ? 'hibridada' : 'sustituida'}» de la ficha ${cifoLabel} (tabla «Rendimiento estacional por defecto basado en el combustible, la antigüedad y el tipo de caldera») a una caldera de ${b(calExTipo)}.`)}
 
         ${subLabel('5. Coeficiente corrector con factor multiplicador <span style="text-transform:none;">f<sub>M</sub></span>', '#6E6E66', '14px')}
-        ${pJ(`La ficha ${cifoLabel} fija el coeficiente según la tipología del edificio: 2 en edificio unifamiliar, 2,5 en piso con sistema individual y 3 en edificio con sistema centralizado. La actuación se realiza en ${b(String(r.tipologiaLabel || '—').toLowerCase())}, tipología que declara la empresa instaladora (apartado 3, documento 1)${fm.vulnerable ? `, habitado por un consumidor vulnerable, para el que la ficha ${cifoLabel} lo multiplica por 1,5` : ''}: f<sub>M</sub> = ${b(fm.fmStr)}.`, '0')}
+        ${pJ(`La ficha ${cifoLabel} fija el coeficiente según la tipología del edificio: 2 en edificio unifamiliar, 2,5 en piso con sistema individual y 3 en edificio con sistema centralizado. ${fmInercia
+            ? `La actuación se realiza en ${b(String(r.tipologiaLabel || '—').toLowerCase())}, tipología que declara la empresa instaladora en la hoja «Declaraciones de la empresa instaladora» de este certificado (apartado 3, documento 1)`
+            // Hibridación: no lleva esa hoja (no tiene inercia), así que la declaración
+            // del documento 1 va aquí mismo, en el certificado que firma el instalador.
+            : `La empresa instaladora ${b('declara responsablemente')} (apartado 3, documento 1) que la actuación se ha realizado en ${b(String(r.tipologiaLabel || '—').toLowerCase())} y que no ha modificado la tipología de la instalación térmica existente (centralizada o individual)`}${fm.vulnerable ? `, habitado por un consumidor vulnerable, para el que la ficha ${cifoLabel} lo multiplica por 1,5` : ''}: f<sub>M</sub> = ${b(fm.fmStr)}.`, '0')}
     `;
     })();
     const anexoIBlock = fm ? anexoIBlockFm : `

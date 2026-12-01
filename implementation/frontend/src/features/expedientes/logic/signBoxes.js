@@ -218,7 +218,7 @@ export function casillaFirmaConvenioPx(i) {
 
 /**
  * En qué hoja van las firmas de un convenio de `paginas` hojas. Tres es lo normal
- * (varios cedentes, o la vía FM con uno). CUATRO solo lo tiene el convenio FM con
+ * con varios cedentes (con uno son dos, también en la vía FM desde el 30/11/2026). CUATRO solo lo tiene el convenio FM con
  * varios cedentes (la tabla de las dos fichas no cabe en tres: docGenerators,
  * `cuatroHojas`), y ahí las firmas son la cuarta. Con CINCO o más es un firmado a
  * mano con los DNI montados detrás (dniAnexo.buildCesionManuscrita, ≥ 2 hojas):

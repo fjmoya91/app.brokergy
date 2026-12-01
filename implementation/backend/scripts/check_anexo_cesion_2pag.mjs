@@ -53,6 +53,9 @@ const representado = (e) => ({ ...e, clientes: { ...e.clientes, representado: tr
 const ficha = (e, f) => ({ ...e, numero_expediente: `26${f}_9` });
 const fm = (e, f = 'RES060', vulnerable = false) => ({ ...e, numero_expediente: `26${f}FM_9`,
     documentacion: { ...(e.documentacion || {}), via_fm: { vulnerable } } });
+// La ZONA de la simulación: decide la cláusula del punto 13 (RES060_FM en D o E; sin
+// zona también, con el texto en condicional, que es el más largo).
+const enZona = (e, zona) => ({ ...e, oportunidades: { datos_calculo: { ...e.oportunidades.datos_calculo, zona } } });
 // VARIOS cedentes (copropietarios que pagan la obra): el convenio pasa a TRES
 // hojas — la tercera, de firmas con casillas fijas. Nombres largos a propósito.
 const varios = (e, n, { cuentas = false } = {}) => ({ ...e, clientes: { ...e.clientes, copropietarios:
@@ -85,23 +88,31 @@ const casos = [
     ['4 cedentes · peor caso',  varios(ficha(empresa(stress), 'RES080'), 4, { cuentas: true }), RC, true, 3],
     ['5 cedentes · peor caso',  varios(ficha(stress, 'RES080'), 5, { cuentas: true }), RC, true, 3],
     ['5 cedentes · sin IBAN',   varios(sinIban(stress), 5), RC, true, 3],
-    // Vía del FACTOR MULTIPLICADOR (26RES060FM_N): SIEMPRE tres hojas (la tercera de
-    // firmas), porque cubre las DOS fichas —la FM principal y la general subsidiaria,
-    // con su tabla— y lleva el consentimiento del IRPF (punto 12) como «Cuarto» del
-    // EXPONEN (en la hoja de firmas pisaría las casillas, que van en posición fija).
-    ['FM · ejecutada peor caso', fm(empresa(stress)), RFM, false, 3],
-    ['FM · prevista peor caso',  fm(empresa(stress)), RFM, true, 3],
-    ['FM · precio FM propio',    conPrecioFm(fm(empresa(stress))), RFM, true, 3],
-    ['FM · representado',        fm(representado(stress)), RFM, true, 3],
-    ['FM · hibridación -S',      fm(empresa(stress), 'RES093', true), RFM, true, 3],
-    ['FM · con requerimiento',   fm(empresa(stress)), { ...RFM, viaUnica: true }, true, 3],
+    // Vía del FACTOR MULTIPLICADOR (26RES060FM_N): con UN cedente, DOS hojas desde la
+    // V8 FM (30/11/2026, Fran: «2 páginas para firmar, como lo teníamos»), aunque cubre
+    // las DOS fichas con su tabla, lleva el consentimiento del IRPF («Cuarto» del
+    // EXPONEN) y, en D/E, la Décima del punto 13. Con varios, tres o cuatro.
+    ['FM · ejecutada peor caso', fm(empresa(stress)), RFM, false, 2],
+    ['FM · prevista peor caso',  fm(empresa(stress)), RFM, true, 2],
+    ['FM · precio FM propio',    conPrecioFm(fm(empresa(stress))), RFM, true, 2],
+    ['FM · representado',        fm(representado(stress)), RFM, true, 2],
+    ['FM · hibridación -S',      fm(empresa(stress), 'RES093', true), RFM, true, 2],
+    ['FM · con requerimiento',   fm(empresa(stress)), { ...RFM, viaUnica: true }, true, 2],
     // Con VARIOS cedentes la tabla no cabe ni en tres: CUATRO hojas, las firmas en la 4.
     ['FM · 2 cedentes peor caso', varios(fm(empresa(stress)), 2, { cuentas: true }), RFM, true, 4],
     ['FM · 3 cedentes peor caso', varios(fm(stress), 3, { cuentas: true }), RFM, true, 4],
     ['FM · 5 cedentes sin IBAN',  varios(fm(stress), 5), RFM, true, 4],
     ['FM · 5 cedentes',          varios(fm(stress), 5, { cuentas: true }), RFM, true, 4],
-    ['FM · 5 cedentes requerim.', varios(fm(stress), 5, { cuentas: true }), { ...RFM, viaUnica: true }, true, 3],
+    // Con la cláusula del punto 13 (RES060_FM en D/E) un convenio de varios va
+    // SIEMPRE en cuatro hojas: en tres, la de firmas no tiene sitio encima de las casillas.
+    ['FM · 5 cedentes requerim.', varios(fm(stress), 5, { cuentas: true }), { ...RFM, viaUnica: true }, true, 4],
+    ['FM · 5 ced. requerim. 093', varios(fm(stress, 'RES093'), 5, { cuentas: true }), { ...RFM, viaUnica: true }, true, 3],
+    ['FM · zona D3 real',        enZona(fm(real), 'D3'), RFM, true, 2],
+    ['FM · zona D3 3 cedentes',  enZona(varios(fm(stress), 3, { cuentas: true }), 'D3'), RFM, false, 4],
+    ['FM · zona C3 (sin punto 13)', enZona(fm(empresa(stress)), 'C3'), RFM, true, 2],
 ];
+// La cláusula del punto 13 sale solo en la RES060_FM en zona D o E (o sin zona).
+const conPunto13 = (nombre, exp) => /RES060FM_/.test(exp.numero_expediente) && !/zona C3/.test(nombre);
 
 const browser = await puppeteer.launch({ headless: 'new' });
 const page = await browser.newPage();
@@ -149,7 +160,10 @@ for (const [nombre, exp, res, previo, paginas = 2] of casos) {
     const hojaFirmas = await page.evaluate(() => [...document.querySelectorAll('.conv-page')].findIndex(p => p.classList.contains('conv-page-firmas')) + 1);
     const firmasDescuadradas = hojaFirmas > 0 && hojaFirmas !== paginaFirmasConvenio(holguras.length);
     if (firmasDescuadradas) console.log(`   ↳ las firmas van en la hoja ${hojaFirmas} y la firma las busca en la ${paginaFirmasConvenio(holguras.length)}`);
-    const mal = holguras.length !== paginas || holguras.some(h => h < 0) || pisaPie > 0 || pisaCasillas > 0 || firmasDescuadradas;
+    const lleva13 = await page.evaluate(() => document.body.innerText.includes('Información sobre las prestaciones de la bomba de calor'));
+    const mal13 = lleva13 !== conPunto13(nombre, exp);
+    if (mal13) console.log(`   ↳ la cláusula del punto 13 ${lleva13 ? 'sale y no toca' : 'NO sale y toca'}`);
+    const mal = mal13 || holguras.length !== paginas || holguras.some(h => h < 0) || pisaPie > 0 || pisaCasillas > 0 || firmasDescuadradas;
     if (pisaPie > 0) console.log(`   ↳ las firmas pisan el pie ${pisaPie}px`);
     if (pisaCasillas > 0) console.log(`   ↳ el texto de la hoja de firmas pisa las casillas ${pisaCasillas}px`);
     if (mal) malos++;
@@ -159,4 +173,4 @@ for (const [nombre, exp, res, previo, paginas = 2] of casos) {
 }
 await browser.close();
 if (malos) { console.error(`\n${malos} caso(s) no caben en sus páginas.`); process.exit(1); }
-console.log('\nTodo cabe: dos páginas con un cedente; tres (firmas aparte) con varios o en la vía FM; cuatro en la FM con varios.');
+console.log('\nTodo cabe: dos páginas con un cedente; tres (firmas aparte) con varios; cuatro en la FM con varios. La vía FM con un cedente, también en dos.');

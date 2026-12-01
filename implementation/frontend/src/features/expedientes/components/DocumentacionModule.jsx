@@ -31,6 +31,7 @@ import { IncidenciasSlotPanel } from './IncidenciasSlotPanel';
 import { HitosActuacionModal } from './HitosActuacionModal';
 import { hitosActuacion, avisosHitos } from '../logic/hitosActuacion';
 import { aplicaInerciaFm, inerciaFm } from '../logic/inerciaFm';
+import { useInerciaCatalogo } from '../utils/useInerciaCatalogo';
 import { esNumeroFm } from '../logic/viaFm';
 import { deriveCifoData } from '../logic/cifoDoc';
 import { readAnnexPrefs, orderAttachments } from '../logic/annexPrefs';
@@ -1194,6 +1195,8 @@ const SLOT_DE_CAMPO = {
 export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, results, onEditCliente, autoFirmarDoc, onAutoFirmarDocDone, onIncidenciasChanged }) {
     const { user } = useAuth();
     const { showAlert, showConfirm } = useModal();
+    // Vía FM (RES060FM): el mínimo de agua del fabricante y su fuente, del catálogo.
+    const inerciaCatalogo = useInerciaCatalogo(expediente?.numero_expediente, expediente?.instalacion);
     const isReforma = expediente?.oportunidades?.ficha === 'RES080' || expediente?.numero_expediente?.includes('RES080');
     const isHybrid  = expediente?.oportunidades?.ficha === 'RES093' || expediente?.numero_expediente?.includes('RES093');
     // TER100: mismo flujo documental que RES060 (comparte los slots ficha_res060_* y
@@ -1564,8 +1567,12 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
             if (!isPresent(ceeBase.demandaCalefaccion)) missing.push('Demanda Calefacción (no hay ningún CEE cargado)');
             if (!isPresent(ceeBase.superficieHabitable)) missing.push('Superficie Habitable (no hay ningún CEE cargado)');
             if (!doc.facturas?.length) missing.push('Al menos una factura');
-            // Vía FM: el CIFO lleva el certificado de inercia (RES060_FM, doc. 3.c).
-            if (aplicaInerciaFm(expediente?.numero_expediente)) missing.push(...inerciaFm(inst).falta);
+            // Vía FM: el CIFO lleva el certificado de inercia (RES060_FM, doc. 3.c), con
+            // el mínimo del fabricante acreditado en el catálogo. Sin él no se genera.
+            if (aplicaInerciaFm(expediente?.numero_expediente)) {
+                if (inerciaCatalogo == null) missing.push('Inercia (vía FM): cargando el mínimo del fabricante del catálogo; vuelve a intentarlo en un momento');
+                else missing.push(...inerciaFm(inst, inerciaCatalogo).falta);
+            }
             // Vía FM: el CIFO sale como la ficha FM (cifoDoc.js). Lo que lo invalida
             // como tal —sin cifra FM, sin ACS con la bomba, D_cal sin CEE, ficha o
             // tipología que no casan— para aquí, como en la generación automática.

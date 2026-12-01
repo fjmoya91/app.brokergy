@@ -318,6 +318,10 @@ function validarViviendaHabitual(facturas = [], inicioIso = null, hoyIso) {
 }
 
 // ── Facturas de la obra (punto 6) ───────────────────────────────────────────
+// El Convenio FM lleva la cláusula del punto 13 (zona D/E) desde su V7: un Convenio
+// ENVIADO (o, sin envío, FIRMADO) antes no la lleva. Es la fecha del DESPLIEGUE de la
+// V7 en producción: si se despliega otro día, se cambia aquí ese día.
+const CONVENIO_FG_DESDE = '2026-12-01';
 const FM_INICIO_FACTURAS = '2026-03-22';   // posteriores al 22/03/2026
 const FM_FIN_FACTURAS = '2027-11-30';      // anteriores al 01/12/2027
 const FM_FIN_FACTURAS_CCPP = '2027-12-31'; // CC. PP.: anteriores al 01/01/2028
@@ -387,9 +391,14 @@ function documentosFm(ctx) {
     const out = [];
     const add = (x) => out.push({ required: true, ...x });
 
-    add({ punto: '1', key: 'FM_DECL_INSTALADOR', slot: 'FM_DECL_INSTALADOR', genera: 'declaracion_instalador', quien: 'instalador', aportaInstalador: true,
-        label: 'Declaración responsable del instalador (tipología)',
-        help: `El instalador declara la tipología: ${ctx.tipologia.label}. La app la GENERA y el instalador la firma en su página, junto al CIFO.` });
+    // Fran, 30/11/2026: «todo lo técnico que se pueda meter en el CIFO». La
+    // declaración de la tipología (y, en D/E, la del sistema de seguridad del
+    // apartado 2) va DENTRO del CIFO: en la hoja «Declaraciones de la empresa
+    // instaladora» (RES060_FM) o en el punto 5 de su Anexo I (hibridación). Ya no
+    // se genera aparte; una declaración suelta ya subida sigue valiendo.
+    add({ punto: '1', key: 'FM_DECL_INSTALADOR', cubre: 'cifo_tipologia', quien: 'instalador', aportaInstalador: true,
+        label: !hib && ctx.zonaDE ? 'Declaración del instalador: tipología y sistema de seguridad' : 'Declaración del instalador: tipología',
+        help: `Lo cubre el CIFO: el instalador declara en él la tipología (${ctx.tipologia.label}) y que no la ha modificado.${!hib && ctx.zonaDE ? ` Y, por estar en la zona ${ctx.zona || ctx.zonaLetra}, que la bomba lleva resistencias eléctricas de apoyo para las temperaturas negativas (apartado 2 de la ficha).` : ''}` });
     add({ punto: '2 y 5', key: 'FM_ANEXO_A', cubre: 'anexo_i', quien: 'cliente',
         label: 'Anexo A (declaración de ayudas)', help: 'Sustituye al Anexo I: en la vía FM, el «Anexo I» de Documentos se genera ya como Anexo A y se firma igual, en el mismo enlace que el Convenio. Un Anexo I firmado antes sigue valiendo.' });
     add({ punto: '3', key: 'FM_CERT_INSTALACION', cubre: 'cifo', quien: 'instalador', aportaInstalador: true,
@@ -439,11 +448,13 @@ function documentosFm(ctx) {
     add({ punto: '12', key: 'FM_CONSENTIMIENTO_IRPF', cubre: 'convenio', quien: 'cliente',
         label: 'Consentimiento: el incentivo tributa en el IRPF y el ahorro depende de la bomba', help: 'Va como cláusula del Convenio de Cesión de la vía FM y en la propuesta.' });
     if (!hib && ctx.zonaDE) {
-        add({ punto: '13', key: 'FM_INFORMADO_FG', slot: 'FM_INFORMADO_FG', genera: 'informado_fg', quien: 'cliente',
-            required: !!ctx.letraFg,
-            condicion: ctx.letraFg ? null : (ctx.letrasConocidas ? 'El CEE no sale F ni G: no hace falta.' : 'Solo si el CEE final sale F o G.'),
-            label: 'Documento firmado: informado de que la bomba podría no rendir lo previsto (zona D/E, CEE F o G)',
-            help: `Zona ${ctx.zona || ctx.zonaLetra}${ctx.letraFg ? ` y CEE ${ctx.letraFgDe} con ${ctx.letraFg}` : ''}: el propietario firma que se le ha informado de que, por el aislamiento de la vivienda, la bomba podría no alcanzar las prestaciones esperadas. La app lo GENERA y se firma en el enlace del cliente.` });
+        // Desde el 30/11/2026 (Fran) lo cubre una cláusula del Convenio, en TODOS los
+        // de zona D/E y en condicional («si…F o G»): la ficha no dice qué CEE ni qué
+        // calificación, y así vale se lea como se lea. El documento suelto
+        // (`informado_fg`) ya no se genera ni se le pide al cliente; uno ya firmado vale.
+        add({ punto: '13', key: 'FM_INFORMADO_FG', cubre: 'convenio_fg', quien: 'cliente',
+            label: 'Informado de que la bomba podría no rendir lo previsto (zona D/E, CEE F o G)',
+            help: `Zona ${ctx.zona || ctx.zonaLetra}${ctx.letraFg ? `; CEE ${ctx.letraFgDe} con ${ctx.letraFg}` : ''}. Lo cubre la cláusula «Información sobre las prestaciones de la bomba de calor» del Convenio de Cesión (desde la versión V7 FM, del ${fechaEs(CONVENIO_FG_DESDE)}), escrita para cualquier letra del CEE. Un Convenio FM anterior no la lleva: hay que volver a firmarlo.` });
     }
     if (hib && d.caldera_nueva) {
         add({ punto: '13', key: 'FM_FICHAS_HIBRIDO', slot: 'FM_FICHAS_HIBRIDO', quien: 'instalador', aportaInstalador: true,
@@ -569,6 +580,7 @@ module.exports = {
     LABEL_CLIENTE_FM,
     FM_INICIO_FACTURAS,
     FM_FIN_FACTURAS,
+    CONVENIO_FG_DESDE,
     FM_FIN_FACTURAS_CCPP,
     letraZona,
     fichaOficialFm,

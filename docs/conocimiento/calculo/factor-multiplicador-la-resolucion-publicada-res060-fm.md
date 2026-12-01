@@ -124,10 +124,13 @@ como su ficha FM" en `expedientes/la-via-del-factor-multiplicador-en-el-expedien
     garantizada la información.
 13. Zonas **D y E con CEE F o G**: documento firmado por el propietario de que ha sido informado de que, por
     el aislamiento, la bomba podría no alcanzar las prestaciones esperadas.
+    Fran (30/11/2026): **va como cláusula del Convenio en todo RES060_FM de D/E**, sin esperar a la letra
+    (la ficha no pide documento aparte ni dice qué CEE). Ver "La vía del FACTOR MULTIPLICADOR en el expediente".
 
 Requisitos (apartado 2): no cambia la tipología (individual sigue individual); caldera retirada o en
 preinstalación sin hibridar; en D y E la bomba lleva sistema de seguridad (p. ej. resistencias) para
-temperaturas negativas; excluidas las bombas de accionamiento térmico y los climas α.
+temperaturas negativas; excluidas las bombas de accionamiento térmico y los climas α. Las resistencias
+las declara el instalador en el CIFO, junto a la tipología (punto 1), desde el 30/11/2026.
 
 **Hibridación (RES090_FM…RES094_FM)**: los documentos 1–12 equivalentes (sin el certificado de inercia ni el
 de F/G), modo **bivalente paralelo** obligatorio, y el 13 propio: si se sustituye la caldera por otra más

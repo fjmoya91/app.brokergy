@@ -17,8 +17,14 @@ preguntar al MITECO, la pregunta está al final, en «Consultas para el MITECO»
 
 ### 1. ¿La aerotermia tiene que dar también el ACS para ir por FM? (07/11/2026)
 
-**Respuesta corta:** **sí**, según la lectura prudente. Una aerotermia que solo da calefacción, con el
-agua caliente en un termo o en la caldera, **no entra en la vía FM**. Va por la RES060 vigente.
+**Respuesta corta:** **sí, confirmado por el verificador** (Marwen, reunión del 30/11/2026, contado por
+Fran): una aerotermia que solo da calefacción, con el agua caliente en un termo o en la caldera, **no
+entra en la vía FM**. Va por la RES060 vigente. Vale de tres formas: la misma bomba con un
+interacumulador (el SCOP_dhw por el COP), un equipo con el depósito integrado (conjunto) o un aerotermo
+aparte (su SCOP). Lo que sigue es el análisis del 07/11, cuando solo era la lectura prudente; la
+propuesta que se llevó a la reunión (FM con el ACS a 0) **no** se aceptó. A instaladores y
+distribuidores se les contó en la circular del 30/11/2026 (repo `brokergy-marketing`,
+`circulares/2026-11_instaladores-factor-multiplicador-reglas`).
 
 **Lo que dice la Resolución:**
 - RES060_FM, ap. 1 (p. 6): «La bomba de calor deberá ser hidrónica (aire-agua, agua-agua o tierra-agua),
@@ -361,6 +367,13 @@ instalador tiene que mirar en el manual de la máquina el volumen mínimo que pi
 fabricante a otro. Si se teclea ese mínimo, la app avisa cuando la instalación no llega. El detalle,
 en «La inercia (punto 3.c) va DENTRO del CIFO» de
 `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md`.
+
+**Sin depósito de inercia, escrito de la marca** (Fran, 30/11/2026, tras la reunión con Marwen). Si el
+manual del fabricante pide depósito de inercia (o un volumen mínimo de agua), se pone y se presupuesta.
+Si la instalación va **sin** depósito porque el instalador dice que ese modelo no lo necesita, se pide a
+la marca un escrito que lo diga para ese modelo: sin él, el certificado del 3.c afirmaría algo que no
+está justificado y la obra no va por FM. Así se cuenta en la circular a instaladores y distribuidores
+del 30/11/2026. La app todavía no tiene un apartado propio para ese escrito.
 
 ---
 

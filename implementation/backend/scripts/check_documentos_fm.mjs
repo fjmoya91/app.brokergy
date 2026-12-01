@@ -99,6 +99,8 @@ const casos = [
     ['Anexo A · 3 cedentes',           buildAnexoAHtml(varios(representado(stress), 3)), 6],
     ['Tipología · real',               buildDeclaracionTipologiaHtml(real, { tipologia: { clase: 'unifamiliar' } }), 1],
     ['Tipología · peor caso',          buildDeclaracionTipologiaHtml(stress, ctx), 1],
+    // RES060_FM en D o E: la declaración lleva además el sistema de seguridad (apartado 2).
+    ['Tipología + seguridad · peor',   buildDeclaracionTipologiaHtml(empresa(stress), { ...ctx, zonaDE: true }), 1],
     ['Informado F/G · real',           buildInformadoFgHtml(real, { zona: 'E1' }), 1],
     ['Informado F/G · peor caso',      buildInformadoFgHtml(representado(stress), ctx), 1],
     ['Mantenimiento · sin decidir',    buildOfertaMantenimientoHtml(real, {}), 1],

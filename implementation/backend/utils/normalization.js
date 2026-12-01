@@ -43,11 +43,13 @@
 // `hitos_actuacion` (documentacion) guarda la ACLARACIÓN sobre las fechas que se
 // imprime tal cual en el CIFO: es texto redactado, y en MAYÚSCULAS saldría en el
 // certificado como un grito. Ver logic/hitosActuacion.js.
-const BLACKLIST = ['id', 'id_oportunidad', 'id_cliente', 'password', 'token', 'reformaType', 'method', 'type', 'icon', 'link', 'url', 'ficha', 'tipo_emisor', 'tipo_equipo_nuevo', 'metodo_scop', 'hibridacion_metodo', 'rendimiento_id', 'comb_', 'datos_calculo', 'fotovoltaica', 'envolvente', 'placa_ocr', 'placas_ocr', 'subvenciones', 'requerimiento_firma', 'confirmacion_cliente', 'hitos_actuacion', 'justificante_ocr', 'via_fm', 'fm_docs'];
+const BLACKLIST = ['id', 'id_oportunidad', 'id_cliente', 'password', 'token', 'reformaType', 'method', 'type', 'icon', 'link', 'url', 'ficha', 'tipo_emisor', 'tipo_equipo_nuevo', 'metodo_scop', 'hibridacion_metodo', 'rendimiento_id', 'comb_', 'datos_calculo', 'fotovoltaica', 'envolvente', 'placa_ocr', 'placas_ocr', 'subvenciones', 'requerimiento_firma', 'confirmacion_cliente', 'hitos_actuacion', 'justificante_ocr', 'via_fm', 'fm_docs', 'inercia_modo'];
 // `via_fm` (documentacion e inputs): los datos de la vía del FACTOR MULTIPLICADOR,
 // con enums en minúscula ('piso', 'facturas'…) que utils/viaFm.js compara tal cual.
 // `fm_docs` (documentacion): los borradores de firma de esa vía, por clave en
 // minúscula ('anexo_b', 'informado_fg'…) que las rutas buscan tal cual.
+// `inercia_modo` (instalacion): 'sin_deposito' | 'deposito', el caso de inercia
+// que certifica el CIFO FM (logic/inerciaFm.js, que además lo lee sin mayúsculas).
 
 function normalizeData(obj) {
     if (!obj || typeof obj !== 'object') return obj;
