@@ -24,6 +24,7 @@
  */
 import { alturaHueco, reparto } from './geometriaPlano.js';
 import { esFuera, tipoDe as tipoDeBase } from './tiposPared.js';
+import { alturaEnTejados, aSegmento, partirSegmentos, tejadoDeRegion, unirRecintos } from './tejado3d.js';
 
 //: El grosor del muro, el MISMO que en el plano 2D (`GROSOR` de PlanoPlanta).
 export const GROSOR = { perimetral: 0.34, interior: 0.24, dibujada: 0.12 };
@@ -211,11 +212,14 @@ function cruce(p, d, q, e) {
  * @param {object}  [o.huellas]  `{ [plantaId]: [{ exterior, agujeros }] }` para forzar la huella
  * @param {number[][][]} [o.huellaBaja] respaldo de la huella de la planta baja (la de Catastro)
  * @param {Function} [o.tipoDe] [o.estadoDe]
+ * @param {'plano'|'inclinado'} [o.tejado] 'inclinado' pone TEJADOS (`logic/tejado3d.js`)
+ *                               sobre la planta de arriba y lo que quede al descubierto
+ *                               de las de abajo; 'plano' (por defecto) deja solo la losa.
  */
 export function construirEscena({ plantas = [], muros = null, alturaPlanta = 2.8,
                                   separar = false, lucernarios = null, zonas = [],
                                   huellas = null, huellaBaja = null,
-                                  tipoDe = tipoDeBase, estadoDe = null } = {}) {
+                                  tipoDe = tipoDeBase, estadoDe = null, tejado = 'plano' } = {}) {
     const H = Number(alturaPlanta) > 0 ? Number(alturaPlanta) : 2.8;
     const paso = H + FORJADO + (separar ? SEPARACION : 0);
     const salida = [];
@@ -393,6 +397,22 @@ export function construirEscena({ plantas = [], muros = null, alturaPlanta = 2.8
     // planta lleva su suelo para que no flote hueca.
     salida.forEach((pl, i) => { pl.conSuelo = i === 0 || separar; });
 
+    // Los TEJADOS: cada planta lleva el suyo sobre lo que NO tapa la de encima
+    // (la de arriba, entera). Van igual apiladas que despiezadas: el tejado es
+    // de donde está, no de la planta que se mira.
+    salida.forEach((pl, i) => {
+        pl.tejados = tejado === 'inclinado' ? tejadosDePlanta(pl, salida[i + 1] || null) : [];
+        pl.tejados.forEach((tj) => {
+            const pts = tj.tipo === 'inclinado' ? tj.piezas.flatMap(p => p.puntos) : tj.peto.map(p => [...p.a, tj.z + 0.45]);
+            pts.forEach(p => todos.push(p));
+        });
+        // Un lucernario sobre un tejado inclinado se posa en su faldón.
+        pl.lucernarios.forEach((l) => {
+            const t = alturaEnTejados(pl.tejados, l.x, l.y);
+            if (t) { l.z = t.z; l.normal = t.normal; }
+        });
+    });
+
     const caja = todos.length
         ? todos.reduce((c, [x, y, zz]) => ({
             x0: Math.min(c.x0, x), y0: Math.min(c.y0, y), z0: Math.min(c.z0, zz),
@@ -400,6 +420,106 @@ export function construirEscena({ plantas = [], muros = null, alturaPlanta = 2.8
         }), { x0: Infinity, y0: Infinity, z0: Infinity, x1: -Infinity, y1: -Infinity, z1: -Infinity })
         : { x0: 0, y0: 0, z0: 0, x1: 10, y1: 10, z1: H };
     return { plantas: salida, zonas: zonasSalida, caja, alturaPlanta: H, paso };
+}
+
+// ─── Los tejados ─────────────────────────────────────────────────────────────
+
+/** Un punto dentro del anillo y fuera de sus agujeros (o `null`). */
+function puntoDentro(exterior, agujeros = []) {
+    const vale = (x, y) => dentroDe(exterior, x, y) && !agujeros.some(h => dentroDe(h, x, y));
+    const [cx, cy] = puntoInterior(exterior);
+    if (vale(cx, cy)) return [cx, cy];
+    for (let i = 0; i < exterior.length; i++) {
+        const [x1, y1] = exterior[i], [x2, y2] = exterior[(i + 1) % exterior.length];
+        const L = Math.hypot(x2 - x1, y2 - y1) || 1;
+        for (const k of [0.25, 0.5, 0.75]) {
+            for (const s of [1, -1]) {
+                const qx = x1 + (x2 - x1) * k - (s * (y2 - y1) / L) * 0.05;
+                const qy = y1 + (y2 - y1) * k + (s * (x2 - x1) / L) * 0.05;
+                if (vale(qx, qy)) return [qx, qy];
+            }
+        }
+    }
+    return null;
+}
+
+/**
+ * Lo que queda AL DESCUBIERTO de una planta bajo la de encima: el grafo de las
+ * dos huellas juntas (partido donde se tocan) y, de sus recintos, los que caen
+ * en la de abajo y no en la de arriba.
+ */
+function descubierto(propia, sobre) {
+    const anillos = r => [r.exterior, ...(r.agujeros || [])];
+    const segs = [...propia, ...sobre].flatMap(anillos)
+        .flatMap(an => an.map((p, i) => [p, an[(i + 1) % an.length]]));
+    const recs = huellaDeMuros(partirSegmentos(segs).map(([p, q]) => ({ pts: [p, q] })));
+    // Un recinto que encierra a otro sin tocarlo (la de arriba entera dentro
+    // de la de abajo) lo lleva de agujero.
+    const conAgujeros = recs.map(r => ({
+        exterior: r.exterior,
+        agujeros: [...(r.agujeros || []), ...recs.filter(o => o !== r
+            && Math.abs(areaFirmada(o.exterior)) < Math.abs(areaFirmada(r.exterior))
+            && o.exterior.every(([x, y]) => dentroDe(r.exterior, x, y))).map(o => o.exterior)],
+    }));
+    const quedan = conAgujeros.filter((r) => {
+        const p = puntoDentro(r.exterior, r.agujeros);
+        return p && dentroDeHuella(propia, p[0], p[1]) && !dentroDeHuella(sobre, p[0], p[1]);
+    });
+    return unirRecintos(quedan);
+}
+
+/**
+ * Los TEJADOS de una planta (ver `logic/tejado3d.js`): sobre toda su huella si
+ * no hay nada encima, o sobre lo que la de `arriba` deja al descubierto. Cada
+ * lado se clasifica por la pared que hay debajo: MEDIANERA → hastial (no se
+ * vierte al vecino), la pared de la planta de ARRIBA → tampoco (y no se tapan
+ * sus ventanas; con una puerta, terraza), lo demás → alero.
+ */
+export function tejadosDePlanta(pl, arriba = null) {
+    const z = pl.z + pl.alto + FORJADO;
+    const propia = unirRecintos(pl.huella);
+    if (!propia.length) return [];
+    const sobre = arriba ? unirRecintos(arriba.huella) : [];
+    const regiones = sobre.length ? descubierto(propia, sobre) : propia;
+    if (!regiones.length) return [];
+
+    const unit = (a, b) => {
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        return [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    };
+    const paralelo = (u, v) => Math.abs(u[0] * v[1] - u[1] * v[0]) < 0.3;
+    // Contra el vecino: la MEDIANERA y la pared que da a un edificio colindante
+    // aunque se haya reclasificado como partición (no se vierte agua a su casa).
+    const tramos = pl.muros.filter(m => !m.fuera)
+        .map(m => ({ a: m.a, b: [m.a[0] + m.u[0] * m.L, m.a[1] + m.u[1] * m.L], u: m.u,
+                     vecino: m.tipo === 'MEDIANERA' || m.subtipo === 'EDIFICIO_COLINDANTE' }));
+    const bordesSobre = sobre.flatMap(r => [r.exterior, ...(r.agujeros || [])])
+        .flatMap(an => an.map((p, i) => [p, an[(i + 1) % an.length]]));
+    const clasificar = (a, b) => {
+        const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const u = unit(a, b);
+        if (bordesSobre.some(([p, q]) => paralelo(u, unit(p, q)) && aSegmento(mid, p, q).d < 0.12)) return 'arriba';
+        let mejor = null;
+        for (const t of tramos) {
+            if (!paralelo(u, t.u)) continue;
+            const d = aSegmento(mid, t.a, t.b).d;
+            if (d < 0.35 && (!mejor || d < mejor.d)) mejor = { d, t };
+        }
+        return mejor?.t.vecino ? 'medianera' : 'alero';
+    };
+    // Los huecos de la planta de arriba, para no taparlos con el tejado de abajo.
+    const huecosArriba = (arriba?.muros || []).filter(m => !m.fuera).flatMap(m => (m.huecos || []).map(h => ({
+        p: [m.a[0] + m.u[0] * h.s0, m.a[1] + m.u[1] * h.s0],
+        q: [m.a[0] + m.u[0] * h.s1, m.a[1] + m.u[1] * h.s1],
+        desde: h.desde, puerta: !!h.puerta || h.desde <= 0.05,
+    })));
+    const limiteArriba = (a, b) => {
+        const cerca = huecosArriba.filter(h => aSegmento(h.p, a, b).d < 0.3 && aSegmento(h.q, a, b).d < 0.3);
+        if (!cerca.length) return null;
+        if (cerca.some(h => h.puerta)) return 'puerta';
+        return Math.min(...cerca.map(h => h.desde)) - 0.15;
+    };
+    return regiones.map(r => tejadoDeRegion(r, { z, clasificar, limiteArriba })).filter(Boolean);
 }
 
 /**
@@ -442,5 +562,5 @@ export function esferaDe(caja) {
     return { centro: c, radio: r };
 }
 
-export default { construirEscena, huellaDeMuros, contornoDelMuro, aLienzo, esferaDe,
+export default { construirEscena, tejadosDePlanta, huellaDeMuros, contornoDelMuro, aLienzo, esferaDe,
                  areaFirmada, dentroDe, dentroDeHuella, puntoInterior, GROSOR, FORJADO, SEPARACION };

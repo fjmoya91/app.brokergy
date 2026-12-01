@@ -859,7 +859,9 @@ export function PlanoPlanta({ planta, plano, capas: capasPedidas, entorno, onEnt
         // elemento que captura —el SVG— y no sobre la pared, así que pulsar una
         // pared dejaba de seleccionarla. Capturando solo al arrastrar, se
         // conserva el paneo aunque el ratón se salga del plano.
-        if (!d.movido && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 4) {
+        // Con el DEDO, 10 px: un toque siempre baila unos píxeles, y con 4 un
+        // toque sobre una pared se tomaba por arrastre y no la elegía.
+        if (!d.movido && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > (e.pointerType === 'touch' ? 10 : 4)) {
             d.movido = true;
             svgRef.current?.setPointerCapture?.(e.pointerId);
         }

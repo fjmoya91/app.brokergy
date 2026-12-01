@@ -21,12 +21,12 @@ y manda lo primero que diga algo:
 
 | # | Qué | Vista |
 |---|---|---|
-| 1 | Ventana de menos de **1024 px** | completa, siempre (comprobado a 900×700: sin errores ni scroll horizontal) |
-| 2 | El **conmutador** pulsado en esta pestaña | la elegida, al instante |
-| 3 | **`?vista=nueva`** / **`?vista=completa`** en la URL | la pedida |
-| 4 | Lo elegido con el conmutador otro día, en este navegador (`localStorage`, `envolvente.vista`) | la recordada |
-| 5 | Por defecto: **`origen=ext`** (app de certificadores) | **sencilla** |
-| 5 | Por defecto: CAE, CEE directos (`cee`), oportunidad (`op`): el equipo interno | completa, como siempre |
+| 1 | El **conmutador** pulsado en esta pestaña | la elegida, al instante |
+| 2 | **`?vista=nueva`** / **`?vista=completa`** en la URL | la pedida |
+| 3 | Lo elegido con el conmutador otro día, en este navegador (`localStorage`, `envolvente.vista`) | la recordada |
+| 4 | Por defecto: ventana de menos de **1024 px**, sea quien sea (también el equipo) | **sencilla** (desde el 30/11/2026; antes, completa siempre) |
+| 4 | Por defecto: **`origen=ext`** (app de certificadores) | **sencilla** |
+| 4 | Por defecto, a partir de 1024 px: CAE, CEE directos (`cee`), oportunidad (`op`): el equipo interno | completa, como siempre |
 
 El parámetro de la URL manda sobre lo recordado, pero no sobre lo que se pulsa AHORA: al pulsar el
 conmutador se corrige `?vista=` en la dirección (sin recargar), para que un F5 no lo deshaga. La app de
@@ -39,12 +39,40 @@ todas las combinaciones (origen × parámetro × recordado × ancho):
 
 - En la sencilla, menú **«⋯»** de la barra superior → **«Vista avanzada»** (al certificador externo,
   **«Vista avanzada (más herramientas)»**: es su vía de escape si le falta algo).
-- En la completa, botón **«Vista sencilla»** en la cabecera (solo a partir de 1024 px).
+- En la completa, botón **«Vista sencilla»** en la cabecera, a cualquier ancho (por debajo de 1536 px, solo el icono en la vuelta).
 - **REGLA — `EnvolventeView` no se desmonta al cambiar de vista.** `EnvolventeVentana` pinta las dos
   con el MISMO árbol —marco › `div` › `main` › `EnvolventeView`— y solo cambia la cabecera (hijo 0) y
   las clases (la caja intermedia es `contents` en la completa). Si se cambia la forma del árbol en una
   de las dos, React la remonta: se vuelve a medir el edificio y se pierde el deshacer. Comprobado: la
   misma pared elegida a un lado y al otro, sin volver a medir y sin recargar.
+
+### En TABLETA y en el MÓVIL (2026-11-30)
+
+**REGLA — de 360 a 1023 px no se pisa nada y todo se usa con el dedo.** Dos escalones, que dice
+`tamanoSencilla` (puro) / `useTamanoSencilla`:
+
+- **Tableta (768–1023 px)**: el carril de secciones va solo con iconos; el panel de la pared deja de
+  ser una columna y es una **hoja acoplada abajo** (el plano encoge, no se tapa: crece a 75 % del alto
+  con su botón y se cierra con la X, que vuelve al «Resumen del edificio» desde la paleta); los mandos
+  del lienzo se acortan a iconos.
+- **Móvil (< 768 px)**: el plano ocupa la pantalla; la paleta de herramientas es una **barra
+  inferior**; las secciones (botón de la izquierda de la barra superior) y los avisos van en **hojas
+  desde abajo**; rehacer, «por comprobar», avisos y la guía pasan al «⋯»; el asistente es una barra
+  compacta; y todo control mide **44 px** como mínimo (clase `ctl` de `estilo.js`, solo por debajo de
+  768). La ficha que flota sobre la pared elegida no sale (la hoja ya lleva su nombre y «+ Ventana /
+  + Puerta», y a 390 px pisaba los mandos del zoom).
+- El plano ya se movía con un dedo y se pellizcaba con dos (`PlanoPlanta`, eventos de puntero con
+  `touchAction: none`); lo único añadido es que un toque con el dedo tolera 10 px de temblor antes de
+  contarse como arrastre (con el ratón, 4), o tocar una pared no la elegía.
+
+**REGLA — el popup del TIPO DE EDIFICIO (77) se pinta en la vista que se está viendo.** En la sencilla
+(`useContext(VistaSencilla)` o `useVistaSencilla()`) es `TipoSencillo`: la `Hoja` de la sencilla
+(portaleada a `body`, desde abajo en el móvil), con el mismo contenido y el mismo `continuar`; en la
+completa no cambia nada. De paso, el de la completa iba a `z-75` sin portal y, abierto desde
+«Actualizar» (otra hoja, a `z-9000`), quedaba DEBAJO.
+
+Comprobado con `captura.js` (copia con emulación táctil) a 1366, 1024, 900, 768 y 390 px, en 2026EXT_1
+y 26RES060_186, sin scroll horizontal.
 
 ### La ayuda de la primera vez y el «?»
 
@@ -102,7 +130,7 @@ misma función que el botón de la completa. Lo que viaja a la barra de la venta
 estado del certificado, avisos, abrir «Actualizar») va memorizado por `onPestanas` (48.h).
 
 **REGLA — qué vista se ve lo dice `logic/vistaEnvolvente.js`, en un solo sitio** (`useVistaSencilla`,
-que se re-evalúa sola si la ventana cruza los 1024 px).
+que se re-evalúa sola si la ventana cruza los 1024 px; `useTamanoSencilla` dice además `movil` / `tableta` / `escritorio` cruzando los 768 y los 1024).
 
 **REGLA — el PLANO manda en la pantalla.** Sin scroll de página: barra superior de una línea (56 px)
 · carril de secciones a la izquierda (56 px) · lienzo · panel derecho (340 px, con scroll propio) ·
@@ -203,11 +231,32 @@ en vez de pisar la etiqueta de al lado).
 El motor, lo guardado (`cee.envolvente`), el `.cex`, el sello, los guardianes de las rutas, el
 deshacer (48.h), los atajos de teclado (185), cómo valida el asistente (180) y la vista completa.
 
+### Los TEJADOS del 3D (2026-11-30, segunda tanda)
+
+El 3D pinta tejados INCLINADOS de teja por defecto, con un mando «Tejado: Inclinado / Plano» dentro del
+propio 3D (abajo a la izquierda, recordado en el navegador; «Plano» es exactamente lo de antes). **Es
+COSMÉTICO**: no va al `.cex` ni a nada guardado. La forma la decide
+[tejado3d.js](implementation/frontend/src/features/cee-envolvente/logic/tejado3d.js), puro y sin three:
+
+- Lleva tejado la planta de arriba de cada huella y lo que una planta deja al descubierto de la de abajo.
+- **REGLA — por defecto a CUATRO AGUAS** (30 %, alero 0,30 m), y **el agua nunca vierte al VECINO**: un
+  lado contra MEDIANERA (o partición `EDIFICIO_COLINDANTE`) se cierra en hastial — dos medianeras
+  opuestas, a dos aguas; tres, a un agua; las cuatro, plano con peto.
+- Contra la pared de la planta de arriba, lo más alto se pega a ella sin pasar de la ventana más baja
+  menos 0,15 m; con una puerta o balconera que sale a esa cubierta, es TERRAZA: plano con peto.
+- **REGLA — antes PLANO que ROTO**: con patio, con una cumbrera de más de 3,2 m, con una pendiente posible
+  de menos del 8 % o si el tejado calculado no pasa su comprobación interna (cubrir la huella justa, nada
+  por debajo del arranque), cae a plano con peto. Por debajo de 1,5 m² no lleva tejado.
+- «Quitar cubierta» quita también los tejados; «separar plantas», la selección y el encuadre (el tejado
+  entra en la esfera) siguen igual, y los lucernarios se inclinan con su faldón.
+
 ### Lo que NO hace todavía
 
-- **Tejados inclinados en el 3D**: la cubierta es una losa plana sobre la última planta
-  (`faldonesCubierta` necesita los `cuerpos` de la geometría, que el 3D no recibe).
-- **Por debajo de 1024 px** no hay vista sencilla (móvil y tablet en vertical ven la completa).
+- **El tejado no sale de los datos de la cubierta**: lo deduce de la huella. No usa `faldonesCubierta`
+  (regla 131: necesita los `cuerpos` de Catastro, que el 3D no recibe) ni el desván de la regla 66, y un
+  edificio con patio sale plano.
+- El gesto con el DEDO (mover el plano con uno, pellizcar con dos, tocar una pared) está en el código y en la emulación táctil de las capturas, pero no se ha probado en un móvil de verdad.
+- En el móvil, los atajos de teclado (185) solo van con la hoja de la pared abierta, y el estado del certificado («Cambios sin aplicar») no se ve en la barra (solo el botón de actualizar).
 - El tinte del 3D no se desvanece como el halo del plano: está los 12 s y se quita de golpe.
 - Las capturas de comprobación se hacen con la cuenta robot, que es del EQUIPO: en «Actualizar» ve
   «Visto bueno: listo para firmar». Que el certificador no lo ve está en el código (`puedeDar` =
@@ -215,14 +264,12 @@ deshacer (48.h), los atajos de teclado (185), cómo valida el asistente (180) y 
   certificadores.
 - Para el equipo interno no es la de por defecto: la abre con el conmutador (y se le recuerda) o con
   `?vista=nueva`.
-- El popup de «tipo de edificio» que sale antes de medir por primera vez sigue con el estilo de la
-  completa (mayúsculas, «CONTINUAR»).
 - Las secciones del carril (Equipos, Mejoras, Datos) se pueden pulsar sin plano y siguen enseñando
   «Preparar el plano».
 
 Tras tocarlo: `npm run build` en `implementation/frontend` (pasa `check-hooks`; `three` tiene que
 seguir en su trozo `Edificio3D-*.js`), y desde `implementation/backend`:
-`node scripts/test_vista_envolvente.mjs`, `test_nombres_humanos.mjs`, `test_nombres_en_frases.mjs`, `test_escena3d.mjs`,
+`node scripts/test_vista_envolvente.mjs`, `test_nombres_humanos.mjs`, `test_nombres_en_frases.mjs`, `test_escena3d.mjs`, `test_tejado3d.mjs`,
 `test_rotulos_plano.mjs`, `test_asistente_envolvente.mjs`, `test_arreglar_generar.mjs`, y las de la
 regla 185 (`test_atajos_pared.mjs`, `test_falta_para_generar.mjs`, `test_cambios_al_medir.mjs`,
 `test_describir_paso.mjs`, `test_deshacer.mjs`); después, `scratch/envolvente_ui/captura.js --auditar`

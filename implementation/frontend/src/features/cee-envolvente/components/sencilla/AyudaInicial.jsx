@@ -17,8 +17,8 @@ import { CONTROL_NEUTRO, CONTROL_PRINCIPAL } from './estilo';
 // de 320 px junto a lo que señala y un marco alrededor. Portaleada a `body`
 // (29.b) y con sus eventos aislados (183: un portal no corta los de React, que
 // llegarían al plano). Teclado: el foco va a «Siguiente», Esc la cierra.
-// Lo que se señala se encuentra por `data-ayuda` («plano», «actualizar»); la
-// barra del asistente es la que va justo debajo del plano.
+// Lo que se señala se encuentra por `data-ayuda` («plano», «asistente»,
+// «actualizar»).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const CLAVE_AYUDA = 'envolvente.ayuda-sencilla.vista';
@@ -45,11 +45,13 @@ function marcarVista() {
     try { localStorage.setItem(CLAVE_AYUDA, '1'); } catch { /* modo privado */ }
 }
 
+//: La barra del asistente lleva su `data-ayuda`: en tableta y móvil, entre el
+//: plano y ella van la hoja de la pared y la paleta, así que ya no es la
+//: hermana siguiente del plano (se mira por si acaso, como antes).
 function objetivo(donde) {
-    const plano = document.querySelector('[data-ayuda="plano"]');
-    if (donde === 'plano') return plano;
-    if (donde === 'asistente') return plano?.nextElementSibling || null;
-    return document.querySelector(`[data-ayuda="${donde}"]`);
+    const el = document.querySelector(`[data-ayuda="${donde}"]`);
+    if (el || donde !== 'asistente') return el;
+    return document.querySelector('[data-ayuda="plano"]')?.nextElementSibling || null;
 }
 
 /** Dónde va la tarjeta y el marco para un paso, en px de la ventana. */
@@ -128,7 +130,7 @@ export function AyudaInicial() {
             <section role="dialog" aria-modal="false" aria-labelledby="ayuda-sencilla-texto"
                      className="fixed z-[8995] rounded-xl border border-white/10 bg-bkg-surface p-4 text-white
                                 shadow-2xl"
-                     style={{ width: ANCHO, ...sitio.tarjeta }}>
+                     style={{ width: Math.min(ANCHO, window.innerWidth - 2 * MARGEN), ...sitio.tarjeta }}>
                 <div className="flex items-start gap-3">
                     <span className="mt-0.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full
                                      bg-brand/15 text-brand">

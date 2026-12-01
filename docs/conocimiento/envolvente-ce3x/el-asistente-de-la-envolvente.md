@@ -296,11 +296,13 @@ caldera no está en el plano; se mira en la placa del equipo»). Total de la pas
 
 **Para Fran**: `node scripts/consumo_asistente_envolvente.js [--mes 2026-11] [--bd]` desde
 `implementation/backend` (solo lectura): por día, por quién, coste del mes contra el tope, lo que se
-rechazó antes de Claude (con el motivo) y lo contestado como «no es de este edificio». ⚠️ El detalle
-(`scratch/asistente-envolvente/consumo.jsonl`) **se pierde en cada despliegue**: el contenedor del
-backend no tiene `scratch/` en un volumen (`docker-compose.yml`). Lo que cuenta para los topes está en
-la BD (`--bd`); para conservar el detalle, montar un volumen y apuntar ahí `ASISTENTE_ENV_DIR_CONSUMO`
-(no se ha cambiado la infraestructura).
+rechazó antes de Claude (con el motivo) y lo contestado como «no es de este edificio». El detalle
+(`scratch/asistente-envolvente/consumo.jsonl`, y los de `asistente-app` y `asistente-instalador`) **va
+montado del HOST** desde el 30/11/2026 (`docker-compose.yml`, servicio `backend`: `./implementation/
+backend/scratch/asistente-*` → `/app/scratch/asistente-*`): antes vivía dentro del contenedor y se
+perdía en cada despliegue. En el VPS el script se corre igual, desde `/opt/brokergy/implementation/
+backend`, y lee el fichero tal cual (`scratch/` va en `.gitignore` y en `.dockerignore`: ni git ni la
+imagen lo tocan). Los TOPES no dependen de esto: se cuentan en la BD (`--bd`).
 
 Tras tocarlo: `node implementation/backend/scripts/test_topes_asistente_envolvente.mjs` (sin red ni BD).
 

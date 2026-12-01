@@ -24,8 +24,10 @@ export const LETRA = {
 //: Las medidas fijas del marco (px).
 export const MARCO = { barra: 56, carril: 56, panel: 340, asistente: 52 };
 
-//: Un control: 32–36 px, con sus estados (hover, activo, foco).
-export const CONTROL = 'inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg '
+//: Un control: 32–36 px, con sus estados (hover, activo, foco). En el MÓVIL
+//: (< 768 px) crece a 44 px como mínimo: lo hace la clase `ctl` (`CSS_SENCILLA`),
+//: así vale también donde el control lleva su propio alto (`h-8`).
+export const CONTROL = 'ctl inline-flex h-9 min-w-9 items-center justify-center gap-1.5 rounded-lg '
     + 'text-[13px] font-semibold transition-colors '
     + 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand '
     + 'disabled:cursor-not-allowed disabled:opacity-40';
@@ -65,4 +67,8 @@ export const CSS_SENCILLA = `
 .env-sencilla dl dt.w-44 { width: 9rem; }
 .env-sencilla dl dd.min-w-0 { flex: 1 1 0%; flex-wrap: wrap; row-gap: 2px; }
 .env-sencilla dl dd.min-w-0 > select { min-width: 0; max-width: 100%; }
+@media (max-width: 767.98px) {
+  .ctl { min-height: 44px !important; min-width: 44px; }
+  .env-sencilla input:not([type=checkbox]):not([type=radio]), .env-sencilla select { min-height: 44px; }
+}
 `;

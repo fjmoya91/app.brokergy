@@ -12,7 +12,7 @@ import { quienMira } from '../logic/quienMira';
 import { ceeDirectoComoExpediente } from '../logic/ceeDirecto';
 import { oportunidadComoExpediente } from '../logic/oportunidad';
 import { certappObraComoExpediente } from '../logic/certappObra';
-import { elegirVista, tituloPestana, useAnchoBasta, useVistaSencilla } from '../logic/vistaEnvolvente';
+import { elegirVista, tituloPestana, useVistaSencilla } from '../logic/vistaEnvolvente';
 import { BarraSuperior } from '../components/sencilla/BarraSuperior';
 import { Carril } from '../components/sencilla/Carril';
 import { ArrowLeft, ExternalLink, FolderOpen } from 'lucide-react';
@@ -97,10 +97,10 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
         ro.observe(el);
         return () => ro.disconnect();
     }, []);
-    //: La VISTA SENCILLA (`?vista=nueva`, ≥ 1024 px): otro marco para la misma
-    //: vista. Por encima de los `return` de «cargando» (regla 62).
+    //: La VISTA SENCILLA (`?vista=nueva`, la de por defecto por debajo de
+    //: 1024 px): otro marco para la misma vista. Por encima de los `return` de
+    //: «cargando» (regla 62).
     const sencilla = useVistaSencilla();
-    const anchoBasta = useAnchoBasta();
 
     // El Explorador de Windows, en la carpeta de ESTE expediente: es de donde se
     // arrastra el `.cex` a CE3X y donde se sueltan las fotos. Salir de la ventana
@@ -287,14 +287,16 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
                    aria-label={vuelta.texto.replace(/^← /, '')}>
                     {esExt ? <ArrowLeft size={16} aria-hidden="true" />
                            : <ExternalLink size={16} aria-hidden="true" />}
-                    <span className="hidden 2xl:inline">{vuelta.texto.replace(/^← /, '')}</span>
+                    {/* `texto-menu`: en el «⋯» del móvil se lee el texto. */}
+                    <span className="texto-menu hidden 2xl:inline">{vuelta.texto.replace(/^← /, '')}</span>
                 </a>
             )}
         </BarraSuperior>
     );
 
     return (
-        <div className={sencilla ? 'flex h-screen flex-col overflow-hidden bg-bkg-base text-white'
+        // `dvh`: en el móvil, el alto que se VE (sin la barra del navegador).
+        <div className={sencilla ? 'flex h-[100dvh] flex-col overflow-hidden bg-bkg-base text-white'
                                  : 'min-h-screen bg-bkg-base text-white'}
              style={sencilla ? undefined : { '--alto-cabecera': `${altoCabecera}px` }}>
             {sencilla ? marcoSencilla : (<>
@@ -389,16 +391,16 @@ export function EnvolventeVentana({ expedienteId, volverA = null }) {
                         «carta de pago», `certificadores.html`) y no monta el
                         proveedor del tema: el botón no haría nada. */}
                     {/* El CONMUTADOR a la vista sencilla (logic/vistaEnvolvente.js):
-                        al momento, sin recargar ni perder nada. Solo donde cabe. */}
-                    {anchoBasta && (
-                        <button type="button" onClick={() => elegirVista('nueva')}
-                                title="Cambiar a la vista sencilla: el plano grande, una planta cada vez y el asistente abajo"
-                                className="shrink-0 rounded-lg border border-brand/40 px-3 py-2 text-[10px]
-                                           font-black uppercase tracking-widest text-brand
-                                           hover:border-brand hover:bg-brand/10">
-                            Vista sencilla
-                        </button>
-                    )}
+                        al momento, sin recargar ni perder nada. A cualquier ancho:
+                        desde el 30/11/2026 la sencilla también se pinta en
+                        tableta y móvil. */}
+                    <button type="button" onClick={() => elegirVista('nueva')}
+                            title="Cambiar a la vista sencilla: el plano grande, una planta cada vez y el asistente abajo"
+                            className="shrink-0 rounded-lg border border-brand/40 px-3 py-2 text-[10px]
+                                       font-black uppercase tracking-widest text-brand
+                                       hover:border-brand hover:bg-brand/10">
+                        Vista sencilla
+                    </button>
                     {!esExt && <ThemeToggle collapsed className="!h-9 !w-9" />}
                     {/* En la app de certificadores, de vuelta a SU ficha de obra
                         (lo decide quien monta la ventana allí); nunca al CRM. */}

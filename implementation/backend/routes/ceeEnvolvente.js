@@ -774,12 +774,15 @@ function versionesParaVer(lista, req) {
     const admin = isAdmin(req);
     const staff = isStaff(req);
     return (Array.isArray(lista) ? lista : []).map(v => {
-        const { drive_id_vigente, drive_id_archivado, md5: _md5, ...resto } = v || {};
+        const { drive_id_vigente, drive_id_archivado, md5: _md5, foto: _foto, calificado, ...resto } = v || {};
         const out = { ...resto };
+        //: De la calificación, a la pantalla solo CUÁNDO; los ids de Drive, como enlace y solo a ADMIN.
+        if (calificado?.at) out.calificado = { at: calificado.at };
         if (!staff && out.quien && out.quien_tipo !== 'certificador') out.quien = 'BROKERGY';
         if (admin) {
             if (drive_id_archivado) out.link_archivado = `https://drive.google.com/file/d/${drive_id_archivado}/view`;
             if (drive_id_vigente) out.link_vigente = `https://drive.google.com/file/d/${drive_id_vigente}/view`;
+            if (calificado?.pdf_drive_id) out.calificado.link_pdf = `https://drive.google.com/file/d/${calificado.pdf_drive_id}/view`;
         }
         return out;
     });

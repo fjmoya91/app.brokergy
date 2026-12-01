@@ -30,6 +30,14 @@ services:
       - whatsapp_auth:/app/.wwebjs_auth
       - whatsapp_cache:/app/.wwebjs_cache
       - ./docs/conocimiento:/conocimiento:ro
+      # El DETALLE de consumo de los asistentes con IA (`consumo.jsonl`: quién, cuándo,
+      # coste, lo rechazado). Fuera de la imagen se perdía en cada deploy; montado del
+      # host (scratch/ va en .gitignore y en .dockerignore) sobrevive y lo leen los
+      # scripts del repo tal cual (`consumo_asistente_envolvente.js`). Los TOPES no
+      # dependen de esto: se cuentan en la BD (`certapp_asistente_uso`).
+      - ./implementation/backend/scratch/asistente-envolvente:/app/scratch/asistente-envolvente
+      - ./implementation/backend/scratch/asistente-app:/app/scratch/asistente-app
+      - ./implementation/backend/scratch/asistente-instalador:/app/scratch/asistente-instalador
     networks:
       - brokergy
 

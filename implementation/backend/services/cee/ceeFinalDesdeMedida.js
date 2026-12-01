@@ -287,7 +287,15 @@ async function prepararFinal(ctx, { escribir = false, fechaEmision = null, fecha
     let avisosMotor = [];
     try { avisosMotor = JSON.parse(r2.headers.get('X-Cee-Avisos') || '[]'); } catch { /* noop */ }
 
-    const guardado = guardarDrive ? await cex.guardarEnDrive(ctx, fichero, 'final') : { ok: true, enSeco: true };
+    //: La FOTO de lo que lleva (sin plano: el edificio es el del técnico), para
+    //: que el historial de versiones diga qué cambia respecto al final anterior.
+    const foto = guardarDrive ? await cex.loadVersiones().then((V) => V.fotoDelTrabajo({ ficha: {
+        instalaciones: equiposExpediente || [],
+        medidas: [...(marcadas.includes('retirada') && retirada ? [{ id: 'retirada', ...conTexto(retirada) }] : []),
+                  ...otras.map((m) => ({ id: m.id, ...conTexto(m) }))],
+        version_ce3x: versionCe3x,
+    } })).catch(() => null) : null;
+    const guardado = guardarDrive ? await cex.guardarEnDrive(ctx, fichero, 'final', { foto }) : { ok: true, enSeco: true };
     if (!guardado.ok) throw error(502, `El CEE final se ha montado pero no se ha podido guardar en Drive: ${guardado.error}`);
 
     return {

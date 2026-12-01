@@ -8,13 +8,17 @@
 //
 // Desde el 30/11/2026 (Fran: «sacarla al mercado para los certificadores»), en
 // este orden, manda lo primero que diga algo (`decidirVista`, pura):
-//   1. Por debajo de `ANCHO_MINIMO` px, SIEMPRE la completa.
-//   2. Lo elegido con el CONMUTADOR en esta pestaña (`elegirVista`).
-//   3. `?vista=nueva` o `?vista=completa` en la dirección.
-//   4. Lo elegido con el conmutador otro día en este navegador (`localStorage`).
-//   5. Por defecto: la SENCILLA en `origen=ext` (certificadores externos, app
-//      cee.brokergy.es); la COMPLETA en los demás (CAE, CEE directos y
+//   1. Lo elegido con el CONMUTADOR en esta pestaña (`elegirVista`).
+//   2. `?vista=nueva` o `?vista=completa` en la dirección.
+//   3. Lo elegido con el conmutador otro día en este navegador (`localStorage`).
+//   4. Por defecto: por debajo de `ANCHO_MINIMO` px (tableta y móvil) la
+//      SENCILLA para TODOS —la completa es inmanejable con el dedo—; a partir
+//      de ahí, la SENCILLA en `origen=ext` (certificadores externos, app
+//      cee.brokergy.es) y la COMPLETA en los demás (CAE, CEE directos y
 //      oportunidad: el equipo interno).
+// Hasta el 30/11/2026 (tarde) por debajo de 1024 px se forzaba la COMPLETA; ya
+// no: la sencilla se pinta de 360 px en adelante (`tamanoSencilla`) y el
+// conmutador a la completa sigue ahí para quien la quiera.
 // El parámetro de la URL manda sobre lo recordado pero no sobre lo que se pulsa
 // AHORA: al pulsar el conmutador la dirección se corrige (sin recargar) para que
 // un F5 no lo deshaga.
@@ -25,8 +29,12 @@
 
 import { useSyncExternalStore } from 'react';
 
-//: Ancho mínimo de la ventana para la vista sencilla (px).
+//: Por debajo de este ancho (px) la vista por defecto es la SENCILLA para todos,
+//: y la sencilla se pinta COMPACTA (tableta: panel abajo, carril en iconos).
 export const ANCHO_MINIMO = 1024;
+//: Por debajo de este, MÓVIL: plano a pantalla completa, herramientas abajo,
+//: secciones en una hoja y botones de 44 px.
+export const ANCHO_MOVIL = 768;
 
 //: Dónde se recuerda la vista elegida con el conmutador (por navegador).
 export const CLAVE_VISTA = 'envolvente.vista';
@@ -34,20 +42,35 @@ export const CLAVE_VISTA = 'envolvente.vista';
 const VISTAS = ['nueva', 'completa'];
 const valida = (v) => (VISTAS.includes(v) ? v : null);
 
-/** La vista si nadie ha dicho nada: la sencilla para el certificador externo. */
-export function vistaPorDefecto(origen) {
+/**
+ * La vista si nadie ha dicho nada: por debajo de 1024 px la sencilla para todos;
+ * a partir de ahí, la sencilla para el certificador externo. `ancho` null = no
+ * se sabe (se toma por ancho de escritorio).
+ */
+export function vistaPorDefecto(origen, ancho = null) {
+    if (ancho != null && ancho < ANCHO_MINIMO) return 'nueva';
     return origen === 'ext' ? 'nueva' : 'completa';
 }
 
 /**
  * La decisión, PURA (`test_vista_envolvente.mjs`). `ancho` en px (null = no se
- * sabe: basta); `elegida` = el conmutador en esta pestaña; `pedida` = `?vista=`;
- * `recordada` = `localStorage`. Devuelve 'nueva' | 'completa'.
+ * sabe: de escritorio); `elegida` = el conmutador en esta pestaña; `pedida` =
+ * `?vista=`; `recordada` = `localStorage`. Devuelve 'nueva' | 'completa'.
  */
 export function decidirVista({ origen = null, pedida = null, recordada = null,
                                elegida = null, ancho = null } = {}) {
-    if (ancho != null && ancho < ANCHO_MINIMO) return 'completa';
-    return valida(elegida) || valida(pedida) || valida(recordada) || vistaPorDefecto(origen);
+    return valida(elegida) || valida(pedida) || valida(recordada) || vistaPorDefecto(origen, ancho);
+}
+
+/**
+ * Cómo se pinta la SENCILLA según el ancho, PURA: 'movil' (< 768) ·
+ * 'tableta' (768–1023) · 'escritorio' (≥ 1024, o sin saberlo).
+ */
+export function tamanoSencilla(ancho = null) {
+    if (ancho == null) return 'escritorio';
+    if (ancho < ANCHO_MOVIL) return 'movil';
+    if (ancho < ANCHO_MINIMO) return 'tableta';
+    return 'escritorio';
 }
 
 //: Lo que dice la URL, leído UNA vez al cargar el módulo (como `?origen=` en
@@ -90,26 +113,34 @@ export function elegirVista(v) {
     oyentes.forEach(f => f());
 }
 
+//: Los dos cortes, por `matchMedia` (no por `resize`: solo avisa al cruzarlos).
 const CONSULTA = `(min-width: ${ANCHO_MINIMO}px)`;
+const CONSULTA_MOVIL = `(min-width: ${ANCHO_MOVIL}px)`;
 
 function suscribir(aviso) {
     oyentes.add(aviso);
-    const mq = globalThis.matchMedia?.(CONSULTA);
-    mq?.addEventListener?.('change', aviso);
+    const mqs = [CONSULTA, CONSULTA_MOVIL].map(c => globalThis.matchMedia?.(c)).filter(Boolean);
+    mqs.forEach(mq => mq.addEventListener?.('change', aviso));
     return () => {
         oyentes.delete(aviso);
-        mq?.removeEventListener?.('change', aviso);
+        mqs.forEach(mq => mq.removeEventListener?.('change', aviso));
     };
 }
 
-function anchoBasta() {
-    const mq = globalThis.matchMedia?.(CONSULTA);
+const cumple = (c) => {
+    const mq = globalThis.matchMedia?.(c);
     return mq ? mq.matches : true;
+};
+
+//: Un ancho REPRESENTATIVO del tramo en el que está la ventana: lo único que
+//: importa es de qué lado de cada corte cae (y así el valor es estable).
+function anchoAhora() {
+    if (cumple(CONSULTA)) return null;
+    return cumple(CONSULTA_MOVIL) ? ANCHO_MOVIL : 0;
 }
 
 function vistaAhora() {
-    return decidirVista({ ...URL_INICIAL, recordada, elegida,
-                          ancho: anchoBasta() ? null : 0 });
+    return decidirVista({ ...URL_INICIAL, recordada, elegida, ancho: anchoAhora() });
 }
 
 /** 'nueva' | 'completa'. Se re-evalúa sola al pulsar el conmutador o cruzar los 1024 px. */
@@ -122,9 +153,9 @@ export function useVistaSencilla() {
     return useVista() === 'nueva';
 }
 
-/** ¿Cabe la sencilla? (para no ofrecer el conmutador donde no haría nada). */
-export function useAnchoBasta() {
-    return useSyncExternalStore(suscribir, anchoBasta, () => true);
+/** 'movil' | 'tableta' | 'escritorio': cómo se pinta la sencilla ahora. */
+export function useTamanoSencilla() {
+    return useSyncExternalStore(suscribir, () => tamanoSencilla(anchoAhora()), () => 'escritorio');
 }
 
 /**

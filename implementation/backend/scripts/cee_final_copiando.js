@@ -69,7 +69,13 @@ async function main() {
     const r = await finalCopiandoInicial(ctx, {
         fechaEmision: o.fecha, fechaVisita: o.fechaVisita, version: o.version || '3.2',
         cexBase, escribir: o.escribir, medidaFinal: o.medida || null,
+        quien: 'Claude (skill generar-cee-final)', quien_tipo: 'skill',
     });
+    const vr = r.guardado?.version;
+    if (vr?.n) {
+        console.log(`Versión ${vr.n} del CEE final${vr.anterior ? ` (la ${vr.anterior.n}, en OLD)` : ''}`);
+        for (const c of vr.cambios || []) console.log(`  · ${c}`);
+    }
 
     console.log(`\n${ctx.expediente.numero_expediente} · CEE FINAL copiando «${r.base}» · CE3X ${r.version}`);
     console.log('Instalaciones del final (las instaladas):');

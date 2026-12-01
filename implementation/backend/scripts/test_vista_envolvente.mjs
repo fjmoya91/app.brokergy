@@ -2,16 +2,18 @@
  * QUÉ VISTA de la envolvente se pinta (`logic/vistaEnvolvente.js`, regla 247).
  *
  * Desde el 30/11/2026 el certificador externo (`origen=ext`) entra a la SENCILLA
- * y el equipo interno sigue en la COMPLETA. Lo que puede romperse en silencio es
- * el ORDEN de lo que manda: ancho < 1024 → completa siempre; después el
- * conmutador de esta pestaña; después `?vista=`; después lo recordado en el
- * navegador; y al final el valor por defecto del origen. Se prueban TODAS las
- * combinaciones de origen × parámetro × recordado × ancho (y el conmutador).
+ * y el equipo interno sigue en la COMPLETA; y por debajo de 1024 px (tableta y
+ * móvil) la de por defecto es la SENCILLA para TODOS. Lo que puede romperse en
+ * silencio es el ORDEN de lo que manda: el conmutador de esta pestaña; después
+ * `?vista=`; después lo recordado en el navegador; y al final el valor por
+ * defecto (ancho < 1024 → sencilla; si no, según el origen). Se prueban TODAS
+ * las combinaciones de origen × parámetro × recordado × ancho (y el
+ * conmutador), y cómo se pinta la sencilla a cada ancho (`tamanoSencilla`).
  * Además, el título de la pestaña y cómo se le dice un fallo al certificador.
  *
  *   node implementation/backend/scripts/test_vista_envolvente.mjs
  */
-import { ANCHO_MINIMO, decidirVista, tituloPestana, vistaPorDefecto }
+import { ANCHO_MINIMO, ANCHO_MOVIL, decidirVista, tamanoSencilla, tituloPestana, vistaPorDefecto }
     from '../../frontend/src/features/cee-envolvente/logic/vistaEnvolvente.js';
 import { errorEnPalabras }
     from '../../frontend/src/features/cee-envolvente/logic/errorEnPalabras.js';
@@ -24,24 +26,33 @@ const ok = (cond, que, ver = true) => {
     if (!cond) fallos++;
 };
 
-console.log('Por defecto, según el origen');
+console.log('Por defecto, según el origen (escritorio)');
 ok(vistaPorDefecto('ext') === 'nueva', 'certificador externo (ext) → sencilla');
 for (const o of ['cae', 'cee', 'op', null]) ok(vistaPorDefecto(o) === 'completa', `${o ?? 'sin origen (CAE)'} → completa`);
+console.log('Por defecto, por debajo de 1024 px: la sencilla para todos');
+for (const o of ['ext', 'cae', 'cee', 'op', null]) {
+    ok(vistaPorDefecto(o, 1023) === 'nueva' && vistaPorDefecto(o, 390) === 'nueva',
+       `${o ?? 'sin origen (CAE)'} a 1023 y a 390 px → sencilla`);
+}
+ok(vistaPorDefecto('cae', 1024) === 'completa', 'CAE a 1024 px justos → completa');
 
 console.log('Todas las combinaciones (origen × ?vista= × recordada × ancho)');
 const ORIGENES = ['ext', 'cae', 'cee', 'op', null];
 const PEDIDAS = [null, 'nueva', 'completa', 'rara'];
 const RECORDADAS = [null, 'nueva', 'completa', 'basura'];
-const ANCHOS = [null, 1920, ANCHO_MINIMO, ANCHO_MINIMO - 1, 375];
+const ANCHOS = [null, 1920, ANCHO_MINIMO, ANCHO_MINIMO - 1, ANCHO_MOVIL, ANCHO_MOVIL - 1, 375, 0];
+const ELEGIDAS = [null, 'nueva', 'completa', 'otra'];
 let combinaciones = 0;
-for (const origen of ORIGENES) for (const pedida of PEDIDAS) for (const recordada of RECORDADAS) for (const ancho of ANCHOS) {
+for (const origen of ORIGENES) for (const pedida of PEDIDAS) for (const recordada of RECORDADAS)
+for (const ancho of ANCHOS) for (const elegida of ELEGIDAS) {
     combinaciones++;
-    const v = decidirVista({ origen, pedida, recordada, ancho });
-    const esperada = ancho != null && ancho < ANCHO_MINIMO ? 'completa'
+    const v = decidirVista({ origen, pedida, recordada, ancho, elegida });
+    const esperada = ['nueva', 'completa'].includes(elegida) ? elegida
         : ['nueva', 'completa'].includes(pedida) ? pedida
         : ['nueva', 'completa'].includes(recordada) ? recordada
+        : ancho != null && ancho < ANCHO_MINIMO ? 'nueva'
         : origen === 'ext' ? 'nueva' : 'completa';
-    ok(v === esperada, `origen=${origen} vista=${pedida} recordada=${recordada} ancho=${ancho} → ${v}`, false);
+    ok(v === esperada, `origen=${origen} vista=${pedida} recordada=${recordada} ancho=${ancho} elegida=${elegida} → ${v}`, false);
 }
 ok(true, `${combinaciones} combinaciones comprobadas`);
 
@@ -52,15 +63,27 @@ ok(decidirVista({ origen: 'ext', recordada: 'completa' }) === 'completa', 'certi
 ok(decidirVista({ origen: 'cae', recordada: 'nueva' }) === 'nueva', 'equipo que eligió la sencilla → sencilla');
 ok(decidirVista({ origen: 'cae', pedida: 'completa', recordada: 'nueva' }) === 'completa', '?vista=completa manda sobre lo recordado');
 ok(decidirVista({ origen: 'ext', pedida: 'nueva', recordada: 'completa' }) === 'nueva', '?vista=nueva manda sobre lo recordado');
-ok(decidirVista({ origen: 'ext', pedida: 'nueva', ancho: 900 }) === 'completa', 'a 900 px, la completa aunque se pida la nueva');
-ok(decidirVista({ origen: 'ext', ancho: 1023 }) === 'completa', 'a 1023 px, la completa');
-ok(decidirVista({ origen: 'ext', ancho: 1024 }) === 'nueva', 'a 1024 px justos, la sencilla');
+ok(decidirVista({ origen: 'cae', ancho: 900 }) === 'nueva', 'equipo a 900 px sin nada → sencilla');
+ok(decidirVista({ origen: 'cae', ancho: 390 }) === 'nueva', 'equipo en el móvil sin nada → sencilla');
+ok(decidirVista({ origen: 'ext', ancho: 1023 }) === 'nueva', 'certificador a 1023 px → sencilla');
+ok(decidirVista({ origen: 'cae', ancho: 1024 }) === 'completa', 'equipo a 1024 px justos → completa (como siempre)');
+ok(decidirVista({ origen: 'cae', pedida: 'completa', ancho: 390 }) === 'completa', '?vista=completa en el móvil → completa (se respeta)');
+ok(decidirVista({ origen: 'cae', recordada: 'completa', ancho: 800 }) === 'completa', 'quien eligió la completa la sigue viendo a 800 px');
 
 console.log('El conmutador de esta pestaña');
 ok(decidirVista({ origen: 'ext', pedida: 'nueva', elegida: 'completa' }) === 'completa', 'pulsar «Vista avanzada» con ?vista=nueva → completa al momento');
 ok(decidirVista({ origen: 'cae', pedida: 'completa', elegida: 'nueva' }) === 'nueva', 'pulsar «Vista sencilla» con ?vista=completa → sencilla');
-ok(decidirVista({ origen: 'cae', elegida: 'nueva', ancho: 800 }) === 'completa', 'el conmutador no salta el ancho mínimo');
+ok(decidirVista({ origen: 'cae', elegida: 'completa', ancho: 800 }) === 'completa', 'a 800 px el conmutador sigue llevando a la completa');
+ok(decidirVista({ origen: 'cae', elegida: 'nueva', ancho: 800 }) === 'nueva', 'y de vuelta a la sencilla');
 ok(decidirVista({ origen: 'ext', elegida: 'otra' }) === 'nueva', 'un valor raro del conmutador no cuenta');
+
+console.log('Cómo se pinta la sencilla a cada ancho');
+ok(tamanoSencilla(null) === 'escritorio', 'sin saber el ancho → escritorio');
+ok(tamanoSencilla(1366) === 'escritorio' && tamanoSencilla(ANCHO_MINIMO) === 'escritorio', '1366 y 1024 → escritorio');
+ok(tamanoSencilla(1023) === 'tableta' && tamanoSencilla(900) === 'tableta' && tamanoSencilla(ANCHO_MOVIL) === 'tableta',
+   '1023, 900 y 768 → tableta (panel abajo, carril en iconos)');
+ok(tamanoSencilla(767) === 'movil' && tamanoSencilla(390) === 'movil' && tamanoSencilla(360) === 'movil',
+   '767, 390 y 360 → móvil (herramientas abajo, secciones en hoja)');
 
 console.log('Título de la pestaña');
 ok(tituloPestana('CL SAN LUIS 44 13610 CAMPO DE CRIPTANA (CIUDAD REAL)', '26RES060_1') === 'Cl San Luis 44 · Certificado', 'sin código postal ni municipio');

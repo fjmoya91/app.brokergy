@@ -1387,11 +1387,29 @@ async function registrarVersion(ctx, fase, entrada, anterior, V) {
         if (i >= 0) lista[i] = { ...lista[i], ...arch };
         else lista.push({ n: anterior.n, at: anterior.at || null, sin_detalle: true, ...arch });
     }
-    lista = lista.filter(x => x?.n !== entrada.n);
+    //: La FOTO de un `.cex` que no se sella (el final) viaja en SU entrada para
+    //: comparar con la siguiente; solo la de la última, o 30 fotos pesarían.
+    lista = lista.filter(x => x?.n !== entrada.n).map(({ foto: _f, ...x }) => x);
     lista.push(entrada);
     lista = V.recortarVersiones(lista, V.VERSIONES_MAX);
     await setCeeField(ctx.expediente, CAMPO_VERSIONES, { ...todas, [fase]: lista });
     return lista;
+}
+
+/**
+ * La FOTO de la versión `n` de una fase, para decir qué cambia en la siguiente:
+ * la del SELLO si es de esa versión (lo que escriben la ventana y la skill), o
+ * la de su entrada del historial (lo que se escribe sin sellar, el final).
+ * Nunca la de otra versión: compararía con algo que ya no es lo anterior.
+ */
+async function fotoDeVersion(ctx, fase, n, { sello: selloDado } = {}) {
+    if (!n || !ctx?.expediente?.id) return null;
+    //: `sello`: el de ANTES de sellar (quien ya ha escrito el nuevo lo pasa).
+    const sello = selloDado !== undefined ? selloDado
+        : ((await leerSello(ctx).catch(() => ({})))?.[fase] || null);
+    if (sello?.foto && sello.version === n) return sello.foto;
+    const lista = (await leerVersiones(ctx))[fase] || [];
+    return lista.find(x => x?.n === n)?.foto || null;
 }
 
 /**
@@ -1401,9 +1419,12 @@ async function registrarVersion(ctx, fase, entrada, anterior, V) {
  *
  * `seSella`: quien llama va a sellar después (`sellar` con `version`), y es el
  * sello el que completa la entrada (huella, quién, qué cambió) y reescribe el
- * historial. Sin sello (el final copiando, desde la medida…), lo escribe aquí.
+ * historial. Sin sello (el final copiando, desde la medida…), lo escribe aquí,
+ * y con `foto` (`fotoDelTrabajo` de su ficha, sin plano) dice también QUÉ CAMBIA
+ * respecto a la versión anterior. `quien`/`quien_tipo`: quién lo ha escrito.
  */
-async function guardarEnDrive(ctx, buffer, fase = 'inicial', { seSella = false } = {}) {
+async function guardarEnDrive(ctx, buffer, fase = 'inicial',
+                              { seSella = false, foto = null, quien = null, quien_tipo = null } = {}) {
     const { expediente, driveFolderId } = ctx;
     if (!driveFolderId) return { ok: false, error: 'el expediente no tiene carpeta de Drive' };
     const f = faseDe(fase);
@@ -1450,9 +1471,20 @@ async function guardarEnDrive(ctx, buffer, fase = 'inicial', { seSella = false }
 
         if (version) {
             try {
+                //: Sin sello, QUÉ CAMBIA se compara aquí, con la foto de la anterior.
+                let cambios;
+                if (!seSella && foto) {
+                    const antes = await fotoDeVersion(ctx, fase, version.anterior?.n).catch(() => null);
+                    const comp = antes ? V.cambiosEntre(antes, foto) : null;
+                    cambios = comp ? comp.lineas : null;
+                    version.cambios = cambios;
+                }
                 const lista = await registrarVersion(ctx, fase, {
                     n: version.n, at: new Date().toISOString(), md5: md5(buffer),
                     nombre, drive_id_vigente: guardado.id,
+                    ...(quien ? { quien } : {}), ...(quien_tipo ? { quien_tipo } : {}),
+                    ...(cambios !== undefined ? { cambios } : {}),
+                    ...(!seSella && foto ? { foto } : {}),
                 }, version.anterior, V);
                 if (!seSella) {
                     await escribirHistorial(ctx, carpeta, fase,
@@ -1481,6 +1513,7 @@ async function guardarEnDrive(ctx, buffer, fase = 'inicial', { seSella = false }
                  archivado, archivados_otros: otros, bytes: buffer.length,
                  ...(version ? { version: {
                      n: version.n, previas_sin_detalle: version.previas_sin_detalle,
+                     ...(version.cambios !== undefined ? { cambios: version.cambios } : {}),
                      anterior: version.anterior ? { n: version.anterior.n, nombre: version.anterior.nombre || null,
                                                     drive_id: version.anterior.drive_id, at: version.anterior.at || null } : null,
                      carpeta_id: carpeta,
@@ -1520,21 +1553,96 @@ async function guardarCalificadoEnDrive(ctx, fase, nombreCex, { xml = null, pdf 
         const { id: carpeta } = await carpetaFase(ctx, fase);
         if (!carpeta) throw new Error('no se ha podido resolver la carpeta de la fase');
         const base = String(nombreCex).replace(/\.cex$/i, '');
+        //: La VERSIÓN que se califica (30/11/2026): lo que sustituye va a OLD con
+        //: su número, no con «_OLD». Solo para el `.cex` de la fase (no el
+        //: previsto) y solo si el de la carpeta ES el de la última versión.
+        const ver = await versionQueSeCalifica(ctx, fase, carpeta, nombreCex);
         const subidos = [];
-        for (const [ext, mime, bytes] of [['.cex', 'application/octet-stream', cex],
-            ['.xml', 'application/xml', xml], ['.pdf', 'application/pdf', pdf]]) {
+        const archivadosComo = [];
+        for (const [ext, mime, bytes, clave] of [['.cex', 'application/octet-stream', cex, 'cex'],
+            ['.xml', 'application/xml', xml, 'xml'], ['.pdf', 'application/pdf', pdf, 'pdf']]) {
             if (!bytes) continue;
             const nombre = base + ext;
             const previo = await driveService.findFileByName(carpeta, nombre);
-            if (previo) await driveService.archiveExistingToOld(carpeta, previo, nombre);
+            if (previo) {
+                const comoVersion = ver ? nombreDeLoCalificado(ver, clave, previo, nombre) : null;
+                let hecho = null;
+                if (comoVersion) {
+                    hecho = await archivarVersion(carpeta, previo, comoVersion).then(a => a.nombre).catch(() => null);
+                }
+                if (!hecho) hecho = await driveService.archiveExistingToOld(carpeta, previo, nombre);
+                if (hecho) archivadosComo.push(hecho);
+            }
             const g = await driveService.saveFileToFolder(carpeta, nombre, mime, bytes, { throwOnError: true });
             if (!g?.id) throw new Error(`Drive no ha devuelto «${nombre}»`);
-            subidos.push({ nombre, link: g.link, driveId: g.id, archivado: !!previo });
+            subidos.push({ nombre, link: g.link, driveId: g.id, archivado: !!previo, clave });
         }
-        return { ok: true, subidos };
+        let aviso_version = null;
+        if (ver && subidos.length) {
+            try { await anotarCalificada(ctx, fase, carpeta, ver, subidos); }
+            catch (e) { aviso_version = `La calificación no se ha anotado en el historial de versiones (${e.message}).`; }
+        }
+        return { ok: true, subidos: subidos.map(({ clave: _c, ...s }) => s),
+                 ...(ver ? { version: ver.vigente.n } : {}),
+                 ...(archivadosComo.length ? { archivados: archivadosComo } : {}),
+                 ...(aviso_version ? { aviso_version } : {}) };
     } catch (e) {
         return { ok: false, error: e.message };
     }
+}
+
+/**
+ * La versión vigente de la fase, si el `.cex` que se califica es el suyo: el
+ * de la carpeta con el nombre de la fase y el `drive_id` que anotó el historial
+ * (o el del sello, que el PC actualiza al calificar). Si no casa —alguien lo ha
+ * subido a mano, o es el previsto—, `null`: se archiva como siempre.
+ */
+async function versionQueSeCalifica(ctx, fase, carpeta, nombreCex) {
+    if (!ctx?.expediente?.id || nombreCex !== nombreDelCex(ctx.expediente, fase)) return null;
+    try {
+        const V = await loadVersiones();
+        const lista = (await leerVersiones(ctx))[fase] || [];
+        const vigente = lista.length ? lista[lista.length - 1] : null;
+        if (!vigente?.n) return null;
+        const enCarpeta = await driveService.findFileByName(carpeta, nombreCex);
+        const sello = (await leerSello(ctx).catch(() => ({})))?.[fase] || null;
+        const casa = enCarpeta && (enCarpeta === vigente.drive_id_vigente
+            || (sello?.drive_id === enCarpeta && sello.version === vigente.n));
+        return casa ? { V, lista, vigente, cexId: enCarpeta } : null;
+    } catch { return null; }
+}
+
+/**
+ * Con qué nombre va a OLD lo que sustituye una calificación:
+ *   · el `.cex` es la MISMA versión antes del recorte de CE3X → «… - vN - fecha - sin calificar.cex»;
+ *   · el `.xml`/`.pdf` son los de la versión que se calificó entonces (lo dice
+ *     su `calificado`) → «… - vK - fecha.xml». Sin rastro de cuál era, `null` («_OLD»).
+ */
+function nombreDeLoCalificado(ver, clave, previoId, nombre) {
+    const { V, lista, vigente } = ver;
+    if (clave === 'cex') return previoId === ver.cexId ? V.nombreSinCalificar(nombre, vigente.n, vigente.at) : null;
+    const de = lista.find(x => x?.calificado?.[`${clave}_drive_id`] === previoId);
+    return de ? V.nombreArchivado(nombre, de.n, de.calificado.at || de.at) : null;
+}
+
+/** Anota en la versión vigente que se ha calificado (y su `.cex` nuevo, si CE3X lo reescribió). */
+async function anotarCalificada(ctx, fase, carpeta, ver, subidos) {
+    const { V } = ver;
+    const todas = await leerVersiones(ctx);
+    const lista = Array.isArray(todas[fase]) ? [...todas[fase]] : [];
+    const i = lista.findIndex(x => x?.n === ver.vigente.n);
+    if (i < 0) return;
+    const de = (c) => subidos.find(s => s.clave === c)?.driveId;
+    const previo = lista[i].calificado || {};
+    const calificado = {
+        at: new Date().toISOString(),
+        xml_drive_id: de('xml') || previo.xml_drive_id || null,
+        pdf_drive_id: de('pdf') || previo.pdf_drive_id || null,
+    };
+    lista[i] = { ...lista[i], calificado, ...(de('cex') ? { drive_id_vigente: de('cex') } : {}) };
+    await setCeeField(ctx.expediente, CAMPO_VERSIONES, { ...todas, [fase]: lista });
+    const { legado } = await loQueHayEnOld(carpeta, nombreDelCex(ctx.expediente, fase), V).catch(() => ({ legado: 0 }));
+    await escribirHistorial(ctx, carpeta, fase, lista, legado);
 }
 
 /**
@@ -2055,7 +2163,11 @@ async function sellar(ctx, fase, datos = {}) {
         version = { n: datos.version.n, anterior_n: datos.version.anterior?.n || null, cambios: null };
         try {
             const V = await loadVersiones();
-            const comp = foto && antes?.foto ? V.cambiosEntre(antes.foto, foto) : null;
+            //: La foto de la versión ANTERIOR, no la del último sello: entre medias
+            //: puede haberse escrito un final sin sellar (copiando el inicial).
+            const fotoAntes = await fotoDeVersion(ctx, fase, datos.version.anterior?.n, { sello: antes })
+                .catch(() => null);
+            const comp = foto && fotoAntes ? V.cambiosEntre(fotoAntes, foto) : null;
             version.cambios = comp ? comp.lineas : null;
             const todas = await leerVersiones(ctx);
             const lista = Array.isArray(todas[fase]) ? [...todas[fase]] : [];

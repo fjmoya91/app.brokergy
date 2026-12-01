@@ -171,6 +171,61 @@ async function generar(ctx, huecos, at, quien = 'Fran Moya') {
     comprueba('y hay aviso', (r6.g.avisos_version || []).some(a => /no se ha podido archivar con su número/.test(a)), true);
     fallaRenombrar = false;
 
+    console.log('\n6b. La CALIFICACIÓN del PC: lo sustituido va a OLD con su versión, no con «_OLD»');
+    const cexAPdf = require('../services/cee/cexAPdf');
+    cexAPdf.validarXml = async () => ({ ok: true });
+    const vigenteN = cee.cex_versiones.inicial.at(-1).n;
+    ahora.t = '2026-12-02T10:00:00Z';
+    const c1 = await cex.guardarCalificadoEnDrive(ctx, 'inicial', NOMBRE, {
+        cex: Buffer.from('cex recortado'), xml: Buffer.from('<xml/>'), pdf: Buffer.from('%PDF') });
+    comprueba('sube los tres', [c1.ok, c1.subidos.length, c1.version], [true, 3, vigenteN]);
+    comprueba('el .cex sin recortar, en OLD como la MISMA versión «sin calificar»',
+              carpetas.OLD.some(f => new RegExp(`- v${vigenteN} - .* - sin calificar\\.cex$`).test(f.name)), true);
+    const entrada = cee.cex_versiones.inicial.at(-1);
+    comprueba('la versión anota la calificación y su .cex nuevo',
+              [!!entrada.calificado?.at, !!entrada.calificado?.xml_drive_id,
+               entrada.drive_id_vigente === carpetas['CEE INICIAL'].find(f => f.name === NOMBRE).id], [true, true, true]);
+    await generar(ctx, [V1, { ...V1, id: 'V3', cerramiento: 'FBE1' }], '2026-12-03T09:00:00Z');
+    ahora.t = '2026-12-03T09:05:00Z';
+    const c2 = await cex.guardarCalificadoEnDrive(ctx, 'inicial', NOMBRE, {
+        xml: Buffer.from('<xml v2/>'), pdf: Buffer.from('%PDF v2') });
+    comprueba('el XML y el PDF de antes, en OLD con la versión que calificaban',
+              [carpetas.OLD.some(f => new RegExp(`- v${vigenteN} - \\d{4}-\\d\\d-\\d\\d \\d\\dh\\d\\d\\.xml$`).test(f.name)),
+               carpetas.OLD.some(f => new RegExp(`- v${vigenteN} - \\d{4}-\\d\\d-\\d\\d \\d\\dh\\d\\d\\.pdf$`).test(f.name)),
+               (c2.archivados || []).every(n => !/_OLD/.test(n))], [true, true, true]);
+    const txtCal = carpetas.OLD.find(f => f.name === 'HISTORIAL DE VERSIONES.txt').bytes.toString('utf8');
+    comprueba('el historial dice que se calificó', /Calificada con CE3X el /.test(txtCal), true);
+    const siguiente = cee.cex_versiones.inicial.at(-1).n + 1;
+    //: Sin lista en la BD, la numeración saldría de OLD: ahí lo «sin calificar» no debe contar.
+    const { maxV } = await (async () => {
+        const Vv = await cex.loadVersiones();
+        return { maxV: Math.max(0, ...carpetas.OLD.map(f => Vv.versionDeNombre(f.name) || 0)) };
+    })();
+    comprueba('lo «sin calificar» no cuenta como otra versión (ni en OLD)',
+              [(await cex.guardarEnDrive(ctx, Buffer.from('otra'), 'inicial', { seSella: true })).version.n,
+               maxV < siguiente], [siguiente, true]);
+    const c3 = await cex.guardarCalificadoEnDrive(ctx, 'inicial', '26RES080_9 - CEE PREVISTO_REVISAR.cex', {
+        xml: Buffer.from('<p/>') });
+    comprueba('el previsto (otro nombre) no toca el historial', [c3.ok, c3.version], [true, undefined]);
+
+    console.log('\n6c. El CEE FINAL (sin sello) también dice qué cambia, con la foto de su ficha');
+    const fichaFinal = (inv) => ({ version_ce3x: '3.2',
+        instalaciones: [{ slot: 'mixto2', nombre: 'AEROTERMIA X', generador: 'Bomba de calor', rendimiento: 320 }],
+        medidas: [{ id: 'autoconsumo', nombre: 'Autoconsumo', inversion: inv }] });
+    const f1 = await cex.guardarEnDrive(ctx, Buffer.from('final 1'), 'final',
+        { foto: V.fotoDelTrabajo({ ficha: fichaFinal(5000) }), quien: 'Claude (skill generar-cee-final)', quien_tipo: 'skill' });
+    const f2 = await cex.guardarEnDrive(ctx, Buffer.from('final 2'), 'final',
+        { foto: V.fotoDelTrabajo({ ficha: fichaFinal(6200) }) });
+    comprueba('la 2 dice lo que cambia (sin hablar de paredes)', f2.version.cambios,
+              ['Medida «Autoconsumo»: inversión 6200 € (antes 5000 €)']);
+    const lf = cee.cex_versiones.final;
+    comprueba('quién, y la foto solo en la última', [lf[0].quien, !!lf[0].foto, !!lf[1].foto],
+              ['Claude (skill generar-cee-final)', false, true]);
+    comprueba('una ventana generada después no se compara con la foto sin plano como «se quita todo»',
+              V.cambiosEntre(V.fotoDelTrabajo({ ficha: fichaFinal(1) }),
+                             V.fotoDelTrabajo({ ficha: { ...fichaFinal(1), envolvente: { huecos: [V1] } }, geometria })).lineas, []);
+    void f1;
+
     console.log('\n7. Sin id en la BD (como el test de la oportunidad): ni lee ni escribe');
     const antes = rpcs.length;
     const g7 = await cex.guardarEnDrive({ expediente: { numero_expediente: '26RES060_999' }, driveFolderId: 'RAIZ' },

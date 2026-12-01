@@ -176,8 +176,13 @@ export function fotoDelTrabajo({ ficha = null, geometria = null, zonas = null } 
         persiana: !!env.huecos_defecto.persiana,
     } : null;
 
+    //: `sp` (SIN PLANO): la foto de un `.cex` escrito sin la geometría del motor
+    //: —el CEE FINAL copiando el inicial o desde su medida—. Solo cuenta lo que
+    //: ese camino cambia (equipos, medidas, datos generales): comparar sus paredes
+    //: vacías con las de una versión de la ventana diría que se ha quitado todo.
+    const sp = elementosDe(geometria).length ? undefined : 1;
     return { v: FOTO_V, p, h, z, c, e, m, g, hd,
-             ent: env.entrada?.valor ? firma(env.entrada.valor) : null };
+             ent: env.entrada?.valor ? firma(env.entrada.valor) : null, ...(sp ? { sp } : {}) };
 }
 
 // ─── Comparar ────────────────────────────────────────────────────────────────
@@ -358,19 +363,22 @@ const enTexto = (k, v) => (v === null || v === undefined || v === '' ? 'sin dato
  */
 export function cambiosEntre(antes, ahora, { max = CAMBIOS_MAX } = {}) {
     if (!antes || !ahora || antes.v !== ahora.v) return null;
+    //: Si una de las dos se escribió SIN PLANO, el edificio no se compara (no
+    //: consta), solo instalaciones, medidas y datos generales.
+    const conPlano = !antes.sp && !ahora.sp;
     const nA = nombresDeParedes(antes);
     const nB = nombresDeParedes(ahora);
-    const todas = [
+    const todas = conPlano ? [
         ...cambiosParedes(antes.p, ahora.p, nA, nB),
         ...cambiosHuecos(antes.h, ahora.h, nA, nB),
         ...cambiosZonas(antes.z, ahora.z),
-    ];
-    if (antes.ent !== ahora.ent) todas.push('Cambia la puerta por la que se entra');
-    if (estable(antes.hd) !== estable(ahora.hd) && ahora.hd) {
+    ] : [];
+    if (conPlano && antes.ent !== ahora.ent) todas.push('Cambia la puerta por la que se entra');
+    if (conPlano && estable(antes.hd) !== estable(ahora.hd) && ahora.hd) {
         todas.push(`Ventanas de la vivienda: ${resumenVentanas(ahora.hd) || 'otras'}`);
     }
     // Cubierta y lucernarios (estos ya van con los huecos)
-    const cA = antes.c || {}, cB = ahora.c || {};
+    const cA = conPlano ? (antes.c || {}) : {}, cB = conPlano ? (ahora.c || {}) : {};
     if (cA.m2 != null && cB.m2 != null && Math.abs(cA.m2 - cB.m2) >= 1) {
         todas.push(`Cubierta: ${coma(cB.m2, 1)} m² (antes ${coma(cA.m2, 1)})`);
     }
@@ -460,6 +468,16 @@ export function nombreArchivado(nombre, n, at) {
     return `${base} - v${n} - ${fechaEnNombre(at)}${ext}`;
 }
 
+/**
+ * El `.cex` de la versión N tal y como se ESCRIBIÓ, antes de que CE3X le recortara
+ * el autoconsumo al calificarlo en el PC (regla 126): es la MISMA versión, así
+ * que no cuenta como otra (`versionDeNombre` no lo reconoce, a propósito).
+ * «… - v3 - 2026-11-30 14h32 - sin calificar.cex».
+ */
+export function nombreSinCalificar(nombre, n, at) {
+    return nombreArchivado(nombre, n, at).replace(/(\.[A-Za-z0-9]+)?$/, (ext) => ` - sin calificar${ext}`);
+}
+
 //: Reconoce el nombre de una versión archivada y saca su número.
 export const RE_VERSION_ARCHIVADA = / - v(\d+) - \d{4}-\d\d-\d\d \d\dh\d\d(\.[A-Za-z0-9]+)?$/;
 export function versionDeNombre(nombre) {
@@ -491,6 +509,7 @@ export function textoHistorial(lista = [], { fase = 'inicial', obra = null, prev
         else if (cambios) lineas.push('  - Sin cambios respecto a la anterior.');
         else if (v.n > 1) lineas.push('  - (no consta qué cambió)');
         else lineas.push('  - Primera versión.');
+        if (v.calificado?.at) lineas.push(`  Calificada con CE3X el ${fechaLegible(v.calificado.at)} (XML y PDF junto al .cex).`);
         lineas.push('');
     }
     if (previasSinDetalle > 0) {

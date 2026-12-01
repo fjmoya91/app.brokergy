@@ -7,6 +7,9 @@ import { CSS_SENCILLA } from './estilo';
 // ─────────────────────────────────────────────────────────────────────────────
 // Lo que se abre ENCIMA de la vista sencilla: «Avisos» (un panel a la derecha,
 // bajo la barra de arriba) y «Actualizar certificado» (un diálogo centrado).
+// En el MÓVIL, `abajo`: una hoja que sube desde el pie, a todo el ancho (las
+// secciones, los avisos, el tipo de edificio). `pie` es una fila fija bajo el
+// contenido (los botones de un diálogo: siempre a la vista aunque haya scroll).
 //
 // Va PORTALEADO a `body` (regla 29.b): dentro del marco, un `fixed` se anclaría
 // a la caja con `backdrop-blur` más cercana. Y AÍSLA sus eventos (regla 183): un
@@ -15,7 +18,8 @@ import { CSS_SENCILLA } from './estilo';
 // popup que se haya abierto encima.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export function Hoja({ titulo, abierta, onCerrar, lado = false, ancho = 560, children }) {
+export function Hoja({ titulo, abierta, onCerrar, lado = false, abajo = false, ancho = 560,
+                       subtitulo = null, pie = null, children }) {
     const caja = useRef(null);
     useEffect(() => {
         if (!abierta) return undefined;
@@ -46,16 +50,21 @@ export function Hoja({ titulo, abierta, onCerrar, lado = false, ancho = 560, chi
                      if (empezo && e.target === e.currentTarget) onCerrar?.();
                  }}>
                 <section ref={caja} tabIndex={-1} role="dialog" aria-modal="true" aria-label={titulo}
-                         style={lado ? { width: ancho } : { width: `min(${ancho}px, calc(100vw - 32px))` }}
+                         style={abajo ? undefined : lado ? { width: ancho } : { width: `min(${ancho}px, calc(100vw - 32px))` }}
                          className={`flex flex-col overflow-hidden border border-white/10 bg-bkg-surface text-white
                                      shadow-2xl outline-none
-                             ${lado
+                             ${abajo
+                                 ? 'absolute inset-x-0 bottom-0 max-h-[85dvh] rounded-t-2xl border-b-0 pb-[env(safe-area-inset-bottom)]'
+                                 : lado
                                  ? 'absolute bottom-3 right-3 top-[64px] max-w-[calc(100vw-24px)] rounded-xl'
-                                 : 'absolute left-1/2 top-1/2 max-h-[calc(100vh-48px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl'}`}>
-                    <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/[0.07] px-4">
-                        <h2 className="min-w-0 flex-1 truncate text-[15px] font-bold">{titulo}</h2>
+                                 : 'absolute left-1/2 top-1/2 max-h-[calc(100dvh-32px)] -translate-x-1/2 -translate-y-1/2 rounded-2xl'}`}>
+                    <header className="flex min-h-14 shrink-0 items-center gap-3 border-b border-white/[0.07] px-4 py-2">
+                        <div className="min-w-0 flex-1">
+                            <h2 className="truncate text-[15px] font-bold">{titulo}</h2>
+                            {subtitulo && <p className="truncate text-[12px] text-white/50">{subtitulo}</p>}
+                        </div>
                         <button type="button" onClick={onCerrar} aria-label="Cerrar"
-                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/60
+                                className="ctl inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-white/60
                                            hover:bg-white/[0.06] hover:text-white
                                            focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand">
                             <X size={18} aria-hidden="true" />
@@ -64,6 +73,12 @@ export function Hoja({ titulo, abierta, onCerrar, lado = false, ancho = 560, chi
                     <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
                         {children}
                     </div>
+                    {pie && (
+                        <footer className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t
+                                           border-white/[0.07] px-4 py-3">
+                            {pie}
+                        </footer>
+                    )}
                 </section>
             </div>
         </div>,

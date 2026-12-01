@@ -64,9 +64,29 @@ test de la oportunidad) ni se lee ni se escribe la BD.
 `generar-cee-inicial` (`quien: 'Claude (skill generar-cee-inicial)'`) sellan con versión y foto. El
 calificar del PC (`por: 'pc'`) hereda la versión y la foto del sello anterior.
 
-**Lo que falta.** `ceeFinalCopiando`, `ceeFinalDesdeMedida` y `guardarCalificadoEnDrive` pasan por
-`guardarEnDrive` (numeran y escriben el `.txt`) pero no sellan con foto, así que sus entradas no dicen
-qué cambió; y `guardarCalificadoEnDrive` sigue archivando con `_OLD`.
+**El CEE FINAL también dice qué cambió** (2026-11-30, segunda tanda). `ceeFinalCopiando` y
+`ceeFinalDesdeMedida` no sellan, así que la foto viaja por `guardarEnDrive(…, { foto, quien })`: es la de
+SU ficha y **sin plano** (`fotoDelTrabajo` sin geometría marca `sp: 1`), porque el edificio es el del
+inicial que se copia. **REGLA — si una de las dos fotos va sin plano, el edificio NO se compara**: solo
+equipos, medidas y datos generales; comparar paredes vacías con las de una versión de la ventana diría
+«se quita la pared…» de todas. La foto de una versión sin sello vive en SU entrada del historial y solo en
+la última (`registrarVersion` la quita de las demás: 30 fotos pesarían). **REGLA — se compara con la foto
+de la versión ANTERIOR, nunca con la del último sello a secas** (`fotoDeVersion`): entre dos generaciones
+de la ventana puede haberse escrito un final sin sellar, y el sello ya no sería lo de antes.
+
+**La CALIFICACIÓN del PC ya no archiva con `_OLD`** (`guardarCalificadoEnDrive`, mismo día). Si el `.cex`
+que se califica es el de la última versión (su `drive_id` lo anotó el historial, o el sello del PC):
+- el `.cex` que CE3X sustituye al recortar el autoconsumo (regla 126) es la MISMA versión antes del
+  recorte → `… - vN - fecha - sin calificar.cex` (`nombreSinCalificar`). **No cuenta como otra versión**:
+  `versionDeNombre` no lo reconoce, a propósito;
+- el `.xml` y el `.pdf` anteriores son los de la versión que se calificó entonces (lo dice su
+  `calificado.xml_drive_id`/`pdf_drive_id`) → `… - vK - fecha.xml/.pdf`; sin rastro de cuál era, `_OLD`
+  como siempre;
+- la versión anota `calificado: { at, xml_drive_id, pdf_drive_id }` (y el `drive_id_vigente` nuevo si
+  CE3X reescribió el `.cex`), y el `.txt` dice «Calificada con CE3X el …». A la pantalla solo va la fecha
+  (`versionesParaVer`), y el enlace al PDF solo a ADMIN.
+
+El PREVISTO del RES080 pasa por la misma función con otro nombre y no toca el historial.
 
 Tras tocarlo: `node implementation/backend/scripts/test_cambios_version.mjs`, `test_versiones_cex.js`,
 `test_cex_oportunidad.js` y `test_put_cee_envolvente.js`.

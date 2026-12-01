@@ -3,7 +3,8 @@
  *
  * Es el visor de la vista sencilla de la envolvente: muros con su grosor y los
  * huecos ABIERTOS (ventana con marco y vidrio, puerta con su hoja), forjados,
- * cubierta (se puede ocultar), lucernarios, plantas APILADAS a su altura real
+ * cubierta con TEJADO inclinado de teja (o plana; se puede ocultar), lucernarios
+ * posados en su faldón, plantas APILADAS a su altura real
  * («Separar plantas» las despieza), aristas marcadas al estilo SketchUp, sombra
  * suave sobre el suelo y la ortofoto si está puesta. Es COSMÉTICO: lee lo mismo
  * que el 3D en SVG de `PlanoPlanta` y nada suyo va al `.cex` (regla del área:
@@ -34,8 +35,12 @@
  *                  `[{ puntos:[[x,y]…], nivel?, planta?, uso? }]` → volumen gris tenue.
  *   georef, satelite   la ortofoto del PNOA como suelo (regla 91), con su atribución.
  *   separar, cubierta  estado inicial de los dos mandos (por defecto apiladas y con cubierta).
+ *   tejado         'inclinado' | 'plano' para forzarlo; sin él, lo último elegido en
+ *                  este navegador (`localStorage`) o inclinado. La forma la decide
+ *                  `logic/tejado3d.js` (esqueleto recto, hastial en la medianera) y su
+ *                  mando «Tejado: Inclinado | Plano» va SIEMPRE dentro del 3D.
  *   onListo        (api) => …  `{ render, vista(nombre), girar(grados), encuadrar(),
- *                  setCubierta(b), setSeparar(b), lienzo }`; nombres de vista: 'planta',
+ *                  setCubierta(b), setSeparar(b), setTejado(v), lienzo }`; nombres de vista: 'planta',
  *                  'NE', 'SE', 'SO', 'NO'. Lo usa el banco de pruebas para capturar.
  *   className      clases del contenedor (ocupa el 100 % de su caja: dale alto).
  *
@@ -53,6 +58,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Eye, EyeOff, Layers, RotateCcw, RotateCw, Scan, Square, Box } from 'lucide-react';
 import { aLienzo, construirEscena, contornoDelMuro, esferaDe, FORJADO } from '../logic/escena3d';
+import { PETO } from '../logic/tejado3d';
 import { ATRIBUCION_PNOA, teselasOrtofoto } from '../logic/ortofoto';
 import { CAMARA_ISO } from '../logic/geometriaPlano';
 
@@ -75,6 +81,20 @@ const HOJA = '#b5763a';          // la puerta, en el marrón del plano (COLOR_HU
 const ARISTA = '#23262b';
 const ELEGIDA = '#FFA000';       // --brand-primary
 const MEZCLA = { cara: 0.12, canto: 0.9, sinMirar: 0.10, elegida: 0.5, encima: 0.16, resaltada: 0.32 };
+//: El tejado: teja cerámica apagada (no el naranja de marca) y su canto, más oscuro.
+const TEJA = '#b77a62';
+const TEJA_CANTO = '#8c5a48';
+//: Cómo se quiere ver el tejado, recordado en este navegador.
+const CLAVE_TEJADO = 'brokergy.envolvente3d.tejado';
+
+function tejadoGuardado(inicial) {
+    if (inicial === 'plano' || inicial === 'inclinado') return inicial;
+    try {
+        const v = window.localStorage.getItem(CLAVE_TEJADO);
+        if (v === 'plano' || v === 'inclinado') return v;
+    } catch { /* sin almacenamiento: el de por defecto */ }
+    return 'inclinado';
+}
 
 function leerToken(nombre, respaldo) {
     try {
@@ -252,6 +272,122 @@ function geometriaPrisma(anillo, z0, z1) {
     return g;
 }
 
+// ─── El tejado (la forma la decide `logic/tejado3d.js`) ─────────────────────
+
+/** Puntos de un polígono sin repetidos seguidos (los deja el recorte). */
+function sinRepetidos(pts) {
+    const out = pts.filter((p, i) => {
+        const q = pts[(i - 1 + pts.length) % pts.length];
+        return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) > 1e-5;
+    });
+    return out.length >= 3 ? out : [];
+}
+
+/** La teja: hiladas con su sombra y juntas a matajunta. Es BLANCA y la tiñe
+ *  el color del material; un módulo = 0,50 m de ancho × 0,66 m (dos hiladas). */
+function texturaTeja() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    if (!g) return null;
+    g.fillStyle = '#ffffff';
+    g.fillRect(0, 0, 128, 128);
+    for (let fila = 0; fila < 2; fila++) {
+        const y0 = fila * 64;
+        const gr = g.createLinearGradient(0, y0, 0, y0 + 64);
+        gr.addColorStop(0, 'rgba(0,0,0,0.20)');
+        gr.addColorStop(0.18, 'rgba(0,0,0,0.04)');
+        gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr;
+        g.fillRect(0, y0, 128, 64);
+        g.fillStyle = 'rgba(0,0,0,0.10)';
+        for (let x = fila ? 32 : 0; x < 128; x += 64) g.fillRect(x, y0, 2, 64);
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+}
+
+/** Los faldones de un tejado, con la teja en hiladas paralelas a su alero. */
+function geometriaFaldones(tj) {
+    const pos = [], uv = [];
+    const k = Math.sqrt(1 + tj.pendiente * tj.pendiente);
+    for (const pz of tj.piezas) {
+        const pts = sinRepetidos(pz.puntos);
+        if (!pts.length) continue;
+        const tri = THREE.ShapeUtils.triangulateShape(pts.map(p => new THREE.Vector2(p[0], p[1])), []);
+        const { o, d, n } = pz.eje;
+        for (const t of tri) {
+            for (const i of t) {
+                const p = pts[i];
+                pos.push(...W(p[0], p[1], p[2]));
+                const dx = p[0] - o[0], dy = p[1] - o[1];
+                uv.push((dx * d[0] + dy * d[1]) / 0.5, ((dx * n[0] + dy * n[1]) * k) / 0.66);
+            }
+        }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.computeVertexNormals();
+    return g;
+}
+
+/** Polígonos VERTICALES (hastiales, cantos del alero) en una malla. */
+function geometriaVertical(lista) {
+    const pos = [];
+    for (const poli of lista) {
+        const pts = sinRepetidos(poli);
+        if (!pts.length) continue;
+        // La dirección horizontal del paño: del primero al más lejano en planta.
+        const p0 = pts[0];
+        const lejos = pts.reduce((a, p) => (Math.hypot(p[0] - p0[0], p[1] - p0[1]) > Math.hypot(a[0] - p0[0], a[1] - p0[1]) ? p : a), p0);
+        const L = Math.hypot(lejos[0] - p0[0], lejos[1] - p0[1]);
+        if (L < 1e-4) continue;
+        const u = [(lejos[0] - p0[0]) / L, (lejos[1] - p0[1]) / L];
+        const tri = THREE.ShapeUtils.triangulateShape(
+            pts.map(p => new THREE.Vector2((p[0] - p0[0]) * u[0] + (p[1] - p0[1]) * u[1], p[2])), []);
+        for (const t of tri) for (const i of t) pos.push(...W(pts[i][0], pts[i][1], pts[i][2]));
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return g;
+}
+
+/** Las aristas que se dibujan (limatesas, limahoyas, cumbreras y bordes). */
+function geometriaLineas(pares) {
+    const pos = [];
+    pares.forEach(([p, q]) => pos.push(...W(p[0], p[1], p[2]), ...W(q[0], q[1], q[2])));
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    return g;
+}
+
+/** El PETO de una cubierta plana: un murete por lado, hacia dentro. */
+function geometriaPeto(lados, z0, alto, grueso) {
+    const piezas = lados.map(({ a, b, n }) => {
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const u = [(b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)];
+        const g = new THREE.BoxGeometry(1, 1, 1).toNonIndexed();
+        g.deleteAttribute('uv');
+        const pos = g.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+            const s = (pos.getX(i) + 0.5) * L, h = z0 + (pos.getY(i) + 0.5) * alto, d = (pos.getZ(i) + 0.5) * grueso;
+            pos.setXYZ(i, ...W(a[0] + u[0] * s + n[0] * d, a[1] + u[1] * s + n[1] * d, h));
+        }
+        g.deleteAttribute('normal');
+        g.computeVertexNormals();
+        return g;
+    });
+    const g = mergeGeometries(piezas);
+    piezas.forEach(p => p.dispose());
+    return g;
+}
+
 // ─── Los colores de un muro según su estado ─────────────────────────────────
 
 function pintarMuro(malla, { colorTipo, elegida, encima, sinMirar, resaltada = false }) {
@@ -302,6 +438,7 @@ export default function Edificio3D({ plano, capas, altura, seleccion, onSeleccio
                                      deseleccionarEnVacio = false, zonas = [],
                                      georef = null, satelite = false,
                                      separar: separarInicial = false, cubierta: cubiertaInicial = true,
+                                     tejado: tejadoInicial = undefined,
                                      onListo = null, mandosFuera = false, resaltar = null, className = '' }) {
     const cajaRef = useRef(null);
     const motorRef = useRef(null);       // { renderer, scene, camera, controls, … }
@@ -315,6 +452,13 @@ export default function Edificio3D({ plano, capas, altura, seleccion, onSeleccio
     //: cambie en `separar`/`cubierta` se sigue. Dentro, son solo el inicio.
     useEffect(() => { if (mandosFuera) setSeparar(!!separarInicial); }, [mandosFuera, separarInicial]);
     useEffect(() => { if (mandosFuera) setVerCubierta(cubiertaInicial !== false); }, [mandosFuera, cubiertaInicial]);
+    //: El TEJADO: inclinado (por defecto) o plano como antes. Su mando va DENTRO
+    //: del 3D también con `mandosFuera`, y lo elegido se recuerda en el navegador.
+    const [tejado, setTejado] = useState(() => tejadoGuardado(tejadoInicial));
+    const elegirTejado = (v) => {
+        setTejado(v);
+        try { window.localStorage.setItem(CLAVE_TEJADO, v); } catch { /* sin almacenamiento */ }
+    };
     const [encima, setEncima] = useState(null);
     const [claro, setClaro] = useState(esClaro);
     const [satEstado, setSatEstado] = useState(null);
@@ -340,9 +484,9 @@ export default function Edificio3D({ plano, capas, altura, seleccion, onSeleccio
         plantas, muros: plano?.muros || null, alturaPlanta: H, separar,
         lucernarios: plano?.lucernarios || null, zonas,
         huellaBaja: plano?.contexto?.edificio || null,
-        tipoDe: plano?.tipoDe, estadoDe: plano?.estadoDe,
+        tipoDe: plano?.tipoDe, estadoDe: plano?.estadoDe, tejado,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }), [plantas, plano?.muros, plano?.lucernarios, plano?.contexto, H, separar, zonas]);
+    }), [plantas, plano?.muros, plano?.lucernarios, plano?.contexto, H, separar, zonas, tejado]);
 
     // La clave de ENCUADRE: cambia con el edificio, no con los huecos. Mientras
     // no cambie, la cámara se queda donde la dejó el usuario.
@@ -577,6 +721,7 @@ export default function Edificio3D({ plano, capas, altura, seleccion, onSeleccio
             encuadrar: (ms = 0) => m.encuadrar(ms), acercar: (f) => m.acercar(f),
             norteArriba: () => m.norteArriba(), lienzo: el, motor: () => m,
             setCubierta: (b) => setVerCubierta(!!b), setSeparar: (b) => setSeparar(!!b),
+            setTejado: (v) => setTejado(v === 'plano' ? 'plano' : 'inclinado'),
         });
 
         return () => {
@@ -626,6 +771,12 @@ export default function Edificio3D({ plano, capas, altura, seleccion, onSeleccio
                                                           depthWrite: false, side: THREE.DoubleSide });
         const matZona = new THREE.MeshLambertMaterial({ color: pal.gris, transparent: true, opacity: 0.16,
                                                         depthWrite: false, side: THREE.DoubleSide });
+        const teja = texturaTeja();
+        const matTeja = new THREE.MeshLambertMaterial({ color: TEJA, map: teja, side: THREE.DoubleSide, ...atras });
+        const matTejaCanto = new THREE.MeshLambertMaterial({ color: TEJA_CANTO, side: THREE.DoubleSide, ...atras });
+        const matHastial = new THREE.MeshLambertMaterial({ color: mezcla(PAPEL, pal.tipo.MEDIANERA, MEZCLA.cara),
+                                                           side: THREE.DoubleSide, ...atras });
+        const matPeto = new THREE.MeshLambertMaterial({ color: PAPEL, ...atras });
         const matArista = new THREE.LineBasicMaterial({ color: ARISTA, transparent: true, opacity: 0.85 });
         const matAristaSuave = new THREE.LineBasicMaterial({ color: ARISTA, transparent: true, opacity: 0.35 });
         const matAristaSel = new THREE.LineBasicMaterial({ color: ELEGIDA });
@@ -694,17 +845,61 @@ export default function Edificio3D({ plano, capas, altura, seleccion, onSeleccio
                 if (pl.conCubierta) m.cubiertas.push(techo);
                 grupo.add(techo);
             });
+            // Los TEJADOS (inclinados, o planos con peto si la forma no da para
+            // más): se quitan con la cubierta, también los de una planta de abajo.
+            const alCubierta = (o) => {
+                o.castShadow = true; o.receiveShadow = true;
+                o.userData.pulsable = false;
+                m.cubiertas.push(o);
+                grupo.add(o);
+            };
+            (pl.tejados || []).forEach((tj) => {
+                if (tj.tipo === 'inclinado') {
+                    const g = geometriaFaldones(tj);
+                    alCubierta(new THREE.Mesh(g, matTeja));
+                    const lineas = new THREE.LineSegments(geometriaLineas(tj.aristas), matArista);
+                    lineas.userData.pulsable = false;
+                    lineas.raycast = () => {};
+                    lineas.renderOrder = 1;
+                    m.cubiertas.push(lineas);
+                    grupo.add(lineas);
+                    if (tj.hastiales.length) {
+                        const gh = geometriaVertical(tj.hastiales.map(h => h.puntos));
+                        const hm = new THREE.Mesh(gh, matHastial);
+                        hm.add(aristas(gh));
+                        alCubierta(hm);
+                    }
+                    if (tj.cantos.length) {
+                        const gc = geometriaVertical(tj.cantos.map(c => c.puntos));
+                        const cm = new THREE.Mesh(gc, matTejaCanto);
+                        cm.add(aristas(gc, matAristaSuave));
+                        alCubierta(cm);
+                    }
+                } else if (tj.peto?.length) {
+                    const gp = geometriaPeto(tj.peto, tj.z, PETO.alto, PETO.grueso);
+                    const pm = new THREE.Mesh(gp, matPeto);
+                    pm.add(aristas(gp, matArista, 30));
+                    alCubierta(pm);
+                }
+            });
             pl.lucernarios.forEach((l) => {
-                const zt = pl.z + pl.alto + FORJADO;
+                // Sobre la losa o, con tejado inclinado, posado en su faldón.
+                const zt = Number.isFinite(l.z) ? l.z : pl.z + pl.alto + FORJADO;
+                const giro = l.normal ? new THREE.Quaternion().setFromUnitVectors(
+                    new THREE.Vector3(0, 1, 0), new THREE.Vector3(l.normal[0], l.normal[2], l.normal[1]).normalize()) : null;
                 const caja = new THREE.BoxGeometry(l.ancho + 0.12, 0.16, l.fondo + 0.12);
-                caja.translate(l.x, zt + 0.08, l.y);
+                caja.translate(0, 0.08, 0);
+                if (giro) caja.applyQuaternion(giro);
+                caja.translate(l.x, zt, l.y);
                 const marco = new THREE.Mesh(caja, matMarco);
                 marco.castShadow = true;
                 marco.userData.pulsable = false;
                 marco.add(aristas(caja));
                 const vg = new THREE.PlaneGeometry(l.ancho, l.fondo);
                 vg.rotateX(-Math.PI / 2);
-                vg.translate(l.x, zt + 0.165, l.y);
+                vg.translate(0, 0.165, 0);
+                if (giro) vg.applyQuaternion(giro);
+                vg.translate(l.x, zt, l.y);
                 const v = new THREE.Mesh(vg, matVidrio);
                 v.renderOrder = 2;
                 marco.add(v);
@@ -917,6 +1112,25 @@ export default function Edificio3D({ plano, capas, altura, seleccion, onSeleccio
                                   dominantBaseline="central" fill="var(--success)">N</text>
                         </svg>
                     </button>
+
+                    {/* El TEJADO, junto a la brújula: está aquí (y no con los
+                        mandos de fuera) porque es del dibujo, no del trabajo. */}
+                    <div role="group" aria-label="Tejado"
+                         title={verCubierta ? 'Cómo se dibuja el tejado (solo en el 3D, no cambia el certificado)'
+                             : 'Pon la cubierta para ver el tejado'}
+                         className="absolute bottom-[25px] left-[84px] z-10 flex items-center gap-0.5 rounded-lg border border-[color:var(--border-default)] bg-bkg-surface/90 p-0.5 shadow-sm backdrop-blur">
+                        <span className="px-1.5 text-[12px] font-semibold text-[color:var(--text-secondary)]">Tejado</span>
+                        {[['inclinado', 'Inclinado'], ['plano', 'Plano']].map(([v, texto]) => (
+                            <button key={v} type="button" aria-pressed={tejado === v} disabled={!verCubierta}
+                                    onClick={() => elegirTejado(v)}
+                                    className={`flex h-8 items-center rounded-md px-2.5 text-[12px] font-semibold transition-colors disabled:opacity-50 ${
+                                        tejado === v
+                                            ? 'bg-[color:var(--brand-primary)]/20 text-[color:var(--text-primary)]'
+                                            : 'text-[color:var(--text-secondary)] hover:bg-bkg-hover hover:text-[color:var(--text-primary)]'}`}>
+                                {texto}
+                            </button>
+                        ))}
+                    </div>
 
                     {satelite && satEstado ? (
                         <span className={`pointer-events-none absolute bottom-2 z-10 rounded-md ${mandosFuera ? 'left-1/2 -translate-x-1/2' : 'right-2'} bg-bkg-surface/85 px-2 py-1 text-[12px] text-[color:var(--text-secondary)] backdrop-blur`}>

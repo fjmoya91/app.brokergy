@@ -6,7 +6,8 @@ import { AISLAR_PORTAL } from '../../../../components/aislarPortal';
 import { ATAJOS_PARED } from '../../logic/atajosPared';
 import { elegirVista } from '../../logic/vistaEnvolvente';
 import { verAyudaOtraVez } from './AyudaInicial';
-import { CONTROL_ACTIVO, CONTROL_NEUTRO, CONTROL_PRINCIPAL } from './estilo';
+import { BotonSecciones } from './Carril';
+import { CONTROL_ACTIVO, CONTROL_NEUTRO, CONTROL_PRINCIPAL, CSS_SENCILLA } from './estilo';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La BARRA DE ARRIBA de la vista sencilla (56 px): de qué obra es, deshacer y
@@ -16,6 +17,14 @@ import { CONTROL_ACTIVO, CONTROL_NEUTRO, CONTROL_PRINCIPAL } from './estilo';
 //
 // Lo que dice sale de la vista (`barra.sencilla`, que publica `EnvolventeView`
 // por `onPestanas`, estable — regla 48.h): aquí no se calcula nada.
+//
+// Por ancho (solo CSS, `md` = 768 y `lg` = 1024, los cortes de `tamanoSencilla`):
+//   escritorio · todo con su texto;
+//   tableta    · «Actualizar», «Avisos» y «por comprobar» sin texto largo;
+//   móvil      · las secciones (hoja), el título, deshacer, «Actualizar» en
+//                icono y «⋯», que recoge lo demás: rehacer, por comprobar,
+//                avisos, la guía, la vista avanzada y lo de la ventana
+//                (carpeta, tema, volver).
 // ─────────────────────────────────────────────────────────────────────────────
 
 //: El estado del certificado en palabras, del SELLO del `.cex` (regla 139).
@@ -76,7 +85,9 @@ function Desplegable({ ancla, abierto, onCerrar, etiqueta, rol = 'dialog', ancho
         };
         window.addEventListener('keydown', tecla, true);
         window.addEventListener('mousedown', fuera, true);
-        caja.current?.querySelector('button')?.focus({ preventScroll: true });
+        //: El primero que SE VE (en el escritorio los del móvil están ocultos).
+        [...(caja.current?.querySelectorAll('button:not(:disabled)') || [])]
+            .find(b => b.offsetParent !== null)?.focus({ preventScroll: true });
         return () => {
             window.removeEventListener('keydown', tecla, true);
             window.removeEventListener('mousedown', fuera, true);
@@ -96,7 +107,7 @@ function Desplegable({ ancla, abierto, onCerrar, etiqueta, rol = 'dialog', ancho
 }
 
 const OPCION = 'flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold '
-    + 'text-white/85 hover:bg-white/[0.06] hover:text-white '
+    + 'text-white/85 hover:bg-white/[0.06] hover:text-white disabled:opacity-40 '
     + 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand';
 
 /** «?»: la guía de tres pasos otra vez y los atajos de teclado. */
@@ -141,21 +152,57 @@ function BotonAyuda() {
     );
 }
 
-/** «⋯»: la vía de escape a la vista avanzada (la completa de siempre). */
-function MenuMas({ textoAvanzada }) {
+/**
+ * «⋯»: la vía de escape a la vista avanzada (la completa de siempre). En el
+ * MÓVIL recoge además lo que no cabe en la barra (`md:hidden`): rehacer, por
+ * comprobar, avisos, la guía y lo de la ventana (`extra`).
+ */
+function MenuMas({ textoAvanzada, deshacer: d = null, s = null, extra = null }) {
     const boton = useRef(null);
     const [abierto, setAbierto] = useState(false);
     const cerrar = useCallback(() => setAbierto(false), []);
+    const haz = (f) => () => { setAbierto(false); f?.(); };
+    const movil = `${OPCION} ctl md:hidden`;
     return (
         <>
             <button type="button" ref={boton} onClick={() => setAbierto(a => !a)}
                     aria-label="Más opciones" aria-expanded={abierto} aria-haspopup="menu"
                     title="Más opciones"
-                    className={`${abierto ? CONTROL_ACTIVO : CONTROL_NEUTRO} shrink-0`}>
+                    className={`${abierto ? CONTROL_ACTIVO : CONTROL_NEUTRO} relative shrink-0`}>
                 <Ellipsis size={16} aria-hidden="true" />
+                {s?.nAvisos > 0 && (
+                    <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full border-2 border-bkg-surface
+                                     bg-amber-400 md:hidden" aria-hidden="true" />
+                )}
             </button>
             <Desplegable ancla={boton} abierto={abierto} onCerrar={cerrar}
                          etiqueta="Más opciones" rol="menu" ancho={300}>
+                {d && (
+                    <button type="button" role="menuitem" className={movil} disabled={!d.puedeRehacer}
+                            onClick={haz(d.rehacer)}>
+                        <Redo2 size={16} aria-hidden="true" className="text-white/60" />
+                        <span className="min-w-0 truncate">{d.queRehace ? `Rehacer: ${d.queRehace}` : 'Rehacer'}</span>
+                    </button>
+                )}
+                {s?.nComprobar > 0 && s.onComprobar && (
+                    <button type="button" role="menuitem" className={movil} onClick={haz(s.onComprobar)}>
+                        <ListChecks size={16} aria-hidden="true" className="text-amber-300" />
+                        {s.nComprobar} por comprobar
+                    </button>
+                )}
+                {s && (
+                    <button type="button" role="menuitem" className={movil} onClick={haz(s.onAvisos)}>
+                        <TriangleAlert size={16} aria-hidden="true"
+                                       className={s.nAvisos ? 'text-amber-400' : 'text-white/40'} />
+                        Avisos{s.nAvisos ? ` (${s.nAvisos})` : ''}
+                    </button>
+                )}
+                {s && (
+                    <button type="button" role="menuitem" className={movil} onClick={haz(verAyudaOtraVez)}>
+                        <Sparkles size={16} aria-hidden="true" className="text-brand" />
+                        Ver otra vez la guía de tres pasos
+                    </button>
+                )}
                 <button type="button" role="menuitem" className={OPCION}
                         onClick={() => { setAbierto(false); elegirVista('completa'); }}>
                     <PanelsTopLeft size={16} aria-hidden="true" className="text-white/60" />
@@ -166,6 +213,14 @@ function MenuMas({ textoAvanzada }) {
                         </span>
                     </span>
                 </button>
+                {/* Lo de la ventana (carpeta, tema, volver), con su texto. Con
+                    nada dentro (a un certificador no le toca ninguno) no se pinta. */}
+                {extra && (
+                    <div className="mt-1 flex flex-wrap gap-2 border-t border-white/[0.07] px-1 pt-2 empty:hidden md:hidden
+                                    [&_.texto-menu]:!inline">
+                        {extra}
+                    </div>
+                )}
             </Desplegable>
         </>
     );
@@ -178,8 +233,12 @@ export function BarraSuperior({ titulo, subtitulo, aviso, barra, textoAvanzada =
     const s = barra?.sencilla?.conPlano === false ? null : (barra?.sencilla || null);
     const estado = s ? ESTADO_CERT[s.estadoCert] || ESTADO_CERT.sin : null;
     return (
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-white/[0.07] bg-bkg-deep px-3">
-            <img src="/logo-ce3x.svg" alt="" className="h-8 w-8 shrink-0" />
+        <header className="flex h-14 shrink-0 items-center gap-2 border-b border-white/[0.07] bg-bkg-deep px-2
+                           md:px-3 lg:gap-3">
+            {/* Los 44 px del móvil (`.ctl`) valen ya desde aquí, también sin plano. */}
+            <style>{CSS_SENCILLA}</style>
+            <BotonSecciones barra={barra} />
+            <img src="/logo-ce3x.svg" alt="" className="hidden h-8 w-8 shrink-0 md:block" />
             <div className="min-w-0 flex-1">
                 <h1 className="truncate text-[15px] font-bold leading-tight" title={titulo}>{titulo}</h1>
                 <p className="truncate text-[12px] leading-tight text-white/45" title={subtitulo}>{subtitulo}</p>
@@ -201,7 +260,7 @@ export function BarraSuperior({ titulo, subtitulo, aviso, barra, textoAvanzada =
                     <button type="button" onClick={d.rehacer} disabled={!d.puedeRehacer}
                             aria-label="Rehacer"
                             title={d.queRehace ? `Rehacer: ${d.queRehace} (Ctrl+Y)` : 'Rehacer (Ctrl+Y)'}
-                            className={CONTROL_NEUTRO}>
+                            className={`${CONTROL_NEUTRO} hidden md:inline-flex`}>
                         <Redo2 size={16} aria-hidden="true" />
                     </button>
                 </div>
@@ -219,32 +278,37 @@ export function BarraSuperior({ titulo, subtitulo, aviso, barra, textoAvanzada =
                     </span>
                     {s.nComprobar > 0 && s.onComprobar && (
                         <button type="button" onClick={s.onComprobar}
+                                aria-label={`${s.nComprobar} por comprobar`}
                                 title="Medidas estimadas y lo que impide escribir el certificado: llevarme a la primera"
-                                className={`${CONTROL_NEUTRO} shrink-0 border-amber-400/50 text-amber-300`}>
+                                className={`${CONTROL_NEUTRO} hidden shrink-0 border-amber-400/50 text-amber-300 md:inline-flex`}>
                             <ListChecks size={16} aria-hidden="true" />
-                            {s.nComprobar} por comprobar
+                            {s.nComprobar}<span className="hidden lg:inline">por comprobar</span>
                         </button>
                     )}
                     <button type="button" onClick={s.onAvisos} aria-expanded={!!s.avisosAbiertos}
+                            aria-label={`Avisos${s.nAvisos ? ` (${s.nAvisos})` : ''}`}
                             title={s.nAvisos ? 'Ver los avisos de esta obra' : 'No hay avisos'}
-                            className={`${s.avisosAbiertos ? CONTROL_ACTIVO : CONTROL_NEUTRO} shrink-0`}>
+                            className={`${s.avisosAbiertos ? CONTROL_ACTIVO : CONTROL_NEUTRO} hidden shrink-0 md:inline-flex`}>
                         <TriangleAlert size={16} aria-hidden="true"
                                        className={s.nAvisos ? 'text-amber-400' : 'text-white/40'} />
-                        Avisos{s.nAvisos ? ` (${s.nAvisos})` : ''}
+                        <span className="hidden lg:inline">Avisos</span>{s.nAvisos ? <span>({s.nAvisos})</span> : null}
                     </button>
                     <button type="button" onClick={s.onActualizar} disabled={s.generando}
-                            data-ayuda="actualizar"
+                            data-ayuda="actualizar" aria-label={s.generando ? 'Actualizando el certificado' : 'Actualizar certificado'}
                             title="Volver a escribir el certificado con lo que hay en pantalla"
-                            className={`${CONTROL_PRINCIPAL} shrink-0`}>
+                            className={`${CONTROL_PRINCIPAL} shrink-0 max-md:px-0`}>
                         <RefreshCw size={16} aria-hidden="true" className={s.generando ? 'animate-spin' : ''} />
-                        {s.generando ? 'Actualizando…' : 'Actualizar certificado'}
+                        {s.generando ? <span className="hidden md:inline">Actualizando…</span> : (<>
+                            <span className="hidden md:inline lg:hidden">Actualizar</span>
+                            <span className="hidden lg:inline">Actualizar certificado</span>
+                        </>)}
                     </button>
                 </>
             )}
 
-            {s && <BotonAyuda />}
-            <MenuMas textoAvanzada={textoAvanzada} />
-            {children}
+            {s && <span className="hidden md:contents"><BotonAyuda /></span>}
+            <MenuMas textoAvanzada={textoAvanzada} deshacer={d} s={s} extra={children} />
+            {children && <span className="hidden items-center gap-2 md:flex lg:gap-3">{children}</span>}
         </header>
     );
 }

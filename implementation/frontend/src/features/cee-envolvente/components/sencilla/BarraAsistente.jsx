@@ -22,7 +22,8 @@ const NOMBRE_RUMBO = { N: 'Norte', NE: 'Noreste', E: 'Este', SE: 'Sureste',
                        S: 'Sur', SO: 'Suroeste', O: 'Oeste', NO: 'Noroeste' };
 const AVISO = 'text-amber-300';
 
-export function BarraAsistente({ asistente = null, onIrAPared = null }) {
+//: `compacta` (MÓVIL): caja de 44 px, una pista corta y sin la tecla «A».
+export function BarraAsistente({ asistente = null, onIrAPared = null, compacta = false }) {
     // Sin plano no hay asistente, pero la barra se ve (apagada): ningún hook
     // depende de eso, así que el hook se llama siempre con lo que haya.
     const props = asistente || VACIO;
@@ -44,12 +45,12 @@ export function BarraAsistente({ asistente = null, onIrAPared = null }) {
         : transcribiendo ? 'Pasando la voz a texto…' : null;
 
     return (
-        <div className="relative z-30 shrink-0">
+        <div data-ayuda="asistente" className="relative z-30 shrink-0">
             {ver && (
                 <Conversacion a={a} props={props} onIrAPared={asistente?.onIrAPared || onIrAPared} />
             )}
             {a.agotado && !apagada && <AvisoAgotado agotado={a.agotado} />}
-            <div className={`flex min-h-[52px] items-center gap-2 border-t px-3 py-2 transition-colors ${
+            <div className={`flex min-h-[52px] items-center gap-2 border-t py-2 transition-colors ${compacta ? 'px-2' : 'px-3'} ${
                 oyendo ? 'border-red-400/60 bg-red-500/[0.08]' : 'border-white/[0.07] bg-bkg-surface'}`}>
                 <button type="button" onClick={() => setAbierto(v => !v)} disabled={apagada}
                         aria-label={abierto ? 'Plegar la conversación' : 'Ver la conversación'}
@@ -71,15 +72,21 @@ export function BarraAsistente({ asistente = null, onIrAPared = null }) {
                                   if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); preguntar(); }
                               }}
                               aria-label="Dile al asistente qué hay que cambiar"
-                              placeholder={apagada ? 'El asistente sale cuando el plano esté traído'
+                              //: En el móvil caben unos 200 px: un texto más largo parte
+                              //: en dos líneas y la segunda asoma cortada bajo la primera.
+                              placeholder={compacta
+                                  ? (apagada ? 'Aún no hay plano' : sinTexto ? 'No disponible ahora'
+                                      : a.esperaRespuesta ? 'Tu respuesta…' : 'Dile qué cambiar…')
+                                  : apagada ? 'El asistente sale cuando el plano esté traído'
                                   : sinTexto ? 'El asistente no está disponible ahora: sigue con los botones del plano'
                                   : a.esperaRespuesta ? 'Tu respuesta…'
                                   : 'Dile qué hay que cambiar: «la fachada norte tiene 2 ventanas»'}
-                              className={`case-sensitive block h-9 max-h-24 w-full resize-none rounded-lg border bg-black/20
-                                          px-3 py-[7px] pr-10 text-[13px] leading-snug text-white placeholder:text-white/40
-                                          focus:outline-none disabled:opacity-50 ${oyendo
+                              className={`case-sensitive block max-h-24 w-full resize-none rounded-lg border bg-black/20
+                                          px-3 text-[13px] leading-snug text-white placeholder:text-white/40
+                                          focus:outline-none disabled:opacity-50 ${compacta
+                                              ? 'h-11 py-[11px] pr-3' : 'h-9 py-[7px] pr-10'} ${oyendo
                                               ? 'border-red-400/60' : 'border-white/10 focus:border-brand/60'}`} />
-                    {!texto && !oyendo && !apagada && (
+                    {!texto && !oyendo && !apagada && !compacta && (
                         <kbd className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 rounded border
                                         border-white/15 px-1.5 text-[12px] text-white/40">A</kbd>
                     )}

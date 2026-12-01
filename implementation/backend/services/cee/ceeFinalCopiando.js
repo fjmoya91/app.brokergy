@@ -158,7 +158,8 @@ function textoXml(buf) {
  * @param {boolean} [op.escribir]    deja .cex, .xml y .pdf en «1. CEE / CEE FINAL»
  */
 async function finalCopiandoInicial(ctx, { fechaEmision, fechaVisita = null, version = '3.2',
-                                           cexBase = null, escribir = false, medidaFinal = null } = {}) {
+                                           cexBase = null, escribir = false, medidaFinal = null,
+                                           quien = null, quien_tipo = null } = {}) {
     const exp = ctx?.expediente;
     if (!exp) throw error(404, 'Expediente no encontrado');
     const ficha = fichaFromNumero(exp.numero_expediente) || 'RES060';
@@ -274,7 +275,12 @@ async function finalCopiandoInicial(ctx, { fechaEmision, fechaVisita = null, ver
         calificado,
     };
     if (!escribir) return resultado;
-    const guardado = await cex.guardarEnDrive(ctx, definitivo, 'final');
+    //: La FOTO de lo que lleva (sin plano: el edificio es el del inicial copiado),
+    //: para que el historial de versiones diga qué cambia respecto al final anterior.
+    const foto = await cex.loadVersiones()
+        .then((V) => V.fotoDelTrabajo({ ficha: f2.ficha })).catch(() => null);
+    const guardado = await cex.guardarEnDrive(ctx, definitivo, 'final',
+        { foto, quien: quien || null, quien_tipo: quien_tipo || null });
     if (!guardado.ok) throw error(502, `El final se ha montado pero no se ha podido guardar: ${guardado.error}`);
     if (calificado.xml || calificado.pdf) {
         calificado.guardado = await cex.guardarCalificadoEnDrive(ctx, 'final', guardado.nombre,
