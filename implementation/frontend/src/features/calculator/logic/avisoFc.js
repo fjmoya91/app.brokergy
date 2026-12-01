@@ -171,7 +171,23 @@ export function fcMejora(result, inputs) {
  * la cifra ya lo supone, que lo supone. Una cifra que cuenta un ACS que el
  * presupuesto no lleva, sin decirlo, es prometer el bono de otra instalación.
  */
-export function lineaFactorCorreccion({ actual = 0, fc = 0, tuteo = true, dosOpciones = false, acs = null, ficha = null, estimada = false, vulnerable = false, hoja = false } = {}) {
+/**
+ * El ahorro y el precio al que se paga, de UNOS financieros (`calculateFinancials`):
+ * los mismos `savingsMwh` × `finalPriceClient` de los que sale el bono. Con el
+ * interruptor «Precio CAE y ahorro» (regla 251) los usan la portada, la hoja 2 y el
+ * mensaje del FM — en las dos vías. null si no hay ahorro.
+ */
+const fmtDec = (v, d) => new Intl.NumberFormat('es-ES', {
+    minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: true,
+}).format(Number(v) || 0);
+export function precioCae(fin) {
+    if (!(Number(fin?.savingsMwh) > 0)) return null;
+    const p = Number(fin.finalPriceClient) || 0;
+    const iva = fin.isParticular === false && fin.includeIVA ? ' + IVA' : '';
+    return { mwh: `${fmtDec(fin.savingsMwh, 2)} MWh`, precio: `${fmtDec(p, Number.isInteger(p) ? 0 : 2)} €/MWh${iva}` };
+}
+
+export function lineaFactorCorreccion({ actual = 0, fc = 0, tuteo = true, dosOpciones = false, acs = null, ficha = null, estimada = false, vulnerable = false, hoja = false, precios = null } = {}) {
     const t = (a, b) => (tuteo ? a : b);
     const reforma = String(ficha || '').startsWith('RES080');
     const cual = reforma ? 'de la reforma' : dosOpciones ? 'de la Opción 1 (aerotermia)' : 'de la instalación de aerotermia';
@@ -208,11 +224,18 @@ export function lineaFactorCorreccion({ actual = 0, fc = 0, tuteo = true, dosOpc
         ? `📅 *Nueva normativa — con el ACS incluido, el bono sería mucho mayor.* El BOE del 7 de noviembre de 2026 ha publicado una resolución del Ministerio que ${que} (el «factor multiplicador»), y pide que la aerotermia dé también el agua caliente sanitaria (ACS). El presupuesto ${dosOpciones ? 'de la Opción 1 (aerotermia)' : `de ${t('tu', 'esta')} propuesta`} no la lleva, así que hay dos cifras:\n• Tal como viene el presupuesto, sin ACS: *${fmt(actual)} €*.\n• Añadiendo un aerotermo o un acumulador de ACS: unos *${fmt(fc)} €* (*${fmt(mas)} € más*${doble}).${acs === 'sin_scop' ? ' Esa cifra es solo la calefacción: con el ACS subiría algo más.' : ''}${vuln}\n${recomienda}`
         : `📅 *Nueva normativa — el bono podría ser mayor.* El BOE del 7 de noviembre de 2026 ha publicado una resolución del Ministerio que ${que} (el «factor multiplicador»). Con ella, el bono ${cual} pasaría de *${fmt(actual)} €* a unos *${fmt(fc)} €*.${vuln}${aprox}${faltaAcs}`;
 
+    // Con «Precio CAE y ahorro» (regla 251): de dónde sale cada cifra, siempre estimado.
+    const pa = precios?.actual;
+    const pf = precios?.fm;
+    const enCifras = pa && pf
+        ? `\nEn cifras estimadas: por la vía actual, un ahorro de *${pa.mwh}* a *${pa.precio}*; con el factor multiplicador, *${pf.mwh}* a *${pf.precio}*.`
+        : '';
+
     const p2 = `Se acogen las actuaciones iniciadas desde el ${FC_ACTUACIONES_DESDE}, con las facturas antes del ${FM_FACTURAS_ANTES_DEL_TXT}, y se presentan a partir del ${FM_PRESENTACION_DESDE_TXT}. Esta obra entra en ese supuesto, así que ${t('no tienes que esperar a nada: puedes ejecutarla cuando te venga bien', 'el cliente no tiene que esperar a nada: la obra puede ejecutarse cuando os venga bien')} y, si ${t('te', 'le')} resulta más beneficioso, ${t('tramitaríamos tu bono', 'tramitaríamos el bono')} a partir del ${FM_PRESENTACION_DESDE_TXT} por esa vía.`;
 
     // La hoja 2 del PDF lo explica entero: el mensaje remite a ella.
     const verHoja = hoja ? ` ${t('Te lo explicamos', 'Lo explicamos')} en la página 2 de la propuesta.` : '';
     const p3 = `Tiene un cupo limitado que se reparte por orden de resolución, y requisitos propios (entre ellos, que sea la vivienda habitual), así que esa cifra no está garantizada. El importe firme de esta propuesta es el de *${fmt(actual)} €*.${verHoja}`;
 
-    return `${p1}\n\n${p2}\n\n${p3}`;
+    return `${p1}${enCifras}\n\n${p2}\n\n${p3}`;
 }

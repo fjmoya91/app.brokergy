@@ -154,5 +154,18 @@ ok(notaIrpfBono({ opciones: [{ fin: { isParticular: false, caeBonus: 5000 } }] }
 ok(notaIrpfBono({ opciones: [{ fin: part(5000) }], terciario: true }) === null, 'terciario: sin nota');
 ok(notaIrpfBono({ opciones: [{ fin: part(0) }] }) === null, 'bono 0: sin nota');
 
+// «Precio CAE y ahorro» (regla 251, 26RES060_OP381): las dos vías con su ahorro y su €/MWh.
+{
+    const { precioCae } = await import('../../frontend/src/features/calculator/logic/avisoFc.js');
+    const a = precioCae({ savingsMwh: 20.1512, finalPriceClient: 100 });
+    const f = precioCae({ savingsMwh: 47.481, finalPriceClient: 112.5, isParticular: false, includeIVA: true });
+    ok(a.mwh === '20,15 MWh' && a.precio === '100 €/MWh', 'precioCae: MWh a 2 decimales y precio entero');
+    ok(f.precio === '112,50 €/MWh + IVA', 'precioCae: decimales e IVA de empresa');
+    ok(precioCae({ savingsMwh: 0 }) === null, 'precioCae: sin ahorro, nada');
+    const m = lineaFactorCorreccion({ actual: 2015, fc: 5318, precios: { actual: a, fm: f } });
+    ok(/vía actual, un ahorro de \*20,15 MWh\* a \*100 €\/MWh\*; con el factor multiplicador, \*47,48 MWh\*/.test(m), 'mensaje FM con las dos vías en cifras');
+    ok(!/En cifras/.test(lineaFactorCorreccion({ actual: 2015, fc: 5318 })), 'sin precios: el mensaje de siempre');
+}
+
 console.log(fallos ? `\n${fallos} fallo(s)` : '\n✓ todo correcto');
 process.exit(fallos ? 1 : 0);
