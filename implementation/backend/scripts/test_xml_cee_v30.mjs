@@ -358,6 +358,24 @@ async function bloqueFicticio() {
         superficieHabitable: 100,
     });
     eq('parseEmisionesTotalesFromXml', parser.parseEmisionesTotalesFromXml(xml), { emisionesTotalElectrico: 0, emisionesTotalOtros: 5650 });
+
+    // ── La superficie de los kWh/m² es <AreaRef>, no la útil RD 390 ──────────
+    //: 26RES060_289 (2026-11-16): útil 235,32 y de indicadores 106,78; con la
+    //: útil, el ahorro salía más del doble. Sin <AreaRef>, la útil (arriba: 100).
+    {
+        const cierre = '</DatosEnergeticosDelEdificio>';
+        bien(xml.includes(cierre), '(el certificado de prueba se cierra donde se le añade el balance)');
+        const conArea = xml.replace(cierre, '<DatosBalance><kexp>1.00</kexp><AreaRef>45.50</AreaRef></DatosBalance>' + cierre);
+        eq('superficieCalculo ← <DatosBalance><AreaRef> (ESM y CJS), sin tocar la útil',
+            [V30.leerXmlCeeV30(conArea).superficieCalculo, V30cjs.leerXmlCeeV30(conArea).superficieCalculo, V30.leerXmlCeeV30(conArea).superficieUtil], [45.5, 45.5, 100]);
+        eq('y la superficie de los lectores es ESA', [
+            parser.leerDatosIrpfDeTexto(conArea).superficieHabitable,
+            parser.parseEpnrFromXml(conArea).superficieHabitable,
+            radiografiaXml(conArea).geometria.superficie_habitable,
+            HAY_DOM ? parser.parseCeeXml(conArea).superficieHabitable : 45.5,
+        ], [45.5, 45.5, 45.5, 45.5]);
+        eq('también con el .xml en MAYÚSCULAS (como en la BD)', parser.parseEpnrFromXml(comoEnBd(conArea)).superficieHabitable, 45.5);
+    }
     for (const [nombre, f] of [
         ['leerCalificacionesDeTexto', parser.leerCalificacionesDeTexto], ['leerDatosIrpfDeTexto', parser.leerDatosIrpfDeTexto],
         ['parseEpnrFromXml', parser.parseEpnrFromXml], ['parseEmisionesTotalesFromXml', parser.parseEmisionesTotalesFromXml],

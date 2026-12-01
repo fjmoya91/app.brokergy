@@ -163,6 +163,17 @@ casan por nombre, superficie y U.
 que devuelven los seis lectores con los 462 certificados reales y falla si cambia un byte. En el
 repo va la huella, nunca los certificados.
 
+**REGLA — la superficie del v3.0 es `<DatosBalance><AreaRef>`, la de los kWh/m², nunca la
+`<SuperficieUtil>` del RD 390/2021** (2026-11-16, 26RES060_289). El v3.0 escribe DOS: la útil
+administrativa (en el PDF, «Superficie útil (RD 390/2021)») y la de cálculo («Superficie para el
+cálculo de indicadores»). Casi siempre coinciden, pero en el CEE que aportó el cliente del 289 eran
+**235,32 frente a 106,78**: la demanda (170,79 kWh/m²) va sobre 106,78, y con la útil el ahorro
+salía más del doble. `leerXmlCeeV30` da las dos (`superficieUtil`, `superficieCalculo`) y todos los
+lectores devuelven la de cálculo como `superficieHabitable` (`superficieCalculoV30`); sin
+`<AreaRef>`, la útil. Medido ese día sobre todos los `.xml` v3.0 de expedientes en la BD (~170
+fases): solo el 289 difería, así que no se movió ningún otro. El OCR del PDF lee la misma fila
+(`ceeOcrService`, mismo día). Prueba: el bloque «AreaRef» de `test_xml_cee_v30.mjs`.
+
 **REGLA — un `<Generador>` con `<EsFicticio/>` NO existe**: es el de sustitución que pone CE3X
 3.1 cuando la vivienda no tiene ese servicio (lo normal, una refrigeración que no hay). No se
 cuenta: la 2.3 no los escribía, y contarlo declararía un equipo que no está instalado.

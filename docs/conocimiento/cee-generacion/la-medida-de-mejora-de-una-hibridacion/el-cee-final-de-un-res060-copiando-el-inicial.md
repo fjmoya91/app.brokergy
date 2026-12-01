@@ -78,7 +78,8 @@ Con depósito en el inicial nada cambia (26RES060_196: sus 100 l pasan al termo)
 ACS **11,00**, calefacción 175,36, refrigeración 10,35 y 251 m², igual que el inicial; A (10,63) /
 B (62,78). ⚠️ El aviso de la ficha («… y depósito de 100 l») sigue saliendo, porque la ficha no
 conoce el fichero; el del motor, justo debajo, dice que sale sin él.
-**Tras generar, se mira en el XML del final `<SuperficieUtil>` y `<Demanda>` contra el inicial.**
+**Tras generar, se mira en el XML del final la superficie (`<AreaRef>`, la de los kWh/m²; la
+`<SuperficieUtil>` del RD 390 puede ser otra) y `<Demanda>` contra el inicial.**
 
 **REGLA — sobre el inicial de la 2.3 se hace el final de la 3.2 SIN cambiar nada de la envolvente:
 solo las instalaciones** (usuario, 20/10/2026, 26RES060_186: «se debe trabajar sobre el 2.3 y que no
