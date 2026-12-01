@@ -167,5 +167,24 @@ ok(notaIrpfBono({ opciones: [{ fin: part(0) }] }) === null, 'bono 0: sin nota');
     ok(!/En cifras/.test(lineaFactorCorreccion({ actual: 2015, fc: 5318 })), 'sin precios: el mensaje de siempre');
 }
 
+// La FM como cifra PRINCIPAL (Fran, 01/12/2026, OP381).
+{
+    const { fmEsPrincipal } = await import('../../frontend/src/features/calculator/logic/fmPropuesta.js');
+    const op = (x = {}) => ({ clave: 'aero', actual: 2015, fm: 5318, sinAcs: false, estimada: false, vulnerable: false, ...x });
+    const fm = (...o) => ({ procede: o.length > 0, opciones: o, principal: o[0] });
+    ok(fmEsPrincipal(fm(op()))?.fm === 5318, 'principal: una opción que cumple → la FM');
+    ok(fmEsPrincipal(fm(op({ sinAcs: true }))) === null, 'principal: sin ACS → la vigente');
+    ok(fmEsPrincipal(fm(op({ estimada: true }))) === null, 'principal: cifra estimada → la vigente');
+    ok(fmEsPrincipal(fm(op({ vulnerable: true }))) === null, 'principal: vulnerable sin acreditar → la vigente');
+    ok(fmEsPrincipal(fm(op(), op({ clave: 'reforma' }))) === null, 'principal: dos opciones → la vigente');
+    ok(fmEsPrincipal(fm(op()), { via_principal: 'vigente' }) === null, 'principal: forzada a vigente');
+    ok(fmEsPrincipal(fm(op({ sinAcs: true })), { via_principal: 'fm' })?.fm === 5318, 'principal: forzada a FM');
+    const t = textosHojaFm(fm(op()), { principal: true });
+    ok(/La cifra de esta propuesta/.test(t.tarjetaFm.b) && /Si no entra/.test(t.tarjetaActual.b), 'hoja 2: las tarjetas dicen cuál es la cifra');
+    ok(/va por la vía actual: 2\.015 €/.test(t.linea(op())), 'portada: la vigente en pequeño bajo la FM');
+    const m = lineaFactorCorreccion({ actual: 2015, fc: 5318, principal: true });
+    ok(/Por qué tu bono es de 5\.318 €/.test(m) && /cobras \*2\.015 €\*\. No se suman/.test(m) && !/importe firme/.test(m), 'mensaje FM principal: por qué y la otra cifra');
+}
+
 console.log(fallos ? `\n${fallos} fallo(s)` : '\n✓ todo correcto');
 process.exit(fallos ? 1 : 0);

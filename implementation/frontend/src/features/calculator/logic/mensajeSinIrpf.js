@@ -47,11 +47,13 @@ export function propuestaSinIrpf(irpfs = []) {
  * @param {string} o.hib             Párrafo de la hibridación ('' si no hay), con sus saltos.
  * @param {string} o.enlaceDebajo    La línea que avisa del enlace.
  * @param {boolean} o.terciario      Edificio del sector terciario (no «vivienda»).
+ * @param {number}  o.vigente        Si la cifra es la del FACTOR MULTIPLICADOR (la principal,
+ *                                   `fmEsPrincipal`): el bono de la vía actual, que va debajo.
  */
 export function mensajeSinIrpf({
     b2b = false, caso = 'aero', saludo = '¡Hola!', apertura = 'Tal y como acordamos, te adjunto',
     numero = '', cliente = 'el cliente', bono = 0, bonoAero = 0, bonoReforma = 0,
-    conCee = 0, ceeNuevo = 0, hib = '', enlaceDebajo = '', terciario = false,
+    conCee = 0, ceeNuevo = 0, hib = '', enlaceDebajo = '', terciario = false, vigente = 0,
 } = {}) {
     const inmueble = terciario ? 'el edificio' : 'la vivienda';
     const que = caso === 'reforma' ? 'la reforma energética' : 'la instalación de aerotermia';
@@ -80,6 +82,8 @@ export function mensajeSinIrpf({
             `Con el ahorro de energía que se certifica tras la obra, ${b2b ? 'el cliente podría obtener' : 'podrías obtener'} esta ayuda, gestionada por BROKERGY:`,
             '',
             `💰 *BONO ENERGÉTICO CAE: ${fmt(bono)} €*`,
+            // La cifra es la del FM (Fran, 01/12/2026, OP381): de dónde sale y la otra, en pequeño.
+            ...(vigente > 0 ? [`_Por la vía del factor multiplicador, que se pide desde el 15 de enero de 2027 (te lo explico en el último mensaje). Si no entrase en el cupo, serían ${fmt(vigente)} € por la vía actual: no se suman._`] : []),
         ].join('\n');
     }
 

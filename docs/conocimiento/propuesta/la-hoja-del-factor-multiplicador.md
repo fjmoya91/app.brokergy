@@ -216,3 +216,32 @@ tarjetas de requisitos se estiraban a la más alta de su fila y dejaban 1 px. Po
 que se rellenan solas (`column-count`).
 
 Pruebas: `node implementation/backend/scripts/test_fm_propuesta.mjs`.
+
+### La FM como cifra PRINCIPAL (2026-12-01)
+
+Fran, con 26RES060_OP381: si con lo aportado (el ACS por la aerotermia, la inercia del fabricante…) la obra
+cumple la ficha FM, la cifra principal de la propuesta es la del FM y la vigente va en pequeño; si falta
+algo, la vigente es la principal y el FM queda como «podría llegar a» (lo de siempre). Y luego, al
+reenviarla: «se le da el valor con FM al cliente».
+
+**REGLA — la decide `fmEsPrincipal(fm, inputs)`** ([logic/fmPropuesta.js](implementation/frontend/src/features/calculator/logic/fmPropuesta.js)):
+- SÍ con UNA sola opción que sube por FM, el ACS por la bomba (`sinAcs` falso), una cifra que no es
+  estimación (RES080_FM sin sus CEE simulados) y que no depende de acreditar el consumidor vulnerable.
+- NO con dos opciones (aerotermia y reforma): la portada compara las dos con la vigente.
+- `inputs.via_principal` = `fm` | `vigente` la fuerza; sin valor, automática. La pantalla para elegirla
+  es de la fase 2 del rediseño de la oportunidad.
+
+Qué cambia con la FM principal:
+- **Portada**: la cifra grande es la FM, rotulada «· vía factor multiplicador» y «se pide desde el
+  15/01/2027». La tabla usa los financieros FM (`financialsRes060FC` / `financialsRes080FM`): el bono, el
+  IRPF del cobro y, con «Precio CAE y ahorro», su ahorro y su €/MWh. Debajo, en pequeño: «Por la vía del
+  factor multiplicador: se pide del 15/01/2027 al 31/12/2027, por orden y con cupo. Si no entra o falla
+  algún requisito, va por la vía actual: X € (no se suman)», con el ahorro y el precio de la vigente.
+- **Hoja 2**: las mismas dos tarjetas, pero la FM dice «La cifra de esta propuesta» y la vigente «Si no
+  entra en el cupo o falla algún requisito: se cobra esta cifra. No se suman». «¿Por qué vía vamos?»
+  dice que la obra cumple y que, si prefiere cobrar antes, se presenta ya por la vigente.
+- **WhatsApp**: el bono del texto es el FM, con una línea en cursiva (desde el 15/01/2027; si no entrase
+  en el cupo, la vigente; no se suman). El mensaje aparte del FM ya no dice «podría ser mayor», sino «Por
+  qué tu bono es de X €», las fechas de presentación (15/01 – 31/12/2027) y «si no entra… cobras Y €».
+
+Medido en OP381 (RES060, Madridejos): portada con 161 px de margen y hoja 2 con 25 px.

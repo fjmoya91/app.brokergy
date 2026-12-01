@@ -48,6 +48,8 @@ paths:
 
 251. **El PRECIO CAE y el AHORRO estimado se imprimen bajo el bono solo con el interruptor «Precio CAE y ahorro», y siempre como «estimados»** (2026-12-01, Fran, 26RES060_OP381). `inputs.mostrarPrecioCae` (solo el equipo interno lo ve, en «Datos económicos»): bajo «Bono Energético CAE» de la tabla, «Ahorro estimado: X MWh · precio ofertado: Y €/MWh (estimados)», «+ IVA» si el titular lleva IVA. Con el FM en la propuesta, lo mismo de la vía FM con SUS financieros (`financialsRes060FC`/`financialsRes080FM`): en la portada, en las tarjetas de la hoja 2 y en el mensaje aparte del FM (`precioCae` de `logic/avisoFc.js`). Son los MISMOS `savingsMwh` y `finalPriceClient` de los que sale el bono, y no se escribe como multiplicación (el MWh va a dos decimales). Por script: `alta_oportunidad.js recalcular <OP> --propuesta precio-cae=si` (y `irpf`, `dto-certificados`, `fm`, `ocultar-obra`, `comision`), `--precio-fm N` y `--cee-cliente si|no`, en seco y con `--escribir`. Tras tocarlo: `test_cifras_propuesta.mjs`, `test_fm_propuesta.mjs`, `test_alta_oportunidad.js` y medir la portada y la hoja 2. Ver "El precio CAE y el ahorro estimado, bajo el bono de la propuesta".
 
+252. **Si la obra ya cumple el FACTOR MULTIPLICADOR, la cifra PRINCIPAL de la propuesta es la del FM y la vigente va en pequeño** (2026-12-01, Fran, 26RES060_OP381: «si con lo aportado se cumple, la cifra principal es la FM»; «se le da el valor con FM al cliente»). Lo decide `fmEsPrincipal` de [logic/fmPropuesta.js](implementation/frontend/src/features/calculator/logic/fmPropuesta.js): UNA sola opción que sube por FM, con el ACS por la bomba (`sinAcs` falso), cifra no estimada y sin depender del vulnerable; si no, la vigente como siempre (regla 203). `inputs.via_principal` = `fm` | `vigente` la fuerza. Con la FM principal: la portada (cifra grande «· vía factor multiplicador · se pide desde el 15/01/2027», fila del bono con sus financieros `financialsRes060FC`/`financialsRes080FM` y, debajo, «si no entra o falla algún requisito, va por la vía actual: X € (no se suman)»), las tarjetas de la hoja 2 («La cifra de esta propuesta» / «Si no entra en el cupo»), el texto del WhatsApp (bono FM y la vigente en cursiva) y el mensaje aparte («Por qué tu bono es de…», `lineaFactorCorreccion({ principal })`). Nunca se suman (regla 155). Solo si el FM va en la propuesta («Factor M.», 203.b). Tras tocarlo: `test_fm_propuesta.mjs`, `test_mensaje_sin_irpf.mjs` y medir portada y hoja 2. Ver "La hoja del FACTOR MULTIPLICADOR en la propuesta".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
@@ -57,7 +59,7 @@ paths:
 - `docs/conocimiento/propuesta/enviada-con-cualquier-envio-y-a-quien-le-ha-llegado.md` — ENVIADA con cualquier envío, y la lista dice A QUIÉN le ha llegado (2026-10-14) · 2,7 KB
 - `docs/conocimiento/propuesta/hibridacion-caldera-retirada-o-mantenida.md` — Hibridación: la propuesta enseña el bono RETIRANDO y MANTENIENDO la caldera (2026-10-01) · 5,4 KB
 - `docs/conocimiento/propuesta/la-colaboracion-y-el-coste-de-los-servicios.md` — La colaboración se ve en la portada, y el coste de los servicios es UNO (2026-10-22) · 4,2 KB
-- `docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md` — La hoja del FACTOR MULTIPLICADOR en la propuesta (2026-11-09) · 15,1 KB
+- `docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md` — La hoja del FACTOR MULTIPLICADOR en la propuesta (2026-11-09) · 17,3 KB
 - `docs/conocimiento/propuesta/la-propuesta-al-titular-aunque-los-avisos-vayan-al-instalador.md` — La propuesta al TITULAR, aunque sus avisos vayan al instalador (2026-10-10) · 2,4 KB
 - `docs/conocimiento/propuesta/mensaje-de-envio-sin-irpf-empresa.md` — El mensaje de envío sin IRPF: empresa y terciario, escueto (2026-11-10) · 2,6 KB
 - `docs/conocimiento/propuesta/precio-cae-y-ahorro-estimado-en-el-pdf.md` — El precio CAE y el ahorro estimado, bajo el bono de la propuesta (2026-12-01) · 3,7 KB
@@ -114,6 +116,7 @@ en el ÚLTIMO mensaje, aparte**
   - **REGLA — manda el conmutador del equipo; sin tocar, lo que declaró el cliente al aceptar.**
   - **REGLA — la cifra con el × 1,5 dice lo que hay que ACREDITAR y lo que saldría sin acreditarlo.**
   - **REGLA — el expediente lo hereda.**
+  - **REGLA — la decide `fmEsPrincipal(fm, inputs)`**
 - `docs/conocimiento/propuesta/la-propuesta-al-titular-aunque-los-avisos-vayan-al-instalador.md`
   - **REGLA — con los avisos desviados, el titular es una fila más: `TITULAR`.**
   - **REGLA — si la oportunidad viene de un colaborador, al titular se le escribe «En

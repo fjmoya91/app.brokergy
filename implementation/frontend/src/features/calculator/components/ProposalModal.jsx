@@ -12,7 +12,7 @@ import { lecturaAPresupuesto, HUECOS_PRESUPUESTO, CAMPOS_PRESUPUESTO, huecoDe, h
 // procede ofrecerlo y redacta el párrafo. Fuente única — ver `logic/avisoFc.js`.
 import { estadoFc, lineaFactorCorreccion, precioCae } from '../logic/avisoFc';
 // La hoja del FACTOR MULTIPLICADOR (hoja 2): las dos cifras, calendario, requisitos.
-import { fmPropuesta, textosHojaFm, acsFaltaParaFm, NOTA_ACS_SIN_FM, lineaAcsSinFm } from '../logic/fmPropuesta';
+import { fmPropuesta, textosHojaFm, acsFaltaParaFm, NOTA_ACS_SIN_FM, lineaAcsSinFm, fmEsPrincipal } from '../logic/fmPropuesta';
 import { notaIrpfBono } from '../logic/notaIrpfBono';
 // El consentimiento del IRPF de la vía del factor multiplicador (punto 12 de su
 // ficha): el MISMO texto que firma el cliente en el Convenio. Solo en los FM.
@@ -2359,9 +2359,20 @@ info@brokergy.es · 623 926 179`;
         const d = fmPropuesta(result, inputs);
         return d.procede ? d : null;
     }, [fcVisible, result, inputs]);
-    const hojaFm = useMemo(
-        () => (fmBase && includeFc ? { ...fmBase, txt: textosHojaFm(fmBase) } : null),
-        [fmBase, includeFc]);
+    // La cifra PRINCIPAL (Fran, 01/12/2026, OP381): la del FM si la obra ya cumple lo
+    // que pide su ficha (logic/fmPropuesta.js `fmEsPrincipal`); la vigente, en pequeño.
+    const hojaFm = useMemo(() => {
+        if (!(fmBase && includeFc)) return null;
+        const principalFm = fmEsPrincipal(fmBase, inputs);
+        return { ...fmBase, principalFm, txt: textosHojaFm(fmBase, { principal: !!principalFm }) };
+    }, [fmBase, includeFc, inputs]);
+    // Los financieros que se IMPRIMEN como cifra de la propuesta: los de la vía FM
+    // cuando es la principal, los vigentes si no. `clave`: 'aero' | 'reforma'.
+    const viaFmPrincipal = hojaFm?.principalFm?.clave || null;
+    const finPrincipal = useCallback((r, clave) => {
+        if (clave === 'reforma') return viaFmPrincipal === 'reforma' && r?.financialsRes080FM ? r.financialsRes080FM : r?.financialsRes080;
+        return viaFmPrincipal === 'aero' && r?.financialsRes060FC ? r.financialsRes060FC : r?.financials;
+    }, [viaFmPrincipal]);
     // ¿Hay algo del FM que enseñar? Es lo que hace aparecer el botón «Factor M.».
     const fmOfrecible = fcVisible && !!(fmBase || fcInfo);
 
@@ -2372,8 +2383,8 @@ info@brokergy.es · 623 926 179`;
             : mode === 'CLIENTE' ? clienteInfo?.saludo : null;
         if (saludoEmpresa != null) targetName = saludoEmpresa;
         const f = result || {};
-        const fAero = cifrasPropuesta(f.financials) || {};
-        const fReforma = cifrasPropuesta(f.financialsRes080) || {};
+        const fAero = cifrasPropuesta(finPrincipal(f, 'aero')) || {};
+        const fReforma = cifrasPropuesta(finPrincipal(f, 'reforma')) || {};
         const isReforma = !!inputs?.isReforma;
         const isOnlyReforma = isReforma && inputs?.comparativaReforma === false;
         const isBoth = isReforma && inputs?.comparativaReforma !== false;
@@ -2419,6 +2430,7 @@ info@brokergy.es · 623 926 179`;
                 hib,
                 enlaceDebajo,
                 terciario: String(inputs?.sector || '').trim().toLowerCase() === 'terciario',
+                vigente: viaFmPrincipal && !casoCee ? Math.round(cifrasPropuesta(viaFmPrincipal === 'reforma' ? f.financialsRes080 : f.financials)?.caeBonus || 0) : 0,
             });
         }
 
@@ -2468,7 +2480,7 @@ info@brokergy.es · 623 926 179`;
                 return `${saludo}\n\n${apertura} la simulación de las ayudas para tu expediente (Nº ${displayId}), presentando las siguientes opciones para tu caso:\n\n🔹 *A modo resumen:*\n\n*Opción 1:* Instalando el sistema de aerotermia, podrías obtener una ayuda de *${formatNumber(Math.round(fAero.caeBonus || 0))} €* gracias al Bono Energético BROKERGY.\n\nAdemás, si eres propietario y tienes retenciones, puedes acogerte a las deducciones en el IRPF siempre que estén vigentes. El importe estimado de estas sería de *${formatNumber(Math.round(fAero.irpfDeduction || 0))} €*. (Nosotros dejaremos toda la parte técnica preparada para que las puedas solicitar).${hib}\n\n💡 *Resumen total de las ayudas:* Podrías obtener hasta *${formatNumber(Math.round(fAero.totalAyuda || 0))} €* combinando ambas opciones.\n\nEn caso de conformidad, los siguientes pasos serían:\n\n• Aceptar el presupuesto al instalador (si no lo has aceptado ya)\n• Aceptar la propuesta que te adjuntamos en PDF.\n\n${enlaceDebajo}\n\nQuedo a tu disposición para cualquier duda o aclaración.\n\nUn saludo, Fran Moya\n\nBROKERGY — Especialistas en Eficiencia Energética\n\n\ninfo@brokergy.es · 623 926 179`;
             }
         }
-    }, [inputs, result, displayId, ceeComparison, cobrand, clienteInfo, opHibrida]);
+    }, [inputs, result, displayId, ceeComparison, cobrand, clienteInfo, opHibrida, finPrincipal, viaFmPrincipal]);
 
     /**
      * El SEGUNDO mensaje: el enlace para aceptar la propuesta, solo. Por
@@ -2606,6 +2618,8 @@ info@brokergy.es · 623 926 179`;
                 // El PDF lleva su hoja 2 siempre que procede (logic/fmPropuesta.js).
                 hoja: !!hojaFm,
                 tuteo: tuteoFm,
+                // La FM es la cifra de la propuesta: el aviso explica por qué, no «podría ser mayor».
+                principal: !!viaFmPrincipal,
                 // «Precio CAE y ahorro» (regla 251): el ahorro y el €/MWh de las dos vías.
                 precios: cierto(inputs?.mostrarPrecioCae) ? (() => {
                     const r080 = String(fcInfo.ficha || '').startsWith('RES080');
@@ -2618,7 +2632,7 @@ info@brokergy.es · 623 926 179`;
         }
         partes.push(lineaConsentimientoFm({ tuteo: tuteoFm, trasAviso: avisoFm }));
         return partes.join('\n\n');
-    }, [fcInfo, fcVisible, inputs, result, includeFc, hojaFm]);
+    }, [fcInfo, fcVisible, inputs, result, includeFc, hojaFm, viaFmPrincipal]);
 
     // El aviso de BIOMASA no va dentro del texto largo: sale como ÚLTIMO mensaje
     // (WhatsApp: burbuja aparte tras el enlace; email: al final del cuerpo), para
@@ -2872,7 +2886,7 @@ info@brokergy.es · 623 926 179`;
     };
     const buildPropSummaryData = (mode) => {
         const f = result || {};
-        const fAero = cifrasPropuesta(f.financials) || {};
+        const fAero = cifrasPropuesta(finPrincipal(f, 'aero')) || {};
         const f80 = cifrasPropuesta(f.financialsRes080) || {};
         const isReforma = !!inputs?.isReforma;
         const isOnlyReforma = isReforma && inputs?.comparativaReforma === false;
@@ -2967,7 +2981,7 @@ info@brokergy.es · 623 926 179`;
     };
 
     // Las cifras IMPRESAS: cada total es la suma de lo que se ve (cifrasPropuesta.js).
-    const f = cifrasPropuesta(result.financials);
+    const f = cifrasPropuesta(finPrincipal(result, 'aero'));
     const discountCerts = result.discountCertificates || false;
     const date = new Date();
     const formattedDate = date.toLocaleDateString('es-ES');
@@ -2978,7 +2992,7 @@ info@brokergy.es · 623 926 179`;
 
     const totalPages = 4 + attachments.reduce((acc, a) => acc + (a.file?.data?.length || 0), 0);
 
-    const f80 = cifrasPropuesta(result.financialsRes080);
+    const f80 = cifrasPropuesta(finPrincipal(result, 'reforma'));
     const isReforma = !!inputs?.isReforma;
     const isBoth = isReforma && inputs?.comparativaReforma !== false;
     const isOnlyReforma = isReforma && inputs?.comparativaReforma === false;
@@ -3058,6 +3072,8 @@ info@brokergy.es · 623 926 179`;
     // aparezcan los precios al que se le paga»): sus financieros, no los de la vigente.
     const finFm = (clave) => (clave === 'reforma' ? result?.financialsRes080FM : result?.financialsRes060FC);
     const finVig = (clave) => (clave === 'reforma' ? result?.financialsRes080 : result?.financials);
+    // La vía que va en PEQUEÑO bajo el bono: la FM, o la vigente si la FM es la principal.
+    const viaOtra = (clave) => (viaFmPrincipal === clave ? finVig(clave) : finFm(clave));
     const precioCorto = (fin) => {
         const p = mostrarPrecioCae ? precioCae(fin) : null;
         return p ? `${p.mwh} a ${p.precio} (estimados)` : null;
@@ -3097,9 +3113,9 @@ info@brokergy.es · 623 926 179`;
                 <div className={`prop-card prop-hero${conIrpf ? '' : ' uno'}`}>
                     <div className="f"></div>
                     <div className="prop-hero-a">
-                        <div className="prop-eyebrow">Bono Energético CAE</div>
+                        <div className="prop-eyebrow">Bono Energético CAE{viaFmPrincipal ? ' · vía factor multiplicador' : ''}</div>
                         <div className="prop-importe">{formatNumber(fin.caeBonus)}<small>€</small></div>
-                        <div className="prop-hero-n">Ayuda estimada para su actuación</div>
+                        <div className="prop-hero-n">{viaFmPrincipal ? 'Ayuda estimada para su actuación · se pide desde el 15/01/2027' : 'Ayuda estimada para su actuación'}</div>
                     </div>
                     {conIrpf && (
                         <div className="prop-hero-b">
@@ -3123,7 +3139,7 @@ info@brokergy.es · 623 926 179`;
             <div className="prop-card prop-hero">
                 <div className="f"></div>
                 <div className="prop-hero-a">
-                    <div className="prop-eyebrow">Ayuda total estimada</div>
+                    <div className="prop-eyebrow">Ayuda total estimada{viaFmPrincipal ? ' · vía factor multiplicador' : ''}</div>
                     <div className="prop-importe">{formatNumber(fin.totalBeneficioFiscal || fin.totalAyuda)}<small>€</small></div>
                     {/* Con impuestos por el cobro del CAE, la ayuda total suma el CAE
                         NETO: el desglose tiene que sumar lo mismo que la cifra. */}
@@ -3364,7 +3380,7 @@ info@brokergy.es · 623 926 179`;
         const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">${FUENTES_PROPUESTA}<style>${baseCss} body{margin:0;padding:0;background:#e5e7eb;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;font-family:'Inter',sans-serif;}*{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}.web-document-container{width:100%;min-height:1123px;background:white;margin:0;}@media screen{.web-document-container{max-width:794px;margin:40px auto;box-shadow:0 20px 25px -5px rgba(0,0,0,.1);border-radius:8px;overflow:hidden;}}@media print{body{background:white;display:block;}.web-document-container{margin:0;max-width:100%;width:100%;border-radius:0;}}</style></head><body><div class="web-document-container"><div class="prop-wrapper-inner">${element.innerHTML}</div></div></body></html>`;
 
         const f = result || {};
-        const fAero = cifrasPropuesta(f.financials) || {};
+        const fAero = cifrasPropuesta(finPrincipal(f, 'aero')) || {};
         const f80 = cifrasPropuesta(f.financialsRes080) || {};
         const isReforma = !!inputs?.isReforma;
         const isOnlyReforma = isReforma && inputs?.comparativaReforma === false;
@@ -3929,7 +3945,7 @@ info@brokergy.es · 623 926 179`;
                                                         {!hideBudget && f.presupuestoFotovoltaica > 0 && (
                                                             <div className="prop-ftr"><span className="prop-fl">Instalación fotovoltaica {ivaSuffix(f)}</span><span className="prop-fv">{formatNumber(f.presupuestoFotovoltaica)} €</span></div>
                                                         )}
-                                                        <div className="prop-ftr"><span className="prop-fl">Bono Energético CAE <small>(Ingreso Bruto){astIrpf}</small> {ivaSuffixCae(f)}{ceeComparison && includeCeeComp && !inputs?.isReforma && (<><br /><small className="cee">Con tu CEE: {formatNumber(Math.round(ceeComparison.conCee.cae))} € · con un CEE nuevo BROKERGY: {formatNumber(Math.round(ceeComparison.ceeNuevo.cae))} € (tú eliges)</small></>)}{lineaHibrida && (<><br /><small className={lineaHibrida.tono === 'mas' ? 'mas' : 'menos'}>{lineaHibrida.texto}</small></>)}{lineaPrecioCae(f) && (<><br /><small className="cee">{lineaPrecioCae(f)}</small></>)}{fmAero && (<><br /><small className="mas">{hojaFm.txt.linea(fmAero)}</small></>)}{fmAero && precioCorto(finFm('aero')) && (<><br /><small className="mas">Por esa vía: ahorro de {precioCorto(finFm('aero'))}</small></>)}</span><span className="prop-fv grn">{hideBudget ? '' : '– '}{formatNumber(f.caeBonus)} €</span></div>
+                                                        <div className="prop-ftr"><span className="prop-fl">Bono Energético CAE <small>(Ingreso Bruto){astIrpf}{viaFmPrincipal === 'aero' ? ' · vía factor multiplicador' : ''}</small> {ivaSuffixCae(f)}{ceeComparison && includeCeeComp && !inputs?.isReforma && (<><br /><small className="cee">Con tu CEE: {formatNumber(Math.round(ceeComparison.conCee.cae))} € · con un CEE nuevo BROKERGY: {formatNumber(Math.round(ceeComparison.ceeNuevo.cae))} € (tú eliges)</small></>)}{lineaHibrida && (<><br /><small className={lineaHibrida.tono === 'mas' ? 'mas' : 'menos'}>{lineaHibrida.texto}</small></>)}{lineaPrecioCae(f) && (<><br /><small className="cee">{lineaPrecioCae(f)}</small></>)}{fmAero && (<><br /><small className="mas">{hojaFm.txt.linea(fmAero)}</small></>)}{fmAero && precioCorto(viaOtra('aero')) && (<><br /><small className="mas">Por esa vía: ahorro de {precioCorto(viaOtra('aero'))}</small></>)}</span><span className="prop-fv grn">{hideBudget ? '' : '– '}{formatNumber(f.caeBonus)} €</span></div>
 
                                                         {f.irpfCaeAmount > 0 && (
                                                             <div className="prop-ftr">
@@ -3999,7 +4015,7 @@ info@brokergy.es · 623 926 179`;
                                                         {!hideBudget && f80.presupuestoFotovoltaica > 0 && (
                                                             <div className="prop-ftr"><span className="prop-fl">Instalación fotovoltaica {ivaSuffix(f80)}</span><span className="prop-fv">{formatNumber(f80.presupuestoFotovoltaica)} €</span></div>
                                                         )}
-                                                        <div className="prop-ftr"><span className="prop-fl">Bono Energético CAE <small>(Ingreso Bruto){astIrpf}</small> {ivaSuffixCae(f80)}{ceeComparison && includeCeeComp && inputs?.isReforma && (<><br /><small className="cee">Con tu CEE: {formatNumber(Math.round(ceeComparison.conCee.cae))} € · con un CEE nuevo BROKERGY: {formatNumber(Math.round(ceeComparison.ceeNuevo.cae))} € (tú eliges)</small></>)}{lineaPrecioCae(f80) && (<><br /><small className="cee">{lineaPrecioCae(f80)}</small></>)}{fmReforma && (<><br /><small className="mas">{hojaFm.txt.linea(fmReforma)}</small></>)}{fmReforma && precioCorto(finFm('reforma')) && (<><br /><small className="mas">Por esa vía: ahorro de {precioCorto(finFm('reforma'))}</small></>)}</span><span className="prop-fv grn">{hideBudget ? '' : '– '}{formatNumber(f80.caeBonus)} €</span></div>
+                                                        <div className="prop-ftr"><span className="prop-fl">Bono Energético CAE <small>(Ingreso Bruto){astIrpf}{viaFmPrincipal === 'reforma' ? ' · vía factor multiplicador' : ''}</small> {ivaSuffixCae(f80)}{ceeComparison && includeCeeComp && inputs?.isReforma && (<><br /><small className="cee">Con tu CEE: {formatNumber(Math.round(ceeComparison.conCee.cae))} € · con un CEE nuevo BROKERGY: {formatNumber(Math.round(ceeComparison.ceeNuevo.cae))} € (tú eliges)</small></>)}{lineaPrecioCae(f80) && (<><br /><small className="cee">{lineaPrecioCae(f80)}</small></>)}{fmReforma && (<><br /><small className="mas">{hojaFm.txt.linea(fmReforma)}</small></>)}{fmReforma && precioCorto(viaOtra('reforma')) && (<><br /><small className="mas">Por esa vía: ahorro de {precioCorto(viaOtra('reforma'))}</small></>)}</span><span className="prop-fv grn">{hideBudget ? '' : '– '}{formatNumber(f80.caeBonus)} €</span></div>
 
                                                         {f80.irpfCaeAmount > 0 && (
                                                             <div className="prop-ftr">
