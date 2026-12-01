@@ -594,27 +594,32 @@ router.post('/aceptar/:id', uploadAceptacionAny, async (req, res) => {
             await supabase.from('oportunidades').update(updatePayload).eq('id_oportunidad', id);
         } else {
             // 3. Crear nuevo cliente solo si no existe por ID ni por DNI
+            // El `id_cliente` es un uuid y lo pone la BD, como en cualquier otra alta
+            // de cliente (routes/clientes.js). Hasta el 01/12/2026 aquí se inventaba
+            // 'CL' + 6 cifras: Postgres lo rechazaba, el error solo iba al log y la
+            // aceptación seguía SIN cliente ni expediente, perdiendo el DNI, el email
+            // y el IBAN que había tecleado (26RES060_OP45 Ignacio, OP11 Elpidio, OP184).
+            // Regla 253.
             console.log(`[Public] Creando nuevo cliente para DNI ${clienteData.dni}`);
-            const refNum = Math.floor(100000 + Math.random() * 900000);
             const { data: newCli, error: createErr } = await supabase.from('clientes')
-                .insert({
-                    id_cliente: 'CL' + refNum,
-                    ...clienteData
-                }).select().maybeSingle();
-                
-            if (!createErr && newCli) {
-                id_cliente = newCli.id_cliente;
-                
-                const updatePayload = { cliente_id: id_cliente };
-                if (!opp.referencia_cliente || opp.referencia_cliente.trim() === '') {
-                    updatePayload.referencia_cliente = formFields.nombre_razon_social + ' ' + (formFields.apellidos || '');
-                }
+                .insert(normalizeCliente(clienteData))
+                .select().maybeSingle();
 
-                // Vincular oportunidad
-                await supabase.from('oportunidades').update(updatePayload).eq('id_oportunidad', id);
-            } else {
-                console.error("[Public] Error creando nuevo cliente:", createErr?.message || 'Error desconocido');
+            if (createErr || !newCli) {
+                // Se para AQUÍ, antes de marcar la oportunidad como ACEPTADA: el cliente
+                // ve el aviso y puede reintentar con sus datos aún en la página.
+                console.error("[Public] Error creando nuevo cliente:", createErr?.message || 'sin fila devuelta');
+                return res.status(500).json({ error: 'No hemos podido guardar tus datos. Vuelve a intentarlo en unos minutos; si sigue fallando, escríbenos.' });
             }
+            id_cliente = newCli.id_cliente;
+
+            const updatePayload = { cliente_id: id_cliente };
+            if (!opp.referencia_cliente || opp.referencia_cliente.trim() === '') {
+                updatePayload.referencia_cliente = formFields.nombre_razon_social + ' ' + (formFields.apellidos || '');
+            }
+
+            // Vincular oportunidad
+            await supabase.from('oportunidades').update(updatePayload).eq('id_oportunidad', id);
         }
 
         // Si el partner de la oportunidad pide TODOS los avisos de sus clientes,
