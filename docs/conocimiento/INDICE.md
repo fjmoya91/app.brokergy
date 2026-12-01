@@ -32,7 +32,7 @@
 | `lotes` | Lotes y Sujeto Obligado — verificación, OCR de sus PDF, anexos MITECO, paquete ZIP, firmados, peticiones, factura | `.claude/rules/lotes.md` · 57,9 KB | 21 |
 | `oportunidades` | Oportunidades — estados, IDs, funnel, nueva simulación, aceptación y alta desde WhatsApp | `.claude/rules/oportunidades.md` · 39,3 KB | 13 |
 | `placas-catalogos` | Placas y catálogos — lectura de placas, nº de serie, aerotermia (EPREL, conjuntos), ventanas, fichas técnicas | `.claude/rules/placas-catalogos.md` · 33,8 KB | 11 |
-| `propuesta` | Propuesta — versiones, envío programado, presupuesto estimado/leído, portada, comisión y enlace de aceptación | `.claude/rules/propuesta.md` · 30,8 KB | 11 |
+| `propuesta` | Propuesta — versiones, envío programado, presupuesto estimado/leído, portada, comisión y enlace de aceptación | `.claude/rules/propuesta.md` · 32,0 KB | 12 |
 | `rite-app` | App RITE — rite.brokergy.es: la memoria RITE suelta de un instalador, rápida o extendida | `.claude/rules/rite-app.md` · 4,8 KB | 1 |
 | `seguimiento` | Seguimiento — parte diario, radar de bloques, enlaces de acción y envío en bloque | `.claude/rules/seguimiento.md` · 5,2 KB | 8 |
 | `transversal-backend` | Backend — lo que vale para CUALQUIER ruta o servicio | `.claude/rules/transversal-backend.md` · 14,6 KB | 4 |
@@ -342,6 +342,7 @@
 - **248** → `.claude/rules/envolvente-ce3x.md` — Regenerar el `.cex` no lo PISA: cada uno es una VERSIÓN numerada y se dice qué cambió
 - **249** → `.claude/rules/documentos.md` — En un expediente FM, lo que pide la ficha va en los documentos que ya se firman: el punto 13 (D/E) en el Con…
 - **250** → `.claude/rules/documentos.md` — La inercia del CIFO FM se certifica con el mínimo de agua del FABRICANTE, ACREDITADO en el catálogo; sin él,…
+- **251** → `.claude/rules/propuesta.md` — El PRECIO CAE y el AHORRO estimado se imprimen bajo el bono solo con el interruptor «Precio CAE y ahorro», y…
 
 ## Documentos por área
 
@@ -738,6 +739,7 @@
 - `docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md` — La hoja del FACTOR MULTIPLICADOR en la propuesta (2026-11-09)
 - `docs/conocimiento/propuesta/la-propuesta-al-titular-aunque-los-avisos-vayan-al-instalador.md` — La propuesta al TITULAR, aunque sus avisos vayan al instalador (2026-10-10)
 - `docs/conocimiento/propuesta/mensaje-de-envio-sin-irpf-empresa.md` — El mensaje de envío sin IRPF: empresa y terciario, escueto (2026-11-10)
+- `docs/conocimiento/propuesta/precio-cae-y-ahorro-estimado-en-el-pdf.md` — El precio CAE y el ahorro estimado, bajo el bono de la propuesta (2026-12-01)
 - `docs/conocimiento/propuesta/presupuesto-estimado-la-propuesta-lo-dice-y-dice-a-que-afecta.md` — Presupuesto ESTIMADO — la propuesta lo dice, y dice a qué afecta (2026-09-03)
 - `docs/conocimiento/propuesta/programar-el-envio-de-una-propuesta.md` — PROGRAMAR el envío de una propuesta (2026-09-19)
 - `docs/conocimiento/propuesta/versiones-de-la-propuesta.md` — Versiones de la PROPUESTA (2026-08-25)

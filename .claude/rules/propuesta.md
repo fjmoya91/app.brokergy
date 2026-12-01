@@ -46,6 +46,8 @@ paths:
 
 203.b **El FM de la propuesta se APAGA antes de enviar, con UN interruptor, y queda guardado en la oportunidad** (2026-11-11, Fran, 26RES060_OP377: «hay casos en los que de momento no quiera decirlo […] debe ser un botón previo»). Antes el conmutador del popup de envío solo quitaba el mensaje aparte y el PDF salía siempre con la línea del bono y la hoja 2: a la OP377 le llegó así. Ahora es el botón **«Factor M.» / «Sin factor M.»** de la barra de la vista previa (junto a «Opción CEE»; solo el equipo interno y solo si hay FM que ofrecer), y el del popup es el MISMO estado. Apagado, la propuesta **no dice nada** del multiplicador: ni la línea de la fila del bono, ni la hoja 2 (las demás vuelven a su número), ni el mensaje aparte; no cambia ninguna cifra ni la vía. Se guarda en **`inputs.fm_en_propuesta`** (`false` = sin FM; sin valor = con FM) por su ruta `POST /api/oportunidades/:id/fm-en-propuesta` (`staffOnly`, RPC `oportunidad_merge_inputs`, línea en el historial), y el guardado de la calculadora **no lo pisa** (`conservarFmEnPropuesta`: manda el de la BD; una simulación sin guardar lo lleva en sus inputs). **Con la vía FM elegida (`ruta_fm`) no se apaga** (409 en la ruta, aviso en el botón). Tras tocarlo: `test_fm_propuesta.mjs` y abrir la propuesta de una RES060 con FM (con y sin). Ver "La hoja del FACTOR MULTIPLICADOR en la propuesta".
 
+251. **El PRECIO CAE y el AHORRO estimado se imprimen bajo el bono solo con el interruptor «Precio CAE y ahorro», y siempre como «estimados»** (2026-12-01, Fran, 26RES060_OP381). `inputs.mostrarPrecioCae` (solo el equipo interno lo ve, en «Datos económicos»): bajo «Bono Energético CAE» de la tabla, «Ahorro estimado: X MWh · precio ofertado: Y €/MWh (estimados)», «+ IVA» si el titular lleva IVA. Son los MISMOS `savingsMwh` y `finalPriceClient` de los que sale el bono, y no se escribe como multiplicación (el MWh va a dos decimales). Por script: `alta_oportunidad.js recalcular <OP> --propuesta precio-cae=si` (y `irpf`, `dto-certificados`, `fm`, `ocultar-obra`, `comision`), `--precio-fm N` y `--cee-cliente si|no`, en seco y con `--escribir`. Tras tocarlo: `test_cifras_propuesta.mjs`, `test_alta_oportunidad.js` y medir la portada. Ver "El precio CAE y el ahorro estimado, bajo el bono de la propuesta".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
@@ -58,6 +60,7 @@ paths:
 - `docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md` — La hoja del FACTOR MULTIPLICADOR en la propuesta (2026-11-09) · 15,1 KB
 - `docs/conocimiento/propuesta/la-propuesta-al-titular-aunque-los-avisos-vayan-al-instalador.md` — La propuesta al TITULAR, aunque sus avisos vayan al instalador (2026-10-10) · 2,4 KB
 - `docs/conocimiento/propuesta/mensaje-de-envio-sin-irpf-empresa.md` — El mensaje de envío sin IRPF: empresa y terciario, escueto (2026-11-10) · 2,6 KB
+- `docs/conocimiento/propuesta/precio-cae-y-ahorro-estimado-en-el-pdf.md` — El precio CAE y el ahorro estimado, bajo el bono de la propuesta (2026-12-01) · 2,9 KB
 - `docs/conocimiento/propuesta/presupuesto-estimado-la-propuesta-lo-dice-y-dice-a-que-afecta.md` — Presupuesto ESTIMADO — la propuesta lo dice, y dice a qué afecta (2026-09-03) · 9,4 KB
 - `docs/conocimiento/propuesta/programar-el-envio-de-una-propuesta.md` — PROGRAMAR el envío de una propuesta (2026-09-19) · 4,9 KB
 - `docs/conocimiento/propuesta/versiones-de-la-propuesta.md` — Versiones de la PROPUESTA (2026-08-25) · 8,2 KB
@@ -120,6 +123,8 @@ colaboración con {empresa}, te adjuntamos…»**
 los pasos.**
   - **REGLA — la ayuda va sola en su línea y entera en negrita**
   - **REGLA — a una EMPRESA se la saluda por su PERSONA, nunca por la razón social**
+- `docs/conocimiento/propuesta/precio-cae-y-ahorro-estimado-en-el-pdf.md`
+  - **REGLA — el ahorro y el precio que se imprimen son los MISMOS números de los que sale el bono**
 - `docs/conocimiento/propuesta/presupuesto-estimado-la-propuesta-lo-dice-y-dice-a-que-afecta.md`
   - **REGLA — el popup, no dos zonas de suelta abiertas.**
   - **REGLA — "no tengo" NO es saltarse el paso: es ELEGIR el estimado.**

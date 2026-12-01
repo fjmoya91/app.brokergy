@@ -17,6 +17,7 @@
 //   node scripts/alta_oportunidad.js aerotermia "<marca> <modelo>"
 //   node scripts/alta_oportunidad.js crear --plan plan.json [--escribir]
 //   node scripts/alta_oportunidad.js recalcular <26RES060_OP387> [--hibridacion si|no] [--metodo demanda|caldera] [--rendimiento <id>]
+//            [--cee-cliente si|no] [--precio-fm N] [--propuesta irpf=no,dto-certificados=si,precio-cae=si,fm=si,ocultar-obra=si,comision=no]
 //            [--potencia-caldera N] [--ruta-fm si|no] [--forzar] [--escribir]
 //   node scripts/alta_oportunidad.js obra <26RES080_OP52|26RES080_87>
 //   node scripts/alta_oportunidad.js documentar --op <nº> --plan docs.json [--escribir]
@@ -1388,7 +1389,7 @@ const SI_NO = (v, nombre) => {
  */
 async function recalcular() {
     const ref = POS[0];
-    if (!ref) throw new Error('Uso: recalcular <26RES060_OP387> [--hibridacion si|no] [--metodo demanda|caldera] [--potencia-caldera N] [--rendimiento <id>] [--ruta-fm si|no] [--escribir]');
+    if (!ref) throw new Error('Uso: recalcular <26RES060_OP387> [--hibridacion si|no] [--metodo demanda|caldera] [--potencia-caldera N] [--rendimiento <id>] [--ruta-fm si|no] [--cee-cliente si|no] [--precio-fm N] [--propuesta irpf=no,precio-cae=si,…] [--escribir]');
     const rendimientoId = opt('rendimiento') && opt('rendimiento') !== true ? String(opt('rendimiento')).trim() : null;
     const hibr = SI_NO(opt('hibridacion') === true ? 'si' : opt('hibridacion'), 'hibridacion');
     const rutaFm = SI_NO(opt('ruta-fm') === true ? 'si' : opt('ruta-fm'), 'ruta-fm');
@@ -1428,6 +1429,44 @@ async function recalcular() {
         nuevos.hibridacionMetodo = metodo;
     }
     if (pCaldera > 0) nuevos.potenciaCaldera = pCaldera;
+    // --cee-cliente si|no: calcular con la demanda y la superficie del CEE que aportó el
+    // cliente («Cálculo Real», `demandMode: 'manual'`, como el botón de la calculadora) o
+    // con la estimación. El CEE tiene que estar ya sembrado (`manualDemand`). 26RES060_OP381.
+    const ceeCliente = SI_NO(opt('cee-cliente') === true ? 'si' : opt('cee-cliente'), 'cee-cliente');
+    if (ceeCliente === true) {
+        if (!(Number(nuevos.manualDemand) > 0)) throw new Error('--cee-cliente si: la oportunidad no tiene la demanda de su CEE (manualDemand).');
+        nuevos.demandMode = 'manual';
+    } else if (ceeCliente === false) {
+        nuevos.demandMode = 'estimated';
+    }
+    // --precio-fm <€/MWh>: el precio CAE al cliente de la vía FM (casilla «CAE RES060_FM»,
+    // `caePriceClientFm`, regla 155); se sella como `cae_client_rate_fm` al guardar si difiere.
+    const precioFm = opt('precio-fm') && opt('precio-fm') !== true ? Number(String(opt('precio-fm')).replace(',', '.')) : null;
+    if (opt('precio-fm') && !(precioFm > 0)) throw new Error('--precio-fm: pasa los €/MWh (número).');
+    if (precioFm > 0) nuevos.caePriceClientFm = precioFm;
+    // --propuesta clave=si|no[,…]: los interruptores de «Datos económicos» y de la propuesta
+    // que cambian lo que se le enseña al cliente. Lista CERRADA (Fran, 01/12/2026, 26RES060_OP381).
+    const PROPUESTA = {
+        irpf: 'includeIrpf',                       // deducción del IRPF por la obra
+        'dto-certificados': 'discountCertificates', // gestión a 0 € (asumimos los certificados)
+        'precio-cae': 'mostrarPrecioCae',          // ahorro MWh y €/MWh, estimados (regla 251)
+        fm: 'fm_en_propuesta',                     // la hoja del factor multiplicador (botón «Factor M.»)
+        'ocultar-obra': 'hideBudget',              // solo la ayuda, sin coste de obra
+        comision: 'includeCommission',             // comisión del prescriptor (no: todo al cliente)
+    };
+    const ajustesProp = [];
+    const propOpt = opt('propuesta');
+    if (propOpt === true) throw new Error(`--propuesta clave=si|no[,…]: ${Object.keys(PROPUESTA).join(' | ')}.`);
+    if (propOpt) {
+        for (const par of String(propOpt).split(',').map(x => x.trim()).filter(Boolean)) {
+            const [k, v] = par.split('=').map(x => (x || '').trim());
+            if (!PROPUESTA[k]) throw new Error(`--propuesta ${k}: usa ${Object.keys(PROPUESTA).join(' | ')}.`);
+            const val = SI_NO(v || null, `propuesta ${k}`);
+            if (val === null) throw new Error(`--propuesta ${k}=si|no.`);
+            nuevos[PROPUESTA[k]] = val;
+            ajustesProp.push(`${k} ${val ? 'sí' : 'no'}`);
+        }
+    }
     // La FILA de la caldera, como el desplegable de la calculadora (boilerId +
     // boilerEff). Solo dentro del MISMO combustible: cambiar de combustible
     // mueve también el tipo de equipo y el precio del ahorro anual, y eso se hace
@@ -1457,6 +1496,9 @@ async function recalcular() {
     console.log(`Control:      lo guardado ${miles(a.savings?.savingsKwh || 0)} kWh · ${eur(a.financials?.caeBonus)} → recalculado igual ${miles(control?.savings?.savingsKwh || 0)} kWh · ${eur(control?.financials?.caeBonus)}`
         + (reproduce ? ' ✓' : `  ⚠ NO lo reproduce (Δ ${miles(difKwh)} kWh, ${eur(difEur)})`));
     console.log(`Ficha:        ${op.ficha || '—'} → ${ficha}`);
+    if (precioFm > 0) console.log(`Precio FM:    ${inputs.caePriceClientFm || inputs.caePriceClient || '—'} → ${precioFm} €/MWh · beneficio Brokergy FM ${eur(a.financialsRes060FC?.profitBrokergy)} → ${eur(result.financialsRes060FC?.profitBrokergy)} · vigente ${eur(result.financials?.profitBrokergy)}`);
+    if (ceeCliente !== null) console.log(`Demanda:      ${inputs.demandMode === 'manual' ? 'CEE del cliente' : 'estimada'} → ${ceeCliente ? `CEE del cliente (${nuevos.manualDemand} kWh/m² × ${nuevos.manualSuperficie || nuevos.superficie} m²)` : 'estimada'}`);
+    if (ajustesProp.length) console.log(`Propuesta:    ${ajustesProp.join(' · ')} · gestión ${eur(a.financials?.caeMaintenanceCost)} → ${eur(result.financials?.caeMaintenanceCost)}`);
     if (filaNueva) console.log(`Caldera:      ${filaAntes ? `${filaAntes.label} (η ${dosDec(filaAntes.value)})` : (inputs.boilerId || '—')} → ${filaNueva.label} (η ${dosDec(filaNueva.value)})`);
     console.log(`Ahorro:      ${miles(a.savings?.savingsKwh || 0)} → ${miles(result.savings?.savingsKwh || 0)} kWh/año`);
     console.log(`Bono CAE:     ${eur(a.financials?.caeBonus)} → ${eur(result.financials?.caeBonus)} · ayuda total ${eur(a.financials?.totalAyuda)} → ${eur(result.financials?.totalAyuda)}`);
@@ -1497,6 +1539,9 @@ async function recalcular() {
     if (metodo && hibr !== false) cambios.push(`cobertura por la ${metodo === 'caldera' ? 'potencia de la caldera' : 'demanda'}`);
     if (pCaldera > 0) cambios.push(`potencia de la caldera ${dosDec(pCaldera)} kW`);
     if (filaNueva) cambios.push(`caldera: ${filaNueva.label} (η ${dosDec(filaNueva.value)})`);
+    if (precioFm > 0) cambios.push(`precio CAE de la vía FM ${precioFm} €/MWh`);
+    if (ceeCliente !== null) cambios.push(ceeCliente ? 'calculada con el CEE del cliente' : 'calculada con la demanda estimada');
+    if (ajustesProp.length) cambios.push(`propuesta: ${ajustesProp.join(', ')}`);
     const texto = `🧮 Simulación recalculada por Claude, sin la app${cambios.length ? `: ${cambios.join(' · ')}` : ''}. `
         + `Ahorro ${miles(a.savings?.savingsKwh || 0)} → ${miles(result.savings?.savingsKwh || 0)} kWh/año · bono ${eur(a.financials?.caeBonus)} → ${eur(result.financials?.caeBonus)}`
         + (viaFm ? ` · vía FM ${viaFm.ficha}: ${dosDec(viaFm.mwh_fm)} MWh → ${eur(viaFm.eur_fm)} (${viaFm.elegible ? 'elegible' : 'no elegible'})` : '') + '.';

@@ -2964,7 +2964,26 @@ export function CalculatorForm({
                                             <div className="w-1 h-3 bg-lime-500 rounded-full"></div>
                                             <span className="text-[10px] font-black uppercase tracking-wider text-slate-400">Presupuesto y Configuración</span>
                                         </div>
-                                        <div className="flex items-center gap-4">
+                                        <div className="flex items-center gap-4 flex-wrap justify-end">
+                                            {/* Precio CAE y ahorro en la PROPUESTA (26RES060_OP381, 01/12/2026): bajo el
+                                                bono, «Ahorro estimado: X MWh · precio ofertado: Y €/MWh (estimados)».
+                                                Solo el equipo interno. Ver regla 251 de propuesta. */}
+                                            {!esPartner && (
+                                            <label className="flex items-center gap-2 cursor-pointer group" title="Imprime en la propuesta, bajo el bono, el ahorro estimado en MWh y el precio ofertado por MWh, siempre como estimados.">
+                                                <span className={`text-[10px] font-bold uppercase tracking-wider transition-colors ${inputs.mostrarPrecioCae ? 'text-orange-400' : 'text-slate-500'}`}>
+                                                    Precio CAE y ahorro
+                                                </span>
+                                                <div className="relative flex items-center">
+                                                    <input
+                                                        type="checkbox"
+                                                        className="peer sr-only"
+                                                        checked={inputs.mostrarPrecioCae === true || inputs.mostrarPrecioCae === 'true'}
+                                                        onChange={e => handleChange('mostrarPrecioCae', e.target.checked)}
+                                                    />
+                                                    <div className="w-8 h-4 bg-transparent rounded-full peer border border-orange-500 peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-orange-500 after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-orange-500 peer-checked:after:bg-white"></div>
+                                                </div>
+                                            </label>
+                                            )}
                                             {/* Oculta el coste de la obra en la PROPUESTA (no en el cálculo).
                                                 Para cuando aún no hay presupuesto o la obra ya está hecha y
                                                 solo se quiere enseñar la ayuda a la que se puede optar. */}
