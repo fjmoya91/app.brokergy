@@ -22,6 +22,7 @@ import { SeriesRepetidasProvider, AvisoSerieRepetida, ResumenSeriesRepetidas } f
 import { computeExpedienteFinancials } from '../logic/expedienteFinancials';
 import { acsExistenteDelCee, proponerTermoAcs, ACS_TERMO_ELECTRICO } from '../logic/acsExistenteCee';
 import { aplicaInerciaFm, inerciaFm } from '../logic/inerciaFm';
+import { useInerciaCatalogo } from '../utils/useInerciaCatalogo';
 
 // Lista de emisores: fuente única en logic/cifoDoc.js (la misma que imprimen el
 // CIFO y el RES080), y la capa de "inicial vs finales" en logic/emisores.js. Las
@@ -1657,6 +1658,9 @@ export function InstalacionModule({ expediente, onSave, onLiveUpdate, saving, re
         hibridacion: (/RES093|TER173/.test(expediente?.numero_expediente || '') ? true : (expediente?.instalacion?.hibridacion ?? false))
     }));
 
+    // Vía FM (RES060FM): el mínimo de agua del fabricante, con su fuente, del catálogo.
+    const inerciaCatalogo = useInerciaCatalogo(expediente?.numero_expediente, local);
+
     // Notificar al padre de cambios en tiempo real para el resumen sticky y autosave
     useEffect(() => {
         if (onLiveUpdate) onLiveUpdate(local);
@@ -2647,39 +2651,76 @@ export function InstalacionModule({ expediente, onSave, onLiveUpdate, saving, re
 
                 {/* ── INERCIA HIDRÁULICA (vía FM · RES060_FM, documento 3.c) ──
                     La ficha la pide DENTRO del certificado de la instalación, así que
-                    el CIFO la imprime en hoja propia con estos litros (logic/inerciaFm.js).
+                    el CIFO la imprime en hoja propia (logic/inerciaFm.js). El mínimo del
+                    fabricante NO se teclea: sale del catálogo, con su fuente (Fran,
+                    30/11/2026). Aquí se elige el caso y se ponen los litros de la obra.
                     El volumen específico no se teclea: sale de la potencia de la bomba. */}
                 {aplicaInerciaFm(expediente?.numero_expediente) && (() => {
-                    const fi = inerciaFm(local);
+                    const fi = inerciaFm(local, inerciaCatalogo);
                     const aNum = (v) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
+                    const modo = String(local.inercia_modo || '').toLowerCase();
+                    const btn = (v, t) => (
+                        <button
+                            key={v}
+                            type="button"
+                            disabled={readOnly}
+                            onClick={() => setLocal(p => ({ ...p, inercia_modo: v, ...(v === 'sin_deposito' ? { inercia_deposito_litros: null } : {}) }))}
+                            className={`flex-1 rounded-xl border px-3 py-2 text-[12px] font-bold text-left transition ${modo === v ? 'border-violet-300 bg-violet-500/20 text-white' : 'border-white/10 bg-white/[0.03] text-white/60 hover:border-white/25'}`}
+                        >{t}</button>
+                    );
                     return (
                         <div className="rounded-2xl border border-violet-400/25 bg-violet-500/[0.04] p-4 space-y-3">
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-widest text-violet-300">Inercia hidráulica · vía FM</p>
                                 <p className="text-[11px] text-white/45 mt-1 leading-snug">
-                                    RES060_FM, documento 3.c: va dentro del CIFO. El instalador certifica que la instalación tiene la inercia que pide el fabricante; ya no hay un mínimo fijo de litros por kW.
+                                    RES060_FM, documento 3.c: va dentro del CIFO. El instalador certifica que la instalación tiene el agua que pide el fabricante del equipo, con la cita de su manual.
                                 </p>
+                            </div>
+                            <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[11px] leading-snug">
+                                {inerciaCatalogo == null ? (
+                                    <span className="text-white/40">Cargando el mínimo del fabricante…</span>
+                                ) : fi.minStr ? (
+                                    <>
+                                        <span className="text-white/50">Mínimo del fabricante: </span>
+                                        <b className="text-white">{fi.minStr}</b>
+                                        {fi.unidades > 1 && <span className="text-white/50"> ({fi.unidades} unidades en cascada)</span>}
+                                        {fi.exigeDeposito && <span className="text-amber-300"> · el fabricante EXIGE depósito</span>}
+                                        {fi.fuentes.map(f => (
+                                            <span key={f.id} className="block text-white/40 mt-1">
+                                                {f.documento}{f.pagina ? `, ${f.pagina}` : ''}: «{f.cita}»
+                                            </span>
+                                        ))}
+                                    </>
+                                ) : (
+                                    <span className="text-amber-300/90">El modelo no tiene en el catálogo el volumen mínimo del fabricante con su fuente: sin él el CIFO FM no se genera. Se da de alta con la skill alta-aerotermia.</span>
+                                )}
+                            </div>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                                {btn('sin_deposito', 'Sin depósito: basta el agua de la instalación')}
+                                {btn('deposito', 'Con depósito de inercia')}
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <Field
-                                    label="Volumen de agua total (L)"
+                                    label={modo === 'sin_deposito' ? 'Agua siempre en circulación (L)' : 'Volumen de agua total (L)'}
                                     type="number"
                                     value={local.inercia_litros ?? ''}
                                     onChange={v => setLocal(p => ({ ...p, inercia_litros: aNum(v) }))}
-                                    placeholder="Depósito + tuberías + emisores"
+                                    placeholder={modo === 'sin_deposito' ? 'Con todas las válvulas de zona cerradas' : 'Depósito + tuberías + emisores'}
                                     readOnly={readOnly}
                                 />
-                                <Field
-                                    label="Mínimo del fabricante (L, opcional)"
-                                    type="number"
-                                    value={local.inercia_min_fabricante_litros ?? ''}
-                                    onChange={v => setLocal(p => ({ ...p, inercia_min_fabricante_litros: aNum(v) }))}
-                                    placeholder="El del manual de la máquina"
-                                    readOnly={readOnly}
-                                />
+                                {modo === 'deposito' && (
+                                    <Field
+                                        label="Depósito de inercia (L)"
+                                        type="number"
+                                        value={local.inercia_deposito_litros ?? ''}
+                                        onChange={v => setLocal(p => ({ ...p, inercia_deposito_litros: aNum(v) }))}
+                                        placeholder="Capacidad del depósito"
+                                        readOnly={readOnly}
+                                    />
+                                )}
                                 <Field label="Volumen específico (l/kW)" value={fi.especifico ? fi.especificoStr : ''} readOnly placeholder={fi.potenciaKw ? 'Pon los litros' : 'Falta la potencia de la bomba'} />
                             </div>
-                            {fi.avisos.map(a => (
+                            {inerciaCatalogo != null && fi.falta.filter(t => !/^Volumen de agua total|^Inercia \(vía FM\): si|^Capacidad del depósito/.test(t)).map(a => (
                                 <p key={a} className="text-[11px] text-amber-300/90 leading-snug">{a}</p>
                             ))}
                         </div>

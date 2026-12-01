@@ -99,6 +99,28 @@ salir el **COP A7/W55** (tabla de capacidades «Water 47/55, Ambient 7/6»), la 
 | `eprel` | `https://eprel.ec.europa.eu/screen/product/<grupo>/<registro>` | |
 | `url_keymark` | URL del SUBTIPO con su `cHash` | |
 | `is_validated` | `false` | Lo valida una persona |
+| `inercia_min_litros`, `inercia_min_cascada_litros`, `inercia_exige_deposito`, `inercia_fuente_*` | **Manual de INSTALACIÓN** del fabricante (no la ficha comercial) | **Obligatorio**: sin él el CIFO de la vía FM no se genera. Ver «Inercia» abajo |
+
+#### Inercia (volumen mínimo de agua del fabricante)
+
+La RES060_FM pide certificar la inercia «de acuerdo con las especificaciones del fabricante», y el
+CIFO FM imprime el mínimo **con su fuente**. Se busca en el **manual de instalación** (en castellano si
+lo hay; en Daikin manda la unidad INTERIOR), apartado del caudal y el volumen de agua:
+
+| Columna | Qué |
+|---|---|
+| `inercia_min_litros` | Litros mínimos de agua de la instalación para UNA unidad, tal como los da el fabricante |
+| `inercia_min_cascada_litros` | Mínimo POR UNIDAD en cascada, solo si el manual da una regla (SIME: 40 × n). Si no la da, vacío |
+| `inercia_exige_deposito` | `true` solo si el manual EXIGE depósito de inercia; un «volumen mínimo» no es exigir depósito |
+| `inercia_fuente_documento` | Fabricante, título, **código y revisión** del documento («4P643599-1C (2022.08)») |
+| `inercia_fuente_pagina` | Apartado y página («§5.3.1, pág. 15») |
+| `inercia_fuente_cita` | La frase **LITERAL** del manual, sin resumir |
+| `inercia_fuente_url` | URL del PDF oficial |
+
+Lo que el manual diga de las **válvulas de zona** (que el mínimo se mantenga con todas cerradas) se dice
+en el informe: es lo que el instalador certifica. Si el manual no da ningún mínimo, se deja vacío y se
+DICE: ese modelo no puede ir por la vía FM hasta tener la especificación. Los modelos ya dados de alta
+se completan con `--actualizar <id>` y solo estas columnas en el `datos.json`.
 
 Cuando dos documentos discrepan en decimales (manual 192,7 % y Keymark 192 %), manda el
 **certificado** (Keymark/EPREL) y se dice. `SCOP = 2,5·(η+3)/100`: la orden avisa si no cuadran.
@@ -125,7 +147,8 @@ node scripts/cee_inicial.js alta-aerotermia --json datos.json \
 
 ### 7. Informe final
 
-Tabla con cada valor y el documento y la página de donde sale; lo que faltó; la fila (id) y el
+Tabla con cada valor y el documento y la página de donde sale (también el volumen mínimo de agua, con
+su cita); lo que faltó; la fila (id) y el
 enlace de la FT; y qué expedientes u oportunidades usan el modelo y deben volver a elegirlo.
 
 ## Caso de referencia

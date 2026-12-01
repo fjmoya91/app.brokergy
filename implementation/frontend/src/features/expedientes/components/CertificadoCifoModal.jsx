@@ -24,6 +24,7 @@ import { CanalChip, avisoCanales } from '../../../components/CanalChip';
 // consume el backend (cifoService.js) por import() dinámico, así que el PDF sale
 // idéntico por app y por generación automática. NO dupliques la maquetación aquí.
 import { deriveCifoData, buildCifoHtml, buildDocCss, formatDateSpanish, EMITTER_OPTIONS } from '../logic/cifoDoc';
+import { useInerciaCatalogo } from '../utils/useInerciaCatalogo';
 // Orden de los anexos + páginas excluidas de cada uno (documentacion.cifo_annex_prefs).
 import {
     readAnnexPrefs, orderAttachments, orderFromAttachments,
@@ -66,6 +67,10 @@ const APP_URL = import.meta.env.VITE_APP_URL || (typeof window !== 'undefined' ?
 export function CertificadoCifoModal({ isOpen, onClose, expediente, results, rechazo = null, attachments: externalAttachments, onAttachmentsChange, onSaveDrive, onSaveFichaLink, onSaveExtraAnnexes, onSaveAnnexPrefs, onMarkSent, onSaveDocFields }) {
     const { user } = useAuth();
     const { showConfirm } = useModal();
+    // Vía FM (RES060FM): la hoja de inercia imprime el mínimo del fabricante con su
+    // fuente, que está en el catálogo (logic/inerciaFm.js).
+    const inerciaCatalogo = useInerciaCatalogo(expediente?.numero_expediente, expediente?.instalacion);
+    const resultsCifo = inerciaCatalogo ? { ...(results || {}), inerciaCatalogo } : results;
     const containerRef = useRef(null);
     const [generating, setGenerating] = useState(false);
     const [savingDrive, setSavingDrive] = useState(false);
@@ -638,7 +643,7 @@ export function CertificadoCifoModal({ isOpen, onClose, expediente, results, rec
     // Vía FM (26RES060FM_N · 26RES093FM_N): el certificado sale como SU ficha FM y
     // con la cifra FM (cifoDoc.js → `data.fm`). Lo que impide generarlo se enseña
     // arriba, en la banda de la vía FM.
-    const fmCifo = deriveCifoData({ expediente: expedienteDoc, results }).fm;
+    const fmCifo = deriveCifoData({ expediente: expedienteDoc, results: resultsCifo }).fm;
 
     // Métricas para Header
     const kwhCabecera = fmCifo ? (fmCifo.res?.cae || 0) : (results?.savingsKwh || 0);
@@ -1071,7 +1076,7 @@ export function CertificadoCifoModal({ isOpen, onClose, expediente, results, rec
     // para que lo que se ve en el modal sea exactamente lo que se descarga.
     const buildHtml = ({ withAnnexPreview = false } = {}) =>
         buildCifoHtml({
-            data: deriveCifoData({ expediente: expedienteDoc, results }),
+            data: deriveCifoData({ expediente: expedienteDoc, results: resultsCifo }),
             appUrl: APP_URL,
             attachments: prepareAnnexAttachments(docAttachments, annexPrefs),
             withAnnexPreview,

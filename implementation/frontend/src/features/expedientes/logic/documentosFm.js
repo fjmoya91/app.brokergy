@@ -259,6 +259,11 @@ export function buildDeclaracionTipologiaHtml(expediente, ctx = {}, datos = null
     const clase = ctx.tipologia?.clase || null;
     const E = D.empresa;
     const enNombre = E.autonomo ? '' : `, en nombre y representación de la empresa instaladora <b>${val(E.nombre)}</b>`;
+    // Apartado 2 de la RES060_FM: en las zonas D y E la bomba ha de llevar «sistema de
+    // seguridad (por ejemplo, resistencias eléctricas) que garanticen el servicio […]
+    // en períodos donde las temperaturas exteriores sean negativas». Ningún documento
+    // lo pide aparte; lo declara aquí quien firma la instalación (Fran, 30/11/2026).
+    const seguridad = seguridadDE(ctx);
     const cuerpo = `
     <div class="fm-titulo">Declaración responsable de la empresa instaladora<br>sobre la tipología del edificio</div>
     <div class="fm-sec">1. Identificación de la actuación</div>
@@ -278,10 +283,19 @@ export function buildDeclaracionTipologiaHtml(expediente, ctx = {}, datos = null
     <div class="fm-declara">DECLARA RESPONSABLEMENTE</div>
     <p class="fm-p">Que la actuación se ha realizado sobre la siguiente tipología de edificio (punto 1 de la ficha):</p>
     ${TIPOLOGIAS_DECL.map(([k, t]) => `<div class="fm-check"><div class="fm-box">${cb(clase === k)}</div><span>${t}</span></div>`).join('')}
-    <p class="fm-p" style="margin-top:8px">Y que la actuación no ha modificado la tipología de la instalación térmica existente, manteniéndose la configuración centralizada o individual del sistema de calefacción y de agua caliente sanitaria.</p>
+    <p class="fm-p" style="margin-top:8px">${seguridad
+        // Con el sistema de seguridad, los dos en UN párrafo: en dos, el peor caso se cortaba.
+        ? `Y que la actuación no ha modificado la tipología de la instalación térmica existente (centralizada o individual), y que la bomba de calor dispone de un <b>sistema de seguridad (resistencias eléctricas de apoyo)</b> que garantiza el servicio con temperaturas exteriores negativas, como exige el apartado 2 de la ficha en la zona climática <b>${esc(seguridad)}</b>.`
+        : 'Y que la actuación no ha modificado la tipología de la instalación térmica existente, manteniéndose la configuración centralizada o individual del sistema de calefacción y de agua caliente sanitaria.'}</p>
     <p class="fm-p">Y para que así conste, firma la presente en <b>${val(E.municipio || D.municipioInstalacion)}</b>, a <b>${esc(D.fecha)}</b>.</p>`;
     const firma = `Fdo.: <b>${val(E.firmante)}</b>${E.nombre && !E.autonomo ? `<small>En representación de ${esc(E.nombre)}</small>` : ''}<small>(Firma de la empresa instaladora)</small>`;
-    return documento([pagina({ cab: cabecera(D, 'Declaración responsable · tipología'), cuerpo, firma, pie: pieDe(D, 1, 1) })], `${D.numero} - Declaracion tipologia`);
+    return documento([pagina({ cab: cabecera(D, seguridad ? 'Declaración responsable · tipología y seguridad' : 'Declaración responsable · tipología'), cuerpo, firma, pie: pieDe(D, 1, 1) })], `${D.numero} - Declaracion tipologia`);
+}
+
+/** La zona (p. ej. «D3») si la declaración ha de llevar el sistema de seguridad: RES060_FM en D o E. */
+export function seguridadDE(ctx = {}) {
+    if (!ctx.zonaDE || ctx.hibridacion || ctx.rehabilitacion) return null;
+    return String(ctx.zona || ctx.zonaLetra || '').toUpperCase() || null;
 }
 
 // ── 3 · Documento INFORMADO (punto 13: zona D/E y CEE F o G) ────────────────

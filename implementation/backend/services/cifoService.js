@@ -537,6 +537,21 @@ async function ensureScopAnnexes(exp) {
     return { warnings, catalogUpdates };
 }
 
+// ─── Inercia vía FM: las filas del catálogo de las unidades de calefacción ─────
+// El mínimo de agua del fabricante y su fuente están en `aerotermia.inercia_*`
+// (scripts/aerotermia_inercia.sql). Solo hace falta en un RES060FM. Si el catálogo
+// no responde, se devuelve vacío y el CIFO NO se genera («falta el mínimo del
+// fabricante»): mejor parar que certificar sin la especificación.
+async function cargarCatalogoInercia(exp) {
+    const { aplicaInerciaFm, idsCatalogoInercia } = await import(pathToFileURL(path.join(__dirname, '../../frontend/src/features/expedientes/logic/inerciaFm.js')).href);
+    if (!aplicaInerciaFm(exp?.numero_expediente)) return null;
+    const ids = [...new Set(idsCatalogoInercia(exp.instalacion || {}).filter(v => v != null))];
+    if (!ids.length) return [];
+    const { data, error } = await supabase.from('aerotermia').select('*').in('id', ids);
+    if (error) { console.error('[cifo] catálogo de inercia:', error.message); return []; }
+    return data || [];
+}
+
 // ─── Validación → incidencias (GRAVE bloquea; LEVE avisa y genera igual) ───────
 function buildValidation(exp, data, savingsKwh, folderId) {
     const inst = exp.instalacion || {};
@@ -583,6 +598,12 @@ function buildValidation(exp, data, savingsKwh, folderId) {
     if (data.fm) {
         for (const t of data.fm.bloqueos || []) blocking.push(`No se puede generar el CIFO ${data.fm.codigo}: ${t}`);
         for (const t of data.fm.avisos || []) warnings.push(`CIFO ${data.fm.codigo}: ${t}`);
+    }
+    // Vía FM (RES060FM): la inercia del documento 3.c, con el mínimo del fabricante
+    // acreditado en el catálogo. Sin él, sin el caso o con menos litros, NO se genera
+    // (Fran, 30/11/2026): es lo mismo que pide la puerta de «Generar» de la app.
+    if (data.fmInercia) {
+        for (const t of data.fmInercia.falta || []) blocking.push(`No se puede generar el CIFO: ${t}`);
     }
     if (!data.empNombre || data.empNombre === '—') {
         blocking.push('No se puede generar el CIFO: falta la empresa instaladora asociada al expediente.');
@@ -684,10 +705,11 @@ async function getEstadoCifo(numeroOrId) {
         const savingsKwh = await computeSavingsKwh(exp, op);
         // Vía FM: el certificado sale como su ficha FM, con la cifra FM.
         const res060fc = await computeFmResult(exp, op);
-        const data = deriveCifoData({ expediente: exp, results: { savingsKwh, ...(res060fc ? { res060fc } : {}) } });
+        const inerciaCatalogo = await cargarCatalogoInercia(exp);
+        const data = deriveCifoData({ expediente: exp, results: { savingsKwh, inerciaCatalogo, ...(res060fc ? { res060fc } : {}) } });
         ({ blocking, warnings } = buildValidation(exp, data, savingsKwh, folderId));
     }
-    warnings = [...warnings, ...await avisosFichasTecnicas(exp, tipologia === 'RES080' ? 'RES080' : 'CIFO', { contarCatalogo: true })];
+    warnings =[...warnings, ...await avisosFichasTecnicas(exp, tipologia === 'RES080' ? 'RES080' : 'CIFO', { contarCatalogo: true })];
 
     return {
         ok: true, tipologia,
@@ -798,7 +820,8 @@ async function generarCifo(numeroOrId, { force = false } = {}) {
         const savingsKwh = await computeSavingsKwh(exp, op);
         // Vía FM: el certificado sale como su ficha FM, con la cifra FM.
         const res060fc = await computeFmResult(exp, op);
-        const data = deriveCifoData({ expediente: exp, results: { savingsKwh, ...(res060fc ? { res060fc } : {}) } });
+        const inerciaCatalogo = await cargarCatalogoInercia(exp);
+        const data = deriveCifoData({ expediente: exp, results: { savingsKwh, inerciaCatalogo, ...(res060fc ? { res060fc } : {}) } });
         ({ blocking, warnings } = buildValidation(exp, data, savingsKwh, folderId));
         if (blocking.length === 0) {
             ({ attachments, annexes } = await resolveAnnexAttachments(exp));

@@ -55,6 +55,20 @@ const aero = (n, scop = 6.63) => ({
     })),
 });
 
+// Vía FM (RES060FM): el mínimo de agua del fabricante, del CATÁLOGO, con su fuente
+// (logic/inerciaFm.js). El 1 es el SIME real; el 2, la cita más larga que tenemos
+// (Daikin EBVX), con su URL entera, para medir la hoja con dos citas.
+const INERCIA_CAT = {
+    1: { id: 1, modelo_comercial: 'SHP M PRO 012', inercia_min_litros: 40, inercia_min_cascada_litros: 40, inercia_exige_deposito: false,
+         inercia_fuente_documento: 'SIME, manual de instalación SHP M PRO, cód. 6332386, rev. R3', inercia_fuente_pagina: '§9.3.2, pág. 166',
+         inercia_fuente_cita: 'Compruebe que el volumen de agua total de la instalación, excluyendo el volumen de agua interno de la unidad, sea de al menos 40 L',
+         inercia_fuente_url: 'https://www.sime.it/en/shp-m-pro-2' },
+    2: { id: 2, modelo_comercial: 'ERLA16D2V37 + EBVX16S23DJ6V', inercia_min_litros: 20, inercia_exige_deposito: false,
+         inercia_fuente_documento: 'Daikin, manual de instalación EBVH/X11+16S18+23D, 4P643599-1C (2022.08)', inercia_fuente_pagina: '§5.3.1, pág. 15',
+         inercia_fuente_cita: 'Compruebe que el volumen de agua total en la instalación, EXCLUYENDO el volumen de agua interno de la unidad interior, sea superior al volumen de agua mínimo: Refrigeración 20 l · Calefacción 20 l',
+         inercia_fuente_url: 'https://www.daikin.es/content/dam/document-library/installation-manuals/heat/air-to-water-heat-pump-low-temperature/ebvh-d6v/EBVH-D6V.EBVH-D9W.EBVX-D6V.EBVX-D9W_Installation%20manual_4PES643599-1C_Spanish.pdf' },
+};
+
 const base = (numero_expediente = '26RES060_146') => ({
     numero_expediente,
     clientes: {
@@ -193,7 +207,8 @@ const anexoVi = (e) => {
 function fmCaso(e, numero, { vulnerable = false } = {}) {
     e.numero_expediente = numero;
     e.oportunidades = { datos_calculo: { zona: 'D3', inputs: { caePriceClient: 95, provincia: '13', anio: 1975, tipo: 'unifamiliar' } } };
-    e.instalacion.inercia_litros = 180;
+    e.instalacion.inercia_modo = 'sin_deposito';
+    e.instalacion.inercia_litros = 400;
     e.instalacion.misma_aerotermia_acs = false;
     e.instalacion.aerotermia_acs = { ...e.instalacion.aerotermia_acs, aerotermia_db_id: 445, metodo_scop: 'ficha' };
     e.documentacion = { ...e.documentacion, via_fm: { vulnerable } };
@@ -273,9 +288,18 @@ const casos = [
     // El peor caso es la cascada de 5 (rótulo de la potencia más largo) con el
     // mínimo del fabricante, que añade una fila.
     ['RES060_FM · inercia · 1 equipo', fmCaso(cascada(1), '26RES060FM_1')],
-    ['RES060_FM · inercia · 5 en cascada · mínimo del fabricante · 2 empresas', (() => {
+    ['RES060_FM · inercia · 5 en cascada · con depósito · 2 empresas', (() => {
         const e = fmCaso(cascada(5), '26RES060FM_1');
-        e.instalacion.inercia_litros = 1250; e.instalacion.inercia_min_fabricante_litros = 600;
+        e.instalacion.inercia_modo = 'deposito';
+        e.instalacion.inercia_litros = 1250; e.instalacion.inercia_deposito_litros = 1000;
+        return conDelegacion(e, { largos: true });
+    })()],
+    // El peor caso de la hoja de declaraciones: zona D (sistema de seguridad), sin
+    // depósito, cascada con DOS modelos distintos → dos citas del fabricante, la
+    // larga con su URL entera (ids 1 y 2 de INERCIA_CAT).
+    ['RES060_FM · inercia · zona D · cascada de 2 modelos · 2 citas', (() => {
+        const e = fmCaso(cascada(5), '26RES060FM_1');
+        e.instalacion.aerotermia_cal.equipos_extra[3].aerotermia_db_id = 2;
         return conDelegacion(e, { largos: true });
     })()],
     // ── Vía FM: el CIFO como SU ficha (RES060_FM / RES093_FM, -S) ─────────────
@@ -503,13 +527,26 @@ for (const [nombre, exp, opts = {}] of casos) {
     // Vía FM: la cifra FM, la misma que la pestaña Económico (fmExpediente.js). Un
     // caso FM que no se podría generar (bloqueos) no mide nada: se dice y falla.
     const fmRes = esNumeroFm(exp.numero_expediente) ? calcularFmExpediente({ expediente: exp, hoy: '2026-11-09' }) : null;
-    const data = deriveCifoData({ expediente: exp, results: fmRes ? { ...results, res060fc: fmRes } : results });
+    const data = deriveCifoData({ expediente: exp, results: fmRes ? { ...results, res060fc: fmRes, inerciaCatalogo: INERCIA_CAT } : results });
+    // La inercia (RES060FM) también para la generación: sin el mínimo acreditado no sale.
+    if (data.fm && data.fmInercia?.falta?.length) data.fm.bloqueos = [...(data.fm.bloqueos || []), ...data.fmInercia.falta];
     if (data.fm?.bloqueos?.length) {
         console.log(`❌ ${nombre}: el caso FM no se podría generar —\n     ${data.fm.bloqueos.join('\n     ')}`);
         malos++;
         continue;
     }
-    await page.setContent(buildCifoHtml({ data, appUrl: APP_URL, placaAcs: opts.placaAcs || null }), { waitUntil: 'load' });
+    const htmlCifo = buildCifoHtml({ data, appUrl: APP_URL, placaAcs: opts.placaAcs || null });
+    // RES060FM: el texto de la inercia usa el CATÁLOGO (mínimo y cita), no lo tecleado,
+    // y dice el caso que se ha elegido (logic/inerciaFm.js, 30/11/2026).
+    if (data.fmInercia) {
+        const fi = data.fmInercia;
+        const textoOk = htmlCifo.includes(fi.minStr) && fi.fuentes.every((f) => htmlCifo.includes(f.cita) && htmlCifo.includes(f.documento))
+            && (fi.modo === 'deposito'
+                ? htmlCifo.includes(`depósito de inercia de ${fi.depositoStr}`) && !htmlCifo.includes('no necesita depósito')
+                : htmlCifo.includes('no necesita depósito de inercia') && htmlCifo.includes('también con todas las válvulas de zona cerradas'));
+        if (!textoOk) { console.log(`❌ ${nombre}: la hoja de inercia no dice el caso (${fi.modo}) con el mínimo y la cita del catálogo`); malos++; }
+    }
+    await page.setContent(htmlCifo, { waitUntil: 'load' });
     await page.evaluate(async () => {
         for (const w of [400, 500, 600, 700]) await document.fonts.load(`${w} 12.5px 'Instrument Sans'`);
         await document.fonts.ready;

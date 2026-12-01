@@ -184,11 +184,11 @@ dice su estado.
 
 | Punto | Documento | Cómo | Cuándo |
 |---|---|---|---|
-| 1 | Declaración del instalador de la tipología (unifamiliar ×2 · piso individual ×2,5 · centralizado ×3) | **genera** · firma el instalador en su página | siempre |
+| 1 | Declaración del instalador de la tipología (unifamiliar ×2 · piso individual ×2,5 · centralizado ×3); en D/E, también el sistema de seguridad (resistencias) del apartado 2 | lo cubre el CIFO (hoja «Declaraciones de la empresa instaladora»; en hibridación, el punto 5 de su Anexo I), desde el 30/11/2026 | siempre |
 | 2 y 5 | Anexo A (ayudas) | **genera**: el «Anexo I» de Documentos sale como Anexo A | siempre |
 | 3 | Certificado con las variables | lo cubre el CIFO | siempre |
 | 3.b | Justificación de la preinstalación de la caldera | sube (instalador) | RES060_FM con la caldera que se queda |
-| 3.c | Certificado de inercia | lo cubre el CIFO (hoja propia; los litros, en Instalación) | RES060_FM |
+| 3.c | Certificado de inercia | lo cubre el CIFO (hoja propia; el caso y los litros, en Instalación; el mínimo del fabricante, del catálogo) | RES060_FM |
 | 4 | Vivienda habitual: facturas del 1/11 al 31/3 o curva horaria | sube (cliente) + validación | no en un centralizado |
 | 6 | Facturas con nº de serie | las de la obra | siempre |
 | 7 | Informe fotográfico | lo cubre el Anexo Fotográfico | siempre |
@@ -197,7 +197,7 @@ dice su estado.
 | 10 | Puesta en servicio | lo cubre el certificado RITE | siempre |
 | 11 | CEE posterior registrado | lo cubre el CEE final | siempre |
 | 12 | Consentimiento del IRPF | lo cubre el Convenio de la vía FM | siempre |
-| 13 | Documento informado (podría no rendir lo previsto) | **genera** · firma el cliente en su enlace | RES060_FM en D/E: obligatorio con el CEE en F o G |
+| 13 | Informado de que la bomba podría no rendir lo previsto | lo cubre el Convenio (cláusula Décima/Undécima, desde el 30/11/2026) | RES060_FM en D/E, sea cual sea la letra |
 | 13 | Fichas de la caldera nueva y de la bomba | sube (instalador) | hibridación con la caldera también nueva |
 | S.3 | Anexo B (justificación de consumidor vulnerable) | **genera** · firma el vulnerable en el enlace del cliente | vulnerable (-S) |
 | S.2, S.4–S.7 | Bono social, nota simple o contrato, empadronamiento, compromiso del inquilino, certificado del presidente | sube (cliente) | vulnerable (-S); los dos últimos según el caso |
@@ -206,18 +206,21 @@ dice su estado.
 `aportaInstalador` + `optionalAlways`. Que la ficha lo pide lo dice el panel de la vía FM.
 
 **REGLA — lo condicionado no pasa a obligatorio por sí solo.** El boletín de BT sin decir si aumenta
-la potencia, o el documento F/G sin conocer la letra, salen como opcionales diciendo cuándo hacen
+la potencia sale como opcional (hasta el 30/11/2026 también el documento F/G sin conocer la letra, que ahora cubre el Convenio) diciendo cuándo hace
 falta. La letra la da el CEE FINAL y, sin él, avisa ya la del inicial (la envolvente no cambia al
 cambiar el generador).
 
 ### Los documentos que GENERA la app (07/11/2026)
 
-Son cinco y hasta hoy solo se podían SUBIR:
+Eran cinco y hasta hoy solo se podían SUBIR. Desde el 30/11/2026 son tres (el 13 pasó al Convenio y
+la tipología al CIFO, ver más abajo):
 - el **Anexo A** (puntos 2 y 5);
-- la **declaración del instalador de la tipología** (1);
 - la **oferta de mantenimiento** (8);
-- el **documento informado F/G** (13);
 - el **Anexo B** (S.3).
+
+Los generadores del documento informado F/G (`buildInformadoFgHtml`) y de la declaración de la
+tipología (`buildDeclaracionTipologiaHtml`) siguen en el código y en `GENERADORES_FM`, pero el panel ya
+no los ofrece: sus puntos no llevan `genera`. Al instalador no se le pide nada aparte del CIFO.
 
 Ninguno tiene un impreso oficial rellenable, así que se maquetan en HTML con hojas A4 de alto fijo (`.fm-page`).
 
@@ -337,6 +340,84 @@ Fuente única: [logic/inerciaFm.js](implementation/frontend/src/features/expedie
 campos) y `DocumentacionModule.jsx` (lo que falta antes de generar). Medido con
 `check_cifo_paginas.mjs`: con 1 equipo y con 5 en cascada, con el mínimo y con dos empresas, sobran más
 de 600 px.
+
+> **Cambiado el 30/11/2026** (sección siguiente): el mínimo del fabricante ya no se teclea, sale del
+> catálogo con su fuente; `inercia_min_fabricante_litros` no se usa.
+
+### La inercia del CIFO FM: el mínimo del fabricante, del catálogo (30/11/2026, Fran)
+
+Fran, desde 26RES060_221 (SIME SHP M PRO 012, ver
+la consulta de SIME, `consultas/inercia-sime-shp-m-pro-factor-multiplicador.md`): «Habrá
+que actualizar una por una para acreditar esto, y que sea en el mismo CIFO lo que el instalador
+certifique. Es decir, que certifique no necesita inercia porque el volumen mínimo es X litros […]
+tendrás que añadir una tabla o lo que corresponda en bbdd para reflejar esto para que siempre se
+cumpla».
+
+**Por qué en el catálogo.** «De acuerdo con las especificaciones del fabricante» es un dato del MODELO,
+no de la obra: se acredita una vez, con su manual, y vale para todos los expedientes. Tecleado en cada
+obra no había manera de saber de dónde salía, ni de que se cumpliera.
+
+**REGLA — el dato del fabricante va en `aerotermia`, con su fuente literal.** Columnas
+([aerotermia_inercia.sql](implementation/backend/scripts/aerotermia_inercia.sql); columnas y no un JSONB
+porque el listado del catálogo hace `select('*')`):
+
+| Columna | Qué |
+|---|---|
+| `inercia_min_litros` | Mínimo de agua de la instalación para una unidad, como lo da el fabricante |
+| `inercia_min_cascada_litros` | Por unidad en cascada, solo si el manual da regla (SIME: 40 × n). Vacío = el mismo |
+| `inercia_exige_deposito` | El fabricante EXIGE depósito. Un «volumen mínimo» no es exigir depósito |
+| `inercia_fuente_documento` · `_pagina` · `_cita` · `_url` | Documento con código y revisión, apartado y página, la frase LITERAL y el PDF oficial |
+| `inercia_comprobado_por` · `_at` | Quién lo comprobó y cuándo |
+
+Acreditado = litros + documento + cita (`inerciaAcreditada`). `buildPayload` del catálogo solo escribe
+estas columnas si el cuerpo trae alguna `inercia_*`: un PUT del formulario del catálogo no las borra.
+
+**REGLA — el instalador certifica uno de dos casos, y el texto sale del catálogo.** En Instalación se
+elige el caso (`instalacion.inercia_modo`, en la BLACKLIST de `normalizeData`) y se teclean los litros:
+- **Sin depósito** (`sin_deposito`): «…y que no necesita depósito de inercia: el fabricante exige un
+  volumen mínimo de agua en la instalación de X litros […], y la instalación dispone de Y litros de
+  agua siempre en circulación, también con todas las válvulas de zona cerradas». Lo de las válvulas lo
+  piden SIME y Daikin en sus manuales.
+- **Con depósito** (`deposito`, más `inercia_deposito_litros`): «…lleva un depósito de inercia de Z
+  litros, y el volumen de agua total de la instalación, Y litros, cumple el mínimo de X litros».
+
+Debajo de la tabla (depósito, total, mínimo, potencia, específico) va la **especificación del
+fabricante**: documento, página, la cita entre comillas y la URL. Con dos modelos en cascada, una cita
+por modelo. X en cascada es la suma por unidad. El texto no dice «sin contar el agua interna»: eso lo
+dice la cita cuando el fabricante lo dice (Daikin EHVX no lo dice).
+
+**REGLA — sin el dato acreditado, el CIFO FM no se genera.** `inerciaFm(inst, catalogo).falta` lo
+para en la app (`DocumentacionModule`) y en la generación automática (`cifoService.buildValidation`,
+con `cargarCatalogoInercia`): modelo sin dato acreditado, sin caso, sin litros, con depósito sin sus
+litros, «sin depósito» si el fabricante lo exige, o Y < X. Antes Y < X era un aviso ámbar; ahora para,
+porque el certificado afirmaría algo que no se cumple.
+
+**Los modelos de la vía FM** (expedientes 318, 301, 227, 296 y las oportunidades con `ruta_fm`), cada
+uno con su manual de instalación oficial en castellano cuando lo hay:
+
+| Catálogo | Modelo | Mínimo | Fuente |
+|---|---|---|---|
+| 87, 53 | SIME SHP M PRO 012 / 014 | 40 L (cascada 40 × n) | Manual 6332386 R3, §9.3.2 pág. 166 y §8.4 pág. 159 |
+| 211 | Daikin ERGA08 + EHVX08S18EJ6V | 10 L | Manual 4P629083-1D, §5.3.1 pág. 12 |
+| 235, 239-244 | Daikin ERLA11/14/16 + EBVX…DJ6V | 20 L, sin el agua de la interior | Manual 4P643599-1C, §5.3.1 pág. 15 |
+| 262 | Daikin ERLA16D2V37 + EBBX16DF6V | 20 L, sin el agua de la interior | Manual 4P643600-1B, §5.3.1 pág. 16 |
+| 471 | Johnson AURUM160YMT (AURUM R290 M) | 40 L, sin el agua de la exterior | Manual de instrucciones V.3, §5.1 pág. 19 |
+| 78, 621 | Thermor Alféa Excellia (Duo) A.I. 14 | 74 L por circuito, sin la BC | Catálogo técnico de thermor.es, «Conexión hidráulica» |
+
+En Daikin manda la unidad INTERIOR. Ningún fabricante exige depósito de inercia: piden un volumen
+mínimo. **Thermor** lo da por circuito y por emisor (74 L con ventiloconvector, obligatorio; 66 L con
+radiadores y 35 L con suelo, recomendados): el catálogo guarda el más exigente, 74 L, que cumple los
+tres, y la cita lleva la tabla entera. En la Duo, el manual de instalación en castellano (U0611410_1880,
+2017) da el módulo 024212, no el 024116 del catálogo; las cifras son las mismas. **Panasonic** (127,
+WH-WXG12ME5; 446, WH-WDG12ME5, el del 227): sin fuente del fabricante. Ni los catálogos ni el manual de
+la exterior trifásica dan un mínimo, y el manual de instalación está en el PRO Club; hasta tenerlo, su
+CIFO FM no se genera. Se cargan con
+[seed_inercia_catalogo.js](implementation/backend/scripts/seed_inercia_catalogo.js), en seco y con
+`--escribir`; los modelos nuevos, con la skill `alta-aerotermia`.
+
+Medido con `check_cifo_paginas.mjs`, que además comprueba que la hoja dice el caso con el mínimo y la
+cita del catálogo: el peor caso (zona D con el sistema de seguridad, cascada de dos modelos, dos citas
+con la URL larga de Daikin) deja 139 px libres. El CIFO no crece.
 
 ### El CIFO de un FM sale como su ficha FM (09/11/2026, Fran)
 
@@ -499,12 +580,12 @@ Antes, un FM imprimía la cifra de la ficha general como si fuera la suya.
 Con un **requerimiento** vivo, `resultsParaDocumento` y `EnviarAnexosModal` marcan `viaUnica`: el ahorro
 ya es el VERIFICADO de la vía presentada y el convenio vuelve a una sola cifra.
 
-**REGLA — el convenio FM va en TRES hojas, y en CUATRO con varios cedentes; la firma busca la casilla
-por el nº de páginas.**
+**REGLA — el convenio FM va en DOS hojas con un cedente (desde la V8, 30/11/2026; antes, tres), y en
+CUATRO con varios; la firma busca la casilla por el nº de páginas.**
 
 | Cedentes | Hojas | Hoja de firmas | Casillas |
 |---|---|---|---|
-| Uno | 3 | la 3, como la de varios | Cesionario (0) y Cedente (1) |
+| Uno | 2 | al pie de la 2, las de siempre (`SIGN_BOXES.anexo_cesion*`) | Cedente y Cesionario |
 | Varios | 4 | la 4 | Cesionario (0) y un Cedente por casilla |
 
 Con varios no cabe en tres: se cortaba 147 px con dos cedentes y 173 px con cinco. La hoja 3 lleva
@@ -530,6 +611,58 @@ además que la hoja de firmas sea la que buscará la firma.
 el convenio recoge los dos casos y no tendrá que volver a firmar.
 
 El pie del convenio FM pasa a «V6 FM – 08/11/2026».
+
+### El punto 13 va en el Convenio, y la tipología y las resistencias en el CIFO (30/11/2026)
+
+Fran (30/11/2026), sobre el punto 13 (en D/E con CEE F o G, documento firmado por el propietario de
+que la bomba podría no rendir lo previsto): **meterlo en el anexo de cesión**, «y lo de resistencias».
+
+**Por qué en el Convenio y siempre en D/E.** La ficha no pide que sea un documento aparte, ni dice qué
+CEE ni qué letra: con el CEE inicial la mayoría de las obras de D/E son F o G, y con el final cambia.
+Contados el 30/11: 93 de las candidatas están en D/E y solo 1 fuera. Una cláusula en el Convenio que el
+cliente ya firma cubre el punto sin un papel más ni esperar a la letra.
+
+- **La cláusula.** «Décima» con un cedente, «Undécima» con varios: *Información sobre las prestaciones
+  de la bomba de calor*. Con la zona conocida la cita («se encuentra en la zona climática D3… si la
+  vivienda dispone de un CEE con calificación F o G…»); sin ella, lo dice condicionado a D o E. Texto en
+  `textoInformadoFg`, y cuándo va en `informadoFgEnConvenio` ([logic/viaFm.js](implementation/frontend/src/features/expedientes/logic/viaFm.js)):
+  solo un `26RES060FM_N` (la hibridación no tiene este 13) y no fuera de D/E.
+- **Dónde.** Con un cedente, la última cláusula de la hoja 2, justo antes de las firmas. Con varios, en
+  la hoja de firmas encima de «FIRMAS»; un convenio de varios que iba en tres hojas pasa a cuatro para
+  que quepa.
+- **El panel.** El punto 13 (`FM_INFORMADO_FG`) lleva `cubre:'convenio_fg'`, sin slot ni `genera`.
+  `estadoDocCubierto('convenio_fg')`: un documento 13 aparte ya subido sigue valiendo («aportado»); si
+  no, manda el Convenio, y uno enviado o firmado **antes de `CONVENIO_FG_DESDE`** ([utils/viaFm.js](implementation/backend/utils/viaFm.js))
+  sale «sin cláusula»: hay que volver a firmarlo. ⚠️ `CONVENIO_FG_DESDE` tiene que ser el día del
+  DESPLIEGUE en producción, no el de la programación.
+- **La tipología y las resistencias, en el CIFO.** Fran (30/11/2026, misma tarde): «todo lo que se pueda
+  meter en el CIFO, tema técnico, por ejemplo el tema del piso, que vaya en el certificado del
+  instalador, sin que el documento crezca». La hoja de la inercia del CIFO de un `26RES060FM_N` pasa a
+  llamarse **«Declaraciones de la empresa instaladora · vía FM»** y lleva, numerados: 1) la tipología
+  (documento 1) con sus tres casillas y que no se ha modificado la instalación (centralizada o
+  individual); 2) en D/E, el **sistema de seguridad** del apartado 2 («En D y E la bomba deberá disponer
+  de sistema de seguridad (por ejemplo, resistencias eléctricas)»), con la zona; 3) la inercia (3.c). La
+  hoja iba medio vacía: el CIFO no crece ni una página (`check_cifo_paginas.mjs`, todos los casos). En
+  una hibridación (sin hoja de inercia) la declaración de la tipología va en el punto 5 de su Anexo I.
+  En el panel, el punto 1 lleva `cubre:'cifo_tipologia'`: lo da por cubierto el CIFO firmado, o una
+  declaración suelta ya subida (`FM_DECL_INSTALADOR`). Al 30/11 ningún FM tenía CIFO ni declaración
+  firmados (la 227 solo un borrador), así que no hay nada que volver a firmar.
+
+**El Convenio FM, otra vez en DOS hojas (V8 FM, 30/11/2026).** Fran: «a ver si lo podemos concentrar en
+2 páginas como lo teníamos. Algo que cubra todo, que sea fácil de leer». Con un cedente vuelve a dos
+hojas con la firma al pie de la 2 (las casillas de siempre), sin quitar nada de lo que dice: las dos
+fichas con su tabla, el IRPF (Cuarto), la autorización a la subsidiaria con sus causas y, en D/E, la
+Décima. Para que quepa se condensan, solo en la FM, la Tercera (entera en la hoja 1), la Cuarta, la
+Quinta, la Sexta (un párrafo), la Séptima, la Octava, la cuenta sin IBAN y las Notificaciones (un
+párrafo). La hoja 2 abre con la Cuarta. Medido: en el peor caso sobran 10 px en la hoja 1 y 57 en la 2
+(la 318 real: 60 y 99). Con varios cedentes sigue en tres o cuatro hojas. Pie «V8 FM – 30/11/2026».
+
+**La oferta de mantenimiento (punto 8), revisada contra la ficha el 30/11.** La ficha pide «copia de la
+oferta… emitida por la empresa habilitada, con firma de aceptación o el desistimiento por parte del
+propietario, por un período de al menos 2 años desde la fecha de puesta en servicio». La nuestra cumple
+el contenido (empresa con su nº RITE, instalación con la serie, 2 años desde la puesta en servicio,
+casillas ACEPTO / NO ACEPTO y firma del propietario). Solo la firma el propietario: la empresa sale
+como emisora pero sin firma ni sello. Fran (30/11/2026): **se deja así**, sin la firma de la empresa.
 
 ### El lote
 

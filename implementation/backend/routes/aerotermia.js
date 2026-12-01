@@ -511,7 +511,23 @@ function buildPayload(body) {
     // ya lo que se va a mostrar, sin que cada lectura tenga que recordarlo.
     const scop = (v) => { const n = num(v); return n === null ? null : Math.round(n * 100) / 100; };
 
+    // INERCIA DEL FABRICANTE (vía FM, doc. 3.c; scripts/aerotermia_inercia.sql).
+    // Solo entra si el cuerpo trae ALGUNA clave `inercia_*`: el formulario del
+    // catálogo no las envía, y un PUT suyo no debe borrar el dato acreditado.
+    const inercia = Object.keys(body || {}).some(k => k.startsWith('inercia_')) ? {
+        inercia_min_litros:         num(body.inercia_min_litros),
+        inercia_min_cascada_litros: num(body.inercia_min_cascada_litros),
+        inercia_exige_deposito:     bool(body.inercia_exige_deposito),
+        inercia_fuente_documento:   str(body.inercia_fuente_documento),
+        inercia_fuente_pagina:      str(body.inercia_fuente_pagina),
+        inercia_fuente_cita:        str(body.inercia_fuente_cita),
+        inercia_fuente_url:         str(body.inercia_fuente_url),
+        inercia_comprobado_por:     str(body.inercia_comprobado_por),
+        inercia_comprobado_at:      str(body.inercia_comprobado_at) || (num(body.inercia_min_litros) ? new Date().toISOString() : null),
+    } : {};
+
     return {
+        ...inercia,
         marca:                 str(body.marca)?.toUpperCase() || null,
         modelo_comercial:      str(body.modelo_comercial),
         tipo:                  str(body.tipo)?.toUpperCase() || null,

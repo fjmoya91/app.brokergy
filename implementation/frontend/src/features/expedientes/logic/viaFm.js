@@ -71,6 +71,47 @@ export function textoConsentimientoFmVarios({ codigo = 'RES060_FM', esEmpresa = 
     return `los Cedentes han sido informados del ahorro energético y económico derivado del cambio de la caldera por una bomba de calor (ficha ${codigo}, con factor multiplicador) y aceptan que: ${puntosFm({ esEmpresa })}.`;
 }
 
+// ── El documento INFORMADO del punto 13 de la RES060_FM, dentro del Convenio ──
+// La ficha pide, en las zonas D y E con un CEE de calificación F o G, «un documento
+// firmado por el propietario en el que conste que ha sido informado de que, debido
+// al deficiente aislamiento térmico de la vivienda, la bomba de calor podría no
+// alcanzar las prestaciones energéticas, económicas y de confort esperables y
+// previstas». No dice qué CEE (el de antes o el de después) ni qué calificación
+// (la global o la de la demanda), ni que tenga que ir aparte. Fran (30/11/2026):
+// va como cláusula del Convenio, como el consentimiento del punto 12, en TODOS los
+// RES060_FM de las zonas D y E y en condicional («si…F o G»): así vale se lea como
+// se lea, sin otra firma y sin esperar a la letra. Medido ese día: de 93 CEE
+// finales en D/E solo 1 sale F o G, pero de los iniciales, 135 de 253.
+
+/** La zona climática del expediente: la de la simulación y, si no, la del CEE inicial. */
+export function zonaDeExpediente(e = {}) {
+    const dcs = [e.oportunidades?.datos_calculo, e.oportunidad?.datos_calculo, e.datos_calculo];
+    return dcs.map((dc) => dc?.zona).find(Boolean) || dcs.map((dc) => dc?.inputs?.zona).find(Boolean)
+        || e.cee?.cee_inicial?.zonaClimatica || null;
+}
+
+/**
+ * ¿Lleva el Convenio la cláusula del punto 13? Solo la RES060_FM (las hibridaciones
+ * y la RES080_FM no lo piden) en zona D o E. Sin zona conocida, también, con el
+ * texto que lo dice en condicional. Devuelve `{ zona }` (null si no se conoce) o null.
+ */
+export function informadoFgEnConvenio(e = {}) {
+    if (!/^\d{2}RES060FM_\d+$/i.test(String(e.numero_expediente || '').trim())) return null;
+    const zona = zonaDeExpediente(e);
+    const l = letraZona(zona);
+    if (l && l !== 'D' && l !== 'E') return null;
+    return { zona: l ? String(zona).trim().toUpperCase() : null };
+}
+
+/** El texto de la cláusula: con la zona si se conoce; `varios`, en plural. */
+export function textoInformadoFg({ zona = null, varios = false, codigo = 'RES060_FM' } = {}) {
+    const quien = varios ? 'los Cedentes declaran que han sido informados' : 'el Cedente declara que ha sido informado';
+    const situacion = zona
+        ? `A los efectos del punto 13 del apartado 3 de la ficha ${codigo}, ${quien} de que, estando la vivienda en la zona climática <strong>${zona}</strong>, si dispone de un certificado de eficiencia energética con calificación F o G`
+        : `A los efectos del punto 13 del apartado 3 de la ficha ${codigo}, ${quien} de que, si la vivienda se encuentra en las zonas climáticas D o E y dispone de un certificado de eficiencia energética con calificación F o G`;
+    return `${situacion}, debido al deficiente aislamiento térmico de la vivienda, la bomba de calor podría no alcanzar las prestaciones energéticas, económicas y de confort esperables y previstas.`;
+}
+
 /** Nota al pie de la portada de la propuesta (vía FM elegida). */
 export const NOTA_FM_PROPUESTA = 'Si el bono se tramita por la vía del factor multiplicador, la ficha exige que el titular acepte por escrito, en el Convenio de Cesión, que el incentivo es un aumento patrimonial que tributa en su IRPF y que el ahorro dependerá de las condiciones de funcionamiento de la bomba de calor.';
 
@@ -96,7 +137,6 @@ export function lineaConsentimientoFm({ tuteo = true, trasAviso = true } = {}) {
 export function fichaOficialDeExpediente(e = {}) {
     if (!esNumeroFm(e.numero_expediente)) return null;
     const via = e.documentacion?.via_fm || {};
-    const zona = e.oportunidades?.datos_calculo?.zona || e.oportunidad?.datos_calculo?.zona
-        || e.datos_calculo?.zona || e.cee?.cee_inicial?.zonaClimatica || null;
+    const zona = zonaDeExpediente(e);
     return fichaOficialFm({ hibridacion: /RES093FM_/i.test(e.numero_expediente), zona, vulnerable: via.vulnerable === true });
 }

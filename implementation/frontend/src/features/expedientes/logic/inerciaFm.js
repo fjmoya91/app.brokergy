@@ -10,21 +10,38 @@
 //
 // La propia ficha lo cuelga del documento 3 —el certificado de la instalación de
 // la empresa habilitada, que es nuestro CIFO—, así que va DENTRO del CIFO, en una
-// hoja propia, y no como un papel más que firmar (Fran, 07/11/2026: «así usamos un
-// único documento que es el CIFO»). Las hibridaciones (RES09x_FM) no lo piden.
+// hoja propia, y no como un papel más que firmar (Fran, 07/11/2026). Las
+// hibridaciones (RES09x_FM) no lo piden.
 //
-// Los litros los declara el instalador y se teclean en Instalación
-// (`instalacion.inercia_litros`; el mínimo del fabricante, opcional, en
-// `instalacion.inercia_min_fabricante_litros`). El volumen específico NO se teclea:
-// se calcula con la potencia nominal TOTAL de la bomba (en cascada, la suma).
+// «DE ACUERDO CON LAS ESPECIFICACIONES DEL FABRICANTE» SE ACREDITA (Fran, 30/11/2026)
+// El mínimo del fabricante es del MODELO, no de la obra: está en el catálogo
+// (`aerotermia.inercia_*`, scripts/aerotermia_inercia.sql) con su FUENTE —documento,
+// página, cita literal y URL—. El instalador certifica UNO de dos casos:
+//   · `sin_deposito`: no hace falta depósito, porque el fabricante pide X L y la
+//     instalación tiene Y ≥ X siempre en circulación, también con todas las
+//     válvulas de zona cerradas;
+//   · `deposito`: lleva un depósito de inercia de Z L; total Y ≥ X.
+// En Instalación se elige el caso (`instalacion.inercia_modo`) y se teclean los
+// litros de la obra (`inercia_litros`, y `inercia_deposito_litros` si lo hay).
+// Sin el dato acreditado de CADA modelo, sin el caso o con Y < X, el CIFO FM NO se
+// genera: todo eso va a `falta`, que es lo que para la puerta de «Generar».
+//
+// Este módulo es ESM puro: lo importan el frontend y el backend (cifoService). El
+// catálogo NO lo carga él: se le pasa (`catalogo`), como array de filas o como
+// objeto/Map por id.
 // ============================================================================
 import { esNumeroFm } from './viaFm.js';
-import { potenciaTotal } from './aerotermiaUnits.js';
+import { potenciaTotal, getUnidades } from './aerotermiaUnits.js';
 
 /** El CIFO de este expediente lleva la hoja de inercia: vía FM y sustitución (no hibridación). */
 export function aplicaInerciaFm(numero) {
     return esNumeroFm(numero) && /RES060FM_/i.test(String(numero || ''));
 }
+
+export const MODOS_INERCIA = {
+    sin_deposito: 'Sin depósito de inercia: basta el agua de la instalación',
+    deposito: 'Con depósito de inercia',
+};
 
 const num = (v) => {
     if (v === null || v === undefined || v === '') return null;
@@ -34,33 +51,97 @@ const num = (v) => {
 
 const es = (n, dec = 0) => n.toLocaleString('es-ES', { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
+/** Los ids de catálogo de las unidades de calefacción (la 1 y las de cascada), en orden. */
+export function idsCatalogoInercia(inst = {}) {
+    return getUnidades(inst?.aerotermia_cal || {}).map(u => u?.aerotermia_db_id ?? null);
+}
+
+/** ¿La fila del catálogo trae el mínimo del fabricante ACREDITADO (número + documento + cita)? */
+export function inerciaAcreditada(fila) {
+    return !!(fila && num(fila.inercia_min_litros) && String(fila.inercia_fuente_documento || '').trim()
+        && String(fila.inercia_fuente_cita || '').trim());
+}
+
+const buscar = (catalogo, id) => {
+    if (!catalogo || id == null) return null;
+    if (catalogo instanceof Map) return catalogo.get(id) || catalogo.get(String(id)) || catalogo.get(Number(id)) || null;
+    if (Array.isArray(catalogo)) return catalogo.find(f => f && String(f.id) === String(id)) || null;
+    return catalogo[id] || catalogo[String(id)] || null;
+};
+
+const nombreModelo = (fila, u) => fila?.modelo_comercial || fila?.modelo_conjunto || u?.modelo || u?.modelo_conjunto || 'el equipo';
+
 /**
- * Lo que imprime el CIFO y lo que se avisa en Instalación.
- * Devuelve { litros, minFabricante, potenciaKw, unidades, especifico,
- *            litrosStr, potenciaStr, especificoStr, minStr, falta[], avisos[] }.
+ * Lo que imprime el CIFO y lo que se pide en Instalación.
+ * Devuelve { modo, litros, depositoLitros, minTotal, potenciaKw, unidades, especifico,
+ *            fuentes[], exigeDeposito, …Str, falta[], avisos[] }.
  */
-export function inerciaFm(inst = {}) {
+export function inerciaFm(inst = {}, catalogo = null) {
+    const m = String(inst?.inercia_modo || '').toLowerCase();
+    const modo = m === 'deposito' || m === 'sin_deposito' ? m : null;
     const litros = num(inst?.inercia_litros);
-    const minFabricante = num(inst?.inercia_min_fabricante_litros);
+    const depositoLitros = modo === 'deposito' ? num(inst?.inercia_deposito_litros) : null;
     const potenciaKw = potenciaTotal(inst?.aerotermia_cal || {}) || num(inst?.potencia_bomba) || null;
-    const unidades = Math.max(1, (inst?.aerotermia_cal?.equipos_extra || []).length + 1);
+    const unidadesArr = getUnidades(inst?.aerotermia_cal || {});
+    const unidades = Math.max(1, unidadesArr.length);
     const especifico = litros && potenciaKw ? Math.round((litros / potenciaKw) * 10) / 10 : null;
 
     const falta = [];
+    const avisos = [];
+
+    // El mínimo del fabricante, unidad a unidad, desde el catálogo.
+    const fuentes = [];
+    let minTotal = 0;
+    let acreditado = unidadesArr.length > 0;
+    let exigeDeposito = false;
+    for (const u of unidadesArr) {
+        const fila = buscar(catalogo, u?.aerotermia_db_id);
+        if (!inerciaAcreditada(fila)) {
+            acreditado = false;
+            falta.push(`Volumen mínimo de agua del fabricante de ${nombreModelo(fila, u)}, con su documento y su cita — en el catálogo de aerotermia (inercia, vía FM)`);
+            continue;
+        }
+        const min = num(fila.inercia_min_litros);
+        const porUnidad = unidades > 1 ? (num(fila.inercia_min_cascada_litros) || min) : min;
+        minTotal += porUnidad;
+        if (fila.inercia_exige_deposito) exigeDeposito = true;
+        if (!fuentes.some(f => String(f.id) === String(fila.id))) {
+            fuentes.push({
+                id: fila.id, modelo: nombreModelo(fila, u), min, porUnidad,
+                cascada: num(fila.inercia_min_cascada_litros),
+                documento: String(fila.inercia_fuente_documento).trim(),
+                pagina: String(fila.inercia_fuente_pagina || '').trim() || null,
+                cita: String(fila.inercia_fuente_cita).trim(),
+                url: String(fila.inercia_fuente_url || '').trim() || null,
+                exigeDeposito: !!fila.inercia_exige_deposito,
+            });
+        }
+    }
+    if (!unidadesArr.length) falta.push('Modelo de la bomba de calor (del catálogo) — en Instalación');
+    if (!acreditado) minTotal = null;
+
+    if (!modo) falta.push('Inercia (vía FM): si la instalación lleva depósito de inercia o no — en Instalación');
     if (!litros) falta.push('Volumen de agua total de la instalación (inercia, vía FM) — en Instalación');
     if (!potenciaKw) falta.push('Potencia nominal de la bomba de calor (para el volumen específico de la inercia)');
-
-    const avisos = [];
-    if (litros && minFabricante && litros < minFabricante) {
-        avisos.push(`El volumen declarado (${es(litros)} L) es MENOR que el mínimo que pide el fabricante (${es(minFabricante)} L): el certificado afirmaría algo que no se cumple.`);
+    if (modo === 'deposito' && !depositoLitros) falta.push('Capacidad del depósito de inercia (litros) — en Instalación');
+    if (modo === 'deposito' && depositoLitros && litros && depositoLitros > litros) {
+        falta.push(`El depósito de inercia (${es(depositoLitros)} L) no puede ser mayor que el volumen de agua total (${es(litros)} L) — en Instalación`);
+    }
+    if (modo === 'sin_deposito' && exigeDeposito) {
+        falta.push('El fabricante EXIGE depósito de inercia: la instalación no puede certificarse «sin depósito» — en Instalación');
+    }
+    // Lo que el instalador certifica tiene que cumplirse SIEMPRE: si no, no se genera.
+    if (litros && minTotal && litros < minTotal) {
+        falta.push(`El volumen de agua de la instalación (${es(litros)} L) es MENOR que el mínimo del fabricante (${es(minTotal)} L): el certificado afirmaría algo que no se cumple`);
     }
 
     return {
-        litros, minFabricante, potenciaKw, unidades, especifico,
+        modo, litros, depositoLitros, minTotal, potenciaKw, unidades, especifico, fuentes, exigeDeposito,
         litrosStr: litros ? `${es(litros)} litros` : '—',
+        depositoStr: depositoLitros ? `${es(depositoLitros)} litros` : null,
         potenciaStr: potenciaKw ? `${es(potenciaKw, potenciaKw % 1 ? 1 : 0)} kW${unidades > 1 ? ` (${unidades} unidades en cascada)` : ''}` : '—',
         especificoStr: especifico ? `${es(especifico, 1)} l/kW` : '—',
-        minStr: minFabricante ? `${es(minFabricante)} litros` : null,
+        minStr: minTotal ? `${es(minTotal)} litros` : null,
         falta,
         avisos,
     };

@@ -18,9 +18,9 @@
 | `consultas` | _(sin regla de nivel 2: lo que vale siempre está en CLAUDE.md)_ | — | 11 |
 | `cuadro-mando` | Cuadro de mando de dirección — EBITDA, caja, salud, previsión y negocio de toda la empresa | `.claude/rules/cuadro-mando.md` · 6,5 KB | 2 |
 | `documentacion-fotos` | Documentación y fotos — DocsManager, alcance, subida en tanda, buzón, ventanas, fotos del WhatsApp, Anexo Fotográfico | `.claude/rules/documentacion-fotos.md` · 20,2 KB | 25 |
-| `documentos` | Documentos oficiales — CIFO, fichas e impresos, Anexo I, Convenio de Cesión, hitos, rechazo y re-firma | `.claude/rules/documentos.md` · 54,0 KB | 14 |
+| `documentos` | Documentos oficiales — CIFO, fichas e impresos, Anexo I, Convenio de Cesión, hitos, rechazo y re-firma | `.claude/rules/documentos.md` · 58,3 KB | 14 |
 | `envolvente-ce3x` | Envolvente y CE3X — plano, motor y geometría, cerramientos y transmitancias, croquis, administrativos del .cex, PVGIS | `.claude/rules/envolvente-ce3x.md` · 115,4 KB | 44 |
-| `expedientes` | Expedientes — ciclo de vida, listado y columnas, rechazo, carpetas de Drive por estado | `.claude/rules/expedientes.md` · 16,6 KB | 5 |
+| `expedientes` | Expedientes — ciclo de vida, listado y columnas, rechazo, carpetas de Drive por estado | `.claude/rules/expedientes.md` · 17,0 KB | 5 |
 | `facturacion` | Facturación — presupuestos con partidas, catálogo de artículos y facturas propias | `.claude/rules/facturacion.md` · 19,8 KB | 6 |
 | `facturas` | Facturas — OCR e incidencias de las facturas de obra, PDF único, facturación del certificador | `.claude/rules/facturas.md` · 5,0 KB | 2 |
 | `firma` | Firma — Autofirma, firma a mano con el móvil, QR, integridad de la firma | `.claude/rules/firma.md` · 12,3 KB | 4 |
@@ -284,7 +284,7 @@
 - **200** → `.claude/rules/expedientes.md` — La vía del FACTOR MULTIPLICADOR (BOE-A-2026-23367, en vigor el 08/11/2026) es OTRO número: `26RES060FM_N` / …
 - **200.a** → `.claude/rules/documentos.md` — El Convenio de un expediente FM (`26RES060FM_N` / `26RES093FM_N`) lleva el CONSENTIMIENTO del IRPF que pide …
 - **200.b** → `.claude/rules/documentos.md` — El CIFO de un `26RES060FM_N` CERTIFICA la inercia hidráulica (documento 3.c de la ficha) en una hoja propia,…
-- **200.c** → `.claude/rules/documentos.md` — En un expediente FM la app GENERA los cinco documentos de firma de la ficha, y cada uno se firma donde ya fi…
+- **200.c** → `.claude/rules/documentos.md` — En un expediente FM la app GENERA los documentos de firma de la ficha, y cada uno se firma donde ya firma su…
 - **200.d** → `.claude/rules/documentos.md` — El Convenio de un expediente FM vale para las DOS fichas: la FM como PRINCIPAL y la general como SUBSIDIARIA…
 - **200.e** → `.claude/rules/documentos.md` — El CIFO de un `26RES060FM_N` / `26RES093FM_N` sale como su ficha FM, con la cifra FM y NUNCA con la vigente
 - **201** → `.claude/rules/cee-generacion.md` — RES060: en el CEE INICIAL la caldera que se cambia da SIEMPRE calefacción Y ACS, y un termo existente es su …
@@ -340,6 +340,8 @@
 - **247** → `.claude/rules/documentos.md` — Un interacumulador EXISTENTE sin placa se MARCA y va «NO LEGIBLE», no con raya ni pidiendo su serie
 - **247** → `.claude/rules/envolvente-ce3x.md` — La VISTA SENCILLA de la envolvente es OTRO PINTADO de la misma ventana, para RETOCAR un certificado ya hecho
 - **248** → `.claude/rules/envolvente-ce3x.md` — Regenerar el `.cex` no lo PISA: cada uno es una VERSIÓN numerada y se dice qué cambió
+- **249** → `.claude/rules/documentos.md` — En un expediente FM, lo que pide la ficha va en los documentos que ya se firman: el punto 13 (D/E) en el Con…
+- **250** → `.claude/rules/documentos.md` — La inercia del CIFO FM se certifica con el mínimo de agua del FABRICANTE, ACREDITADO en el catálogo; sin él,…
 
 ## Documentos por área
 
