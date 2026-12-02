@@ -169,6 +169,15 @@ No sale para una EMPRESA (no tributa en el IRPF), en el terciario ni con un bono
 Va aparte del consentimiento del IRPF de la vía FM (punto 12, «Sus firmas» de la hoja 2 y el Convenio):
 este es para TODAS las propuestas, por la vigente o por la FM.
 
+**01/12/2026: el «(*)» pasa a ser la NOTA 2 de la portada.** Lo pidió el rediseño validado de la
+propuesta. La fila que toca la cita:
+- con el IRPF sin descontar, la del bono: «Tributa en su IRPF como ganancia patrimonial · no está
+  descontado (nota 2)»;
+- descontado, la de impuestos: «19 % en la base del ahorro… (nota 2)».
+
+La hoja 4 la cita también junto al neto. El texto y los casos están en «La cifra principal (FM o
+vigente) y la NOTA 2 del IRPF en la propuesta» (regla 252).
+
 ## Consumidor vulnerable: × 1,5 en la oportunidad (09/11/2026)
 
 Fran: «que la oportunidad, si tiene lo del factor de vulnerabilidad, que lo calcule y que lo muestre». Las

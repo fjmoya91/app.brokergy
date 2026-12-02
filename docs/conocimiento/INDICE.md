@@ -32,11 +32,11 @@
 | `lotes` | Lotes y Sujeto Obligado — verificación, OCR de sus PDF, anexos MITECO, paquete ZIP, firmados, peticiones, factura | `.claude/rules/lotes.md` · 57,9 KB | 21 |
 | `oportunidades` | Oportunidades — estados, IDs, funnel, nueva simulación, aceptación y alta desde WhatsApp | `.claude/rules/oportunidades.md` · 39,3 KB | 13 |
 | `placas-catalogos` | Placas y catálogos — lectura de placas, nº de serie, aerotermia (EPREL, conjuntos), ventanas, fichas técnicas | `.claude/rules/placas-catalogos.md` · 33,8 KB | 11 |
-| `propuesta` | Propuesta — versiones, envío programado, presupuesto estimado/leído, portada, comisión y enlace de aceptación | `.claude/rules/propuesta.md` · 32,0 KB | 12 |
+| `propuesta` | Propuesta — versiones, envío programado, presupuesto estimado/leído, portada, comisión y enlace de aceptación | `.claude/rules/propuesta.md` · 34,3 KB | 13 |
 | `rite-app` | App RITE — rite.brokergy.es: la memoria RITE suelta de un instalador, rápida o extendida | `.claude/rules/rite-app.md` · 4,8 KB | 1 |
 | `seguimiento` | Seguimiento — parte diario, radar de bloques, enlaces de acción y envío en bloque | `.claude/rules/seguimiento.md` · 5,2 KB | 8 |
 | `transversal-backend` | Backend — lo que vale para CUALQUIER ruta o servicio | `.claude/rules/transversal-backend.md` · 14,6 KB | 4 |
-| `transversal-frontend` | Frontend — lo que vale para CUALQUIER pantalla | `.claude/rules/transversal-frontend.md` · 17,3 KB | 7 |
+| `transversal-frontend` | Frontend — lo que vale para CUALQUIER pantalla | `.claude/rules/transversal-frontend.md` · 17,5 KB | 7 |
 | `whatsapp` | WhatsApp — sesión, entrega (ACK), adjuntos, etiquetas, agenda y bot de clientes | `.claude/rules/whatsapp.md` · 49,5 KB | 22 |
 
 ## Reglas numeradas → dónde están
@@ -343,6 +343,7 @@
 - **249** → `.claude/rules/documentos.md` — En un expediente FM, lo que pide la ficha va en los documentos que ya se firman: el punto 13 (D/E) en el Con…
 - **250** → `.claude/rules/documentos.md` — La inercia del CIFO FM se certifica con el mínimo de agua del FABRICANTE, ACREDITADO en el catálogo; sin él,…
 - **251** → `.claude/rules/propuesta.md` — El PRECIO CAE y el AHORRO estimado se imprimen bajo el bono solo con el interruptor «Precio CAE y ahorro», y…
+- **252** → `.claude/rules/propuesta.md` — La propuesta lleva UNA cifra principal; con la vía FM elegida es la de la FM y la vigente va en un recuadro …
 
 ## Documentos por área
 
@@ -732,6 +733,7 @@
 ### propuesta
 
 - `docs/conocimiento/propuesta/biomasa-la-deduccion-del-irpf-exige-placas-solares.md` — Caldera de BIOMASA: la deducción del IRPF exige placas solares; el CAE no (2026-10-10)
+- `docs/conocimiento/propuesta/cifra-principal-fm-y-nota-2-del-irpf.md` — La cifra principal (FM o vigente) y la NOTA 2 del IRPF en la propuesta (2026-12-01)
 - `docs/conocimiento/propuesta/condiciones-reforzadas-perfil-exigente.md` — Condiciones reforzadas: el «Perfil exigente» (2026-11-05)
 - `docs/conocimiento/propuesta/enviada-con-cualquier-envio-y-a-quien-le-ha-llegado.md` — ENVIADA con cualquier envío, y la lista dice A QUIÉN le ha llegado (2026-10-14)
 - `docs/conocimiento/propuesta/hibridacion-caldera-retirada-o-mantenida.md` — Hibridación: la propuesta enseña el bono RETIRANDO y MANTENIENDO la caldera (2026-10-01)

@@ -13,6 +13,14 @@
  * solo lo dice. Empresas y terciario, nada: tributan por su impuesto de sociedades
  * o su actividad, y la cifra sería otra.
  *
+ * NOTA 2, siempre en el mismo sitio (Fran, 01/12/2026, rediseño validado en Claude
+ * Design): la letra pequeña deja de ser un «(*)» y pasa a ser la NOTA 2 de la portada,
+ * con el texto llano (base del ahorro, tramos, renta del año del cobro, no es
+ * subvención). La fila del bono la cita: apagado, «Tributa en su IRPF como ganancia
+ * patrimonial · no está descontado (nota 2)»; encendido, la fila de impuestos lleva
+ * «19 % en la base del ahorro, como ganancia patrimonial (nota 2)». La cifra del
+ * impuesto estimado (30/11/2026) se mantiene dentro de la nota.
+ *
  * La FM lo exige además como consentimiento firmado (punto 12 de la ficha; va en
  * el Convenio, `viaFm.textoConsentimientoFm`): esto es la información previa, en
  * todas las propuestas, vaya o no por la FM.
@@ -33,6 +41,18 @@ export function irpfDelBono(fin) {
     return Math.round(calcularIrpfGananciaPatrimonial(Number(fin.caeBonus) || 0));
 }
 
+export const IRPF_NO_SUBVENCION = 'No es una subvención: no reduce la deducción del IRPF por la obra.';
+
+/** Bajo la fila del bono, con el impuesto SIN descontar. */
+export const filaBonoIrpf = (n) => `Tributa en su IRPF como ganancia patrimonial · no está descontado (nota ${n})`;
+
+/** Bajo la fila «Impuestos aplicables…», con el impuesto descontado. */
+export function filaImpuestoIrpf(fin, n) {
+    const bono = Number(fin?.caeBonus) || 0;
+    const tipo = bono > 6000 ? '19 % y 21 %' : '19 %';
+    return `${tipo} en la base del ahorro, como ganancia patrimonial (nota ${n})`;
+}
+
 /**
  * @param {object}  o
  * @param {Array<{fin:object, nombre?:string}>} o.opciones  Las tablas de la portada, en orden.
@@ -43,16 +63,16 @@ export function notaIrpfBono({ opciones = [], terciario = false } = {}) {
     if (terciario) return null;
     const ops = opciones.filter((o) => o?.fin && esParticular(o.fin) && Math.round(Number(o.fin.caeBonus) || 0) > 0);
     if (!ops.length) return null;
-    const base = 'El Bono Energético CAE es un incremento patrimonial que tributa en el IRPF de quien lo cobra (ganancia patrimonial, en la base del ahorro; DGT V2137-25)';
+    const base = 'El Bono Energético CAE tributa en el IRPF del titular como ganancia patrimonial, en la base del ahorro (19 % hasta 6.000 €; 21 % de 6.000 € a 50.000 €), en la renta del año en que se cobra.';
     const enTabla = ops.every((o) => Math.round(Number(o.fin.irpfCaeAmount) || 0) > 0);
-    if (enTabla) return { texto: `${base}: el impuesto estimado ya figura en la tabla.`, enTabla: true };
+    if (enTabla) return { texto: `${base} En esta propuesta lo hemos descontado como estimación: el impuesto estimado ya figura en la tabla. ${IRPF_NO_SUBVENCION}`, enTabla: true };
     const cifras = ops.map((o) => ({ nombre: o.nombre || null, eur: irpfDelBono(o.fin) }));
     const varias = cifras.length > 1 && cifras.some((c) => c.nombre);
     const cuanto = varias
         ? cifras.map((c) => `unos ${fmt(c.eur)} € ${c.nombre ? `en la ${c.nombre}` : ''}`.trim()).join(' y ')
         : `unos ${fmt(cifras[0].eur)} €`;
     return {
-        texto: `${base}. ${varias ? 'Con estos importes' : 'Con este importe'}, el impuesto estimado sería de ${cuanto} (19 % hasta 6.000 €, 21 % de 6.000 a 50.000 €), según la situación fiscal de cada contribuyente.`,
+        texto: `${base} No está descontado de las cifras de esta propuesta: ${varias ? 'con estos importes' : 'con este importe'}, el impuesto estimado sería de ${cuanto}, según la situación fiscal de cada contribuyente. ${IRPF_NO_SUBVENCION}`,
         enTabla: false,
     };
 }

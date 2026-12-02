@@ -145,14 +145,35 @@ ok(textosAcs.every((s) => !/\p{Extended_Pictographic}/u.test(s)), 'sin emojis');
 const { notaIrpfBono } = await import('../../frontend/src/features/calculator/logic/notaIrpfBono.js');
 const part = (caeBonus, irpfCaeAmount = 0) => ({ isParticular: true, caeBonus, irpfCaeAmount });
 let n = notaIrpfBono({ opciones: [{ fin: part(3200) }] });
-ok(n && !n.enTabla && /incremento patrimonial/.test(n.texto) && /unos 608 €/.test(n.texto) && /Con este importe/.test(n.texto), 'toggle apagado: 3.200 € → «unos 608 €»');
+ok(n && !n.enTabla && /ganancia patrimonial/.test(n.texto) && /unos 608 €/.test(n.texto) && /con este importe/.test(n.texto) && /No está descontado/.test(n.texto) && /No es una subvención/.test(n.texto), 'toggle apagado: 3.200 € → «unos 608 €»');
 n = notaIrpfBono({ opciones: [{ fin: part(9000), nombre: 'opción 1' }, { fin: part(8000), nombre: 'opción 2' }] });
-ok(n && /unos 1\.770 € en la opción 1 y unos 1\.560 € en la opción 2/.test(n.texto) && /Con estos importes/.test(n.texto), 'dos opciones: una cifra por opción');
+ok(n && /unos 1\.770 € en la opción 1 y unos 1\.560 € en la opción 2/.test(n.texto) && /con estos importes/.test(n.texto), 'dos opciones: una cifra por opción');
 n = notaIrpfBono({ opciones: [{ fin: part(3200, 608) }] });
 ok(n?.enTabla && /ya figura en la tabla/.test(n.texto) && !/608/.test(n.texto), 'toggle encendido: la cifra va en la tabla y la nota solo lo dice');
 ok(notaIrpfBono({ opciones: [{ fin: { isParticular: false, caeBonus: 5000 } }] }) === null, 'empresa: sin nota');
 ok(notaIrpfBono({ opciones: [{ fin: part(5000) }], terciario: true }) === null, 'terciario: sin nota');
 ok(notaIrpfBono({ opciones: [{ fin: part(0) }] }) === null, 'bono 0: sin nota');
+
+// ── La CIFRA PRINCIPAL: FM o vigente (01/12/2026, logic/cifraPrincipal.js) ──
+const cp = await import('../../frontend/src/features/calculator/logic/cifraPrincipal.js');
+const resCp = { financials: { caeBonus: 2015.13, costeFinal: 12984.87 }, financialsRes060FC: { caeBonus: 4748.10, costeFinal: 10251.90 } };
+ok(cp.cifraPrincipal(resCp, {}) === 'vigente', 'sin vía FM elegida: manda la vigente');
+ok(cp.cifraPrincipal(resCp, { ruta_fm: true }) === 'fm', 'vía FM elegida: manda la FM');
+ok(cp.cifraPrincipal(resCp, { ruta_fm: true, isReforma: true }) === 'vigente', 'reforma: no se toca');
+ok(cp.cifraPrincipal({ financials: resCp.financials }, { ruta_fm: true }) === 'vigente', 'sin cifra FM: la vigente');
+const rCp = cp.resultConCifraPrincipal(resCp, { ruta_fm: 'true' });
+ok(rCp.financials.caeBonus === 4748.10 && rCp.financialsVigente.caeBonus === 2015.13, 'la propuesta va con la FM y guarda la vigente aparte (lo sellado es lo impreso)');
+ok(cp.resultConCifraPrincipal(resCp, {}) === resCp, 'sin FM: el mismo result');
+const rec = cp.recuadroFmPrincipal({ fm: rCp.financials, vigente: rCp.financialsVigente, conObra: true, inputs: {} });
+ok(/15 de enero al 31 de diciembre de 2027/.test(rec.titulo), 'recuadro: fechas de la solicitud');
+ok(/vía vigente: 2\.015,13 € de bono y la inversión neta final quedaría en 12\.984,87 €/.test(rec.parrafos[1]) && /No se suman/.test(rec.parrafos[1]), 'recuadro: la vigente aparte, nunca sumada');
+ok(rec.parrafos[1].startsWith(rec.fuerte), 'recuadro: la negrita es el principio del párrafo');
+ok(/28\/02\/2028/.test(cp.lineaFmPrincipal({ fm: 4748, vigente: 2015, inputs: { tipoInmueble: 'bloque' } })), 'comunidades: hasta el 28/02/2028');
+const msgCp = cp.lineaFmPrincipal({ fm: 4748.1, vigente: 2015.13, inputs: {} });
+ok(msgCp === 'Por la vía del factor multiplicador te corresponden unos 4.748 € (estimado). Se solicita del 15/01/2027 al 31/12/2027, por orden de presentación y con cupo. Si al final no se cumple algún requisito, irías por la vía vigente: 2.015 €. No se suman.', 'mensaje con la FM principal: el texto validado');
+const nIrpf = await import('../../frontend/src/features/calculator/logic/notaIrpfBono.js');
+ok(nIrpf.filaBonoIrpf(2) === 'Tributa en su IRPF como ganancia patrimonial · no está descontado (nota 2)', 'fila del bono: cita la nota 2');
+ok(/^19 % en la base/.test(nIrpf.filaImpuestoIrpf({ caeBonus: 3000 }, 2)) && /^19 % y 21 %/.test(nIrpf.filaImpuestoIrpf({ caeBonus: 9000 }, 2)), 'fila de impuestos: 19 % (y 21 % por encima de 6.000 €)');
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\n✓ todo correcto');
 process.exit(fallos ? 1 : 0);

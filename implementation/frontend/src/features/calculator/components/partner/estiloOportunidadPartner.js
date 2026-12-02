@@ -230,5 +230,26 @@ export const CSS_OPORTUNIDAD_PARTNER = `
 .po-corr-bts .po-btn2{min-height:54px;padding:0 22px;border-color:rgba(20,17,17,.14)}
 .po-corr-bts.solo{grid-template-columns:1fr;max-width:200px}
 @media(max-width:767px){.po-corr-pie{gap:6px;padding:10px 16px 14px}.po-corr-estado{font-size:12px}.po-corr-bts{flex-basis:100%;max-width:none}}
+/* 01/12/2026: la FM como cifra principal, «Si al final no cumple», «En la propuesta» y el instalador del distribuidor */
+.po-fechas{margin:12px 0 0;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--tinta);color:#fff;font-size:13px;line-height:1.4}
+.po-fechas svg{flex:none;color:var(--lima)}
+.po-vig{background:#eef4d8}
+.po-inst{margin-top:6px;font-size:13px;color:var(--gris)}
+.po-inst b{color:var(--tinta)}
+.po-inst select{min-height:40px;border-radius:10px;border:1px solid rgba(20,17,17,.18);background:#fff;color:var(--tinta);font:inherit;font-weight:600;padding:0 8px}
+.po-link-in{min-height:0;font-size:13px}
+.po-enprop{display:flex;flex-direction:column;gap:10px;padding:18px 20px}
+.po-enprop-fila{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.po-enprop-fila+.po-enprop-fila{padding-top:10px;border-top:1px solid var(--linea)}
+.po-enprop-fila b{display:block;font-size:14px}
+.po-enprop-fila small{display:block;font-size:12.5px;color:var(--gris)}
+.po-sw{position:relative;flex:none;width:50px;height:30px;border-radius:999px;border:0;padding:0;cursor:pointer;background:#e3e0da}
+.po-sw span{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(20,17,17,.25);transition:left .15s}
+.po-sw.on{background:var(--naranja)}
+.po-sw.on span{left:23px}
+.po-seg{display:inline-flex;gap:2px;padding:3px;border-radius:13px;background:#f1efea}
+.po-seg button{min-height:36px;padding:0 12px;border-radius:11px;border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:700;color:var(--gris);cursor:pointer}
+.po-seg button.on{background:#fff;color:var(--tinta);box-shadow:0 1px 2px rgba(20,17,17,.12)}
+.po-sw:focus-visible,.po-seg button:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){.po *{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 `;

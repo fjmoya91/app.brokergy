@@ -12,7 +12,18 @@
  *     `&acs=no`, `&estado=ENVIADA`, `&bono=3400`, `&rev=1` revisión pedida, `&cee=1` con
  *     el CEE cargado, `&corregir=1` con «Corregir datos» abierto —el formulario de
  *     verdad, en su tarjeta clara—, `&sucio=1` con cambios sin guardar), con «Pedir que
- *     vaya por FM» y «Solicitar revisión» SIMULADOS.
+ *     vaya por FM» y «Solicitar revisión» SIMULADOS. `&ruta=fm`: con la vía FM elegida
+ *     (la FM es la cifra principal); `&rol=distribuidor`: con el instalador de la obra;
+ *   · la OPORTUNIDAD vista por el EQUIPO (`?vista=equipo`, ADMIN; `&rol=trabajador`,
+ *     `&ruta=fm`, `&fm=no|bloquea`, `&irpf=1` con el IRPF del bono descontado), con el
+ *     panel crema de arriba y el formulario de siempre en `.theme-light`.
+ *   · la PROPUESTA (`?vista=propuesta`, ADMIN): el `ProposalModal` de verdad con el
+ *     cálculo de la app (`computeFullCalculatorResult`) sobre una unifamiliar de prueba en
+ *     zona D3; `&ruta=fm` (la FM como cifra principal), `&precio=1` (precio CAE y ahorro),
+ *     `&irpf=1` (IRPF del bono descontado), `&obra=0` (sin coste de obra), `&fmoff=1` (sin
+ *     la vía FM en la propuesta), `&presu=N` (presupuesto).
+ * Las cifras salen de `calculateFinancials` (la de la app), con 20,15 MWh a 100 €/MWh
+ * en la vía vigente y 47,48 MWh en la FM (los números del prototipo, 26RES060_OP381).
  * La lectura de la placa va SIMULADA (`?placa=ok|incompleta|no_valida|error`) y toda
  * otra llamada que no sea un GET se corta aquí: local escribe en PRODUCCIÓN.
  */
@@ -21,6 +32,7 @@ import ReactDOM from 'react-dom/client';
 import axios from 'axios';
 import '../index.css';
 import { AuthContext } from '../context/AuthContext';
+import { ModalProvider } from '../context/ModalContext';
 import { CSS_LANDING_CARTA } from '../features/landing/estiloCarta';
 import { StepPlacaCaldera, PLACA_CALDERA_VACIA } from '../features/landing/steps/StepPlacaCaldera';
 import { StepDocsObra } from '../features/landing/steps/StepDocsObra';
@@ -30,6 +42,10 @@ import LandingFunnelView from '../features/landing/views/LandingFunnelView';
 import { ResumenOportunidadPartner } from '../features/calculator/components/partner/ResumenOportunidadPartner';
 import { CorregirDatosPartner } from '../features/calculator/components/partner/CorregirDatosPartner';
 import { CalculatorForm } from '../features/calculator/components/CalculatorForm';
+import { PanelOportunidadEquipo } from '../features/calculator/components/equipo/PanelOportunidadEquipo';
+import { calculateFinancials } from '../features/calculator/logic/calculation';
+import { ProposalModal } from '../features/calculator/components/ProposalModal';
+import { computeFullCalculatorResult } from '../features/landing/data/landingCalculation';
 
 const params = new URLSearchParams(location.search);
 const MODO_PLACA = params.get('placa') || 'ok';
@@ -76,6 +92,12 @@ axios.interceptors.request.use((config) => {
             const blob = await fetch('/api/catastro/image/7847709VJ9374N0001DD').then(r => r.blob());
             ok({ data: blob, status: 200, statusText: 'OK', headers: { 'x-fecha-panorama': '2023-05' }, config });
         }, 800));
+    } else if (url.includes('/instaladores') && metodo === 'get') {
+        // Los instaladores de la red del distribuidor: SIMULADOS.
+        config.adapter = () => Promise.resolve({ data: [
+            { id_empresa: 'i1', razon_social: 'INSTALACIONES DE EJEMPLO SL', acronimo: 'INST. EJEMPLO' },
+            { id_empresa: 'i2', razon_social: 'CLIMA PRUEBA SL', acronimo: 'CLIMA PRUEBA' },
+        ], status: 200, statusText: 'OK', headers: {}, config });
     } else if (url.includes('/peticion-fm')) {
         // «Pedir que vaya por FM»: SIMULADO, devuelve lo que guardaría el servidor.
         const body = typeof config.data === 'string' ? JSON.parse(config.data || '{}') : (config.data || {});
@@ -97,6 +119,94 @@ axios.interceptors.request.use((config) => {
 
 const PARTNER = { nombre: 'Pepe Instalador', razon_social: 'INSTALACIONES PRUEBA', rol: 'INSTALADOR', id_rol: 3 };
 const ADMIN = { nombre: 'Fran', rol: 'ADMIN', id_rol: 1 };
+const DISTRIBUIDOR = { nombre: 'Distri', razon_social: 'DISTRIBUIDOR PRUEBA', rol: 'DISTRIBUIDOR', id_rol: 5, prescriptor_id: 'd1' };
+const TRABAJADOR = { nombre: 'Equipo', rol: 'TRABAJADOR', id_rol: 8 };
+
+// Las cifras de verdad (`calculateFinancials`): la vía vigente y la FM.
+function financierosBanco(datos, kwh) {
+    return calculateFinancials({
+        presupuesto: Number(datos.presupuesto) || 0, savingsKwh: kwh, caePriceClient: 100, caePriceSO: Number(datos.caePriceSO) || 170,
+        discountCertificates: !!datos.discountCertificates, includeLegalization: !!datos.includeLegalization,
+        includeIrpf: datos.includeIrpf !== false, titularType: datos.titularType || 'particular',
+        aplicarIrpfCae: !!datos.aplicarIrpfCae, includeIVA: !!datos.includeIVA, includeItp: !!datos.includeItp,
+        costeVerificacion: Number(datos.costeVerificacion) || 0,
+    });
+}
+function resultBanco(datos, { bono = null, fm = 'si', reforma = false } = {}) {
+    const kwhVig = bono ? bono * 10 : 20150;
+    const financials = financierosBanco(datos, kwhVig);
+    return {
+        financials,
+        ...(reforma ? { financialsRes080: { presupuesto: 30400, presupuestoTotal: 30400, caeBonus: 6120, irpfDeduction: 9000, caeMaintenanceCost: 250, costeFinal: 15530 } } : {}),
+        selectedModel: { marca: 'MARCA', modelo: 'Aerotermia 12 kW' },
+        savings: { savingsKwh: kwhVig },
+        ...(fm === 'no' ? {} : {
+            res060fc: {
+                ficha: 'RES060_FM', dcalFuente: 'simulacion', acsSupuesto: params.get('acs') === 'no', cae: 47481,
+                elegible: fm !== 'bloquea',
+                avisos: fm === 'bloquea'
+                    ? [{ tono: 'bloquea', texto: 'la caldera de hoy es de biomasa: va por la vía normal.' }]
+                    : [{ tono: 'aviso', texto: 'Falta el depósito de inercia del mínimo del fabricante.' }, { tono: 'aviso', texto: 'Justificar que la bomba cubre toda la calefacción.' }],
+            },
+            financialsRes060FC: financierosBanco(datos, 47481),
+        }),
+    };
+}
+
+// La PROPUESTA (`?vista=propuesta`): unifamiliar de prueba (la de test_cee_ciego.mjs).
+function PropuestaBanco() {
+    const [inputs, setInputs] = React.useState(() => ({
+        id_oportunidad: '26RES060_OP000', estado: 'PTE ENVIAR', referenciaCliente: 'CLIENTE DE PRUEBA',
+        direccion: 'CL EJEMPLO 12 13250 MIGUELTURRA (CIUDAD REAL)',
+        rc: '0000000AA0000A0001AA', anio: 2017, tipo: 'unifamiliar', zona: 'D3', superficie: 216, superficieCalefactable: 216,
+        provincia: '13', municipio: 'MIGUELTURRA', patios: 0,
+        plantas: 3, altura: 2.7, fachadas: 4, gla: 12, ach: 0.63, uMuro: 0.27, uCubierta: 0.22, ventanaU: 1.4,
+        boilerId: 'gas_post98_auto', boilerEff: 0.73, fuelType: 'gas_natural', boilerHeatingType: 'Gas', boilerAcsType: 'Gas',
+        emitterType: 'radiadores_convencionales', scopHeating: 4, scopAcs: 3, changeAcs: true, dacs: 2731.4,
+        demandMode: 'estimated', isReforma: false, reformaType: 'none', presupuesto: Number(params.get('presu')) || 15000, caePriceClient: 100, caePriceSO: 160,
+        participation: 100, numOwners: 1, titularType: 'particular', includeIrpf: true, orientacion: 'media', subtipo: 'intermedio',
+        sueloTipo: 'terreno', potenciaBomba: 12, savingsMode: 'real', guia_transmitancias: 'ce3x-3.2', calibracion_demanda: '2026-10',
+        construcciones_elegidas: ['1/02/01', '1/00/01', '1/01/01'],
+        ruta_fm: params.get('ruta') === 'fm',
+        mostrarPrecioCae: params.get('precio') === '1',
+        aplicarIrpfCae: params.get('irpf') === '1',
+        hideBudget: params.get('obra') === '0',
+        ...(params.get('fmoff') === '1' ? { fm_en_propuesta: false } : {}),
+    }));
+    const result = React.useMemo(() => computeFullCalculatorResult(inputs), [inputs]);
+    return (
+        <div className="min-h-screen bg-bkg-base text-white">
+            <ProposalModal isOpen onClose={() => console.info('[banco] cerrar')} result={result} inputs={inputs}
+                onInputChange={setInputs} onSaveRequest={() => console.info('[banco] guardar')} />
+        </div>
+    );
+}
+
+// La OPORTUNIDAD vista por el EQUIPO (`?vista=equipo`).
+function OportunidadEquipo({ user }) {
+    const fm = params.get('fm') || 'si';
+    const [datos, setDatos] = React.useState(() => ({
+        id_oportunidad: '26RES060_OP000', estado: 'ENVIADA', direccion: 'CL EJEMPLO 12 13700 TOMELLOSO (CIUDAD REAL)', municipio: 'TOMELLOSO',
+        superficie: 144.6, superficieCalefactable: 144.6, zona: 'D3', presupuesto: 15000, changeAcs: true, demandMode: 'estimated', numOwners: 1,
+        includeIrpf: true, caePriceSO: 170, titularType: 'particular', aplicarIrpfCae: params.get('irpf') === '1',
+        ...(params.get('ruta') === 'fm' ? { ruta_fm: true } : {}),
+    }));
+    const result = resultBanco(datos, { fm });
+    const esAdmin = user.rol === 'ADMIN';
+    return (
+        <div className="min-h-screen bg-bkg-base p-3 md:p-6">
+            <div className="max-w-[1400px] mx-auto animate-fade-in text-white theme-light oe-pagina">
+                <style>{'.oe-pagina{background:#faf9f7;border-radius:28px;padding:20px 16px 28px;color-scheme:light}@media(min-width:768px){.oe-pagina{padding:26px 28px 34px}}'}</style>
+                <PanelOportunidadEquipo inputs={datos} result={result} setInputs={setDatos} isAdmin={esAdmin} verMargen={esAdmin}
+                    onAccion={(a) => console.info('[banco] acción', a)} onVerFm={() => console.info('[banco] ver FM')} onVerVia={() => console.info('[banco] ver vía')} />
+                <CalculatorForm inputs={datos} onInputChange={(fn) => setDatos((prev) => (typeof fn === 'function' ? fn(prev) : { ...prev, ...fn }))}
+                    onCalculate={() => {}} result={result} showBrokergy={esAdmin}
+                    demandMode={datos.demandMode} onDemandModeChange={(m) => setDatos((p) => ({ ...p, demandMode: m }))}
+                    xmlDemandData={datos.xmlDemandData} onOpenEmisionesTable={() => {}} dbModels={[]} />
+            </div>
+        </div>
+    );
+}
 
 function Piel({ children }) {
     return (
@@ -200,6 +310,9 @@ function OportunidadPartner() {
         ...(params.get('cee') === '1' || params.get('rev') === 'hecha' ? { xmlDemandData: { demandaCalefaccion: 180 } } : {}),
     };
     const bonoPrueba = Number(params.get('bono')) || 2640;
+    if (params.get('ruta') === 'fm') inputs.ruta_fm = true;
+    const distribuidor = params.get('rol') === 'distribuidor';
+    if (distribuidor) inputs.instalador_asociado_id = 'i1';
     const reforma = params.get('reforma') === '1';
     if (reforma) Object.assign(inputs, { isReforma: true, comparativaReforma: params.get('solo') === '1' ? false : true });
     const [abierto, setAbierto] = React.useState(params.get('corregir') === '1');
@@ -207,23 +320,13 @@ function OportunidadPartner() {
     const [sucio, setSucio] = React.useState(params.get('sucio') === '1');
     // el formulario normaliza datos al montarse: eso no son «cambios sin guardar»
     const montado = React.useRef(performance.now());
-    const result = {
-        financials: { presupuesto: 12400, presupuestoTotal: 12400, caeBonus: bonoPrueba, irpfDeduction: 7440, caeMaintenanceCost: 250, costeFinal: Math.max(0, 12400 - bonoPrueba - 7440 + 250) },
-        ...(reforma ? { financialsRes080: { presupuesto: 30400, presupuestoTotal: 30400, caeBonus: 6120, irpfDeduction: 9000, caeMaintenanceCost: 250, costeFinal: 15530 } } : {}),
-        selectedModel: { marca: 'MARCA', modelo: 'Aerotermia 12 kW' },
-        ...(fm === 'no' ? {} : {
-            res060fc: {
-                ficha: 'RES060_FM', dcalFuente: 'simulacion', acsSupuesto: params.get('acs') === 'no',
-                elegible: fm !== 'bloquea',
-                avisos: fm === 'bloquea' ? [{ tono: 'bloquea', texto: 'la caldera de hoy es de biomasa: va por la vía normal.' }] : [],
-            },
-            financialsRes060FC: { caeBonus: 5280 },
-        }),
-    };
+    const result = resultBanco({ ...datos, presupuesto: datos.presupuesto || 12400 }, { bono: params.get('bono') ? bonoPrueba : null, fm, reforma });
     return (
         <div className="min-h-screen bg-bkg-base text-white p-4 md:p-8 max-md:pb-28">
             <div className="max-w-6xl mx-auto">
-                <ResumenOportunidadPartner inputs={inputs} result={result}
+                <ResumenOportunidadPartner inputs={{ ...inputs, hideBudget: datos.hideBudget, includeIVA: datos.includeIVA, instalador_asociado_id: datos.instalador_asociado_id ?? inputs.instalador_asociado_id, titularType: datos.titularType }} result={result}
+                    onInputChange={(fn) => setDatos((prev) => (typeof fn === 'function' ? fn(prev) : { ...prev, ...fn }))}
+                    distribuidorId={distribuidor ? 'd1' : null}
                     sinGuardar={sucio} formularioAbierto={abierto}
                     onAccion={(a) => { console.info('[banco] acción', a); if (a === 'guardar') setSucio(false); }} onCorregir={() => setAbierto(true)} />
                 {/* «Corregir datos»: el formulario DE VERDAD, en su tarjeta clara */}
@@ -250,7 +353,12 @@ function OportunidadPartner() {
 }
 
 function Banco() {
-    if (VISTA === 'oportunidad') return <AuthContext.Provider value={{ user: PARTNER }}><OportunidadPartner /></AuthContext.Provider>;
+    if (VISTA === 'oportunidad') return <AuthContext.Provider value={{ user: params.get('rol') === 'distribuidor' ? DISTRIBUIDOR : PARTNER }}><OportunidadPartner /></AuthContext.Provider>;
+    if (VISTA === 'propuesta') return <AuthContext.Provider value={{ user: ADMIN }}><ModalProvider><PropuestaBanco /></ModalProvider></AuthContext.Provider>;
+    if (VISTA === 'equipo') {
+        const u = params.get('rol') === 'trabajador' ? TRABAJADOR : ADMIN;
+        return <AuthContext.Provider value={{ user: u }}><ModalProvider><OportunidadEquipo user={u} /></ModalProvider></AuthContext.Provider>;
+    }
     if (VISTA === 'alta') return <AuthContext.Provider value={{ user: PARTNER }}><AltaCompleta /></AuthContext.Provider>;
     if (VISTA === 'ficha') return <AuthContext.Provider value={{ user: PARTNER }}><FichaInmueble /></AuthContext.Provider>;
     if (VISTA === 'docs') return <AuthContext.Provider value={{ user: PARTNER }}><PasoDocs /></AuthContext.Provider>;

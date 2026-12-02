@@ -4,6 +4,7 @@ import { CalculatorForm } from '../components/CalculatorForm';
 import { ResultsPanel } from '../components/ResultsPanel';
 import { ResumenOportunidadPartner } from '../components/partner/ResumenOportunidadPartner';
 import { CorregirDatosPartner } from '../components/partner/CorregirDatosPartner';
+import { PanelOportunidadEquipo } from '../components/equipo/PanelOportunidadEquipo';
 import { getRoleFlags } from '../../../utils/roleFlags';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -1183,183 +1184,11 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
     };
 
     return (
-        <div className={`animate-fade-in text-white ${result?.financials?.caeBonus !== undefined ? (esPartner ? 'max-md:pb-28' : 'md:pt-28 max-md:pb-28') : ''}`}>
-            {/* Sticky Bono Badge (equipo interno; el partner tiene su resumen) */}
-            {!esPartner && result?.financials?.caeBonus !== undefined && (() => {
-                const showDual = inputs.isReforma && result.financialsRes080;
-                const showOnlyReforma = showDual && inputs?.comparativaReforma === false;
-                const fmt = (n) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
-                const fmtMwh = (n) => new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(n / 1000);
-                const currentFinancials = showOnlyReforma ? result.financialsRes080 : result.financials;
-                // Chip «FM» (factor multiplicador): la ficha que toca (RES060_FM o la de
-                // hibridación de la zona) y, si algo impide pedirlo, tachado y con el porqué.
-                // Con la D_cal de la simulación (sin CEE) lleva «≈»: es una estimación.
-                const fcNoElegible = result.res060fc?.elegible === false;
-                const fcTitulo = fcNoElegible
-                    ? `No se puede pedir: ${(result.res060fc.avisos || []).find(a => a.tono === 'bloquea')?.texto || ''}`
-                    : `Ver desglose de la ficha ${result.res060fc?.ficha || 'RES060_FM'}${result.res060fc?.dcalFuente === 'simulacion' ? ' (D_cal estimada: sin CEE)' : ''}`;
-                const fmAprox = result.res060fc?.dcalFuente === 'simulacion' ? '≈' : '';
-                // El mismo chip para la RES080_FM (rehabilitación profunda): «≈» con los
-                // CEE simulados estimados.
-                const fm080 = result.res080fm;
-                const fm080Aprox = fm080?.estimada ? '≈' : '';
-                const fm080Titulo = fm080?.elegible === false
-                    ? `No se puede pedir: ${(fm080.avisos || []).find(a => a.tono === 'bloquea')?.texto || ''}`
-                    : `Ver desglose de la ficha RES080_FM${fm080?.estimada ? ' (CEE simulados estimados)' : ''}`;
-                const fm080Clase = `relative mt-0.5 text-[10px] md:text-[11px] font-black text-violet-400 tabular-nums leading-none hover:text-violet-300 transition-colors cursor-pointer${fm080?.elegible === false ? ' line-through opacity-60' : ''}`;
-                const fcClase = `relative mt-0.5 text-[10px] md:text-[11px] font-black text-violet-400 tabular-nums leading-none hover:text-violet-300 transition-colors cursor-pointer${fcNoElegible ? ' line-through opacity-60' : ''}`;
-                return (
-                <div className="fixed bottom-0 md:bottom-auto md:top-0 left-0 right-0 z-[100] py-2 px-3 md:py-2 md:px-4 flex justify-center pointer-events-none">
-                    {/* Gradient border frame */}
-                    <div className={`w-full max-w-[940px] pointer-events-auto p-px rounded-2xl shadow-[0_12px_48px_rgba(0,0,0,0.75)] transition-all duration-500 ${showDual ? 'bg-gradient-to-r from-amber-500/20 via-white/[0.06] to-cyan-500/20' : 'bg-gradient-to-r from-white/[0.06] via-white/[0.09] to-white/[0.06]'}`}>
-                        <div className="bg-[#06060a]/96 backdrop-blur-3xl rounded-[calc(1rem-1px)] overflow-hidden">
-                            <div className="flex divide-x divide-white/[0.06] max-md:overflow-x-auto max-md:scrollbar-hide" style={{ WebkitOverflowScrolling: 'touch' }}>
-
-                                {/* Bono Aerotermia (RES060) */}
-                                {!showOnlyReforma && (
-                                    <div className="flex-1 relative flex flex-col items-center justify-center px-2 md:px-3 py-2.5 md:py-3 min-w-[78px] md:min-w-[110px] group">
-                                        <div className="absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-amber-400/70 to-transparent" />
-                                        <div className="absolute inset-0 bg-gradient-to-b from-amber-500/[0.06] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                                        <div className="flex items-baseline gap-0.5 relative">
-                                            <span className={`text-[19px] md:text-[28px] font-black tracking-tight tabular-nums leading-none ${showDual ? 'text-amber-300' : 'text-white'}`}>
-                                                {fmt(result.financials.caeBonus)}
-                                            </span>
-                                            <span className={`text-xs font-bold ml-1 ${showDual ? 'text-amber-400/50' : 'text-brand/70'}`}>€</span>
-                                        </div>
-                                        <span className={`text-[8px] font-bold uppercase tracking-[0.18em] mt-1 relative ${showDual ? 'text-amber-400/45' : 'text-brand/60'}`}>
-                                            {showDual ? 'Bono Aero' : 'CAE Cliente'}
-                                        </span>
-                                        {showBrokergy && result.financialsRes060FC && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowRes060FCDetail(true)}
-                                                title={fcTitulo}
-                                                className={fcClase}
-                                            >
-                                                FM {fmAprox}{fmt(result.financialsRes060FC.caeBonus)} €
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
-
-                                {/* Bono Reforma (RES080) */}
-                                {showDual && (
-                                    <div className={`flex-1 relative flex flex-col items-center justify-center px-2 md:px-3 py-2.5 md:py-3 min-w-[78px] md:min-w-[110px] group ${showOnlyReforma ? 'bg-cyan-400/[0.04]' : ''}`}>
-                                        <div className="absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent" />
-                                        <div className="absolute inset-0 bg-gradient-to-b from-cyan-500/[0.06] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                                        {showOnlyReforma && <div className="absolute inset-0 bg-gradient-to-b from-cyan-500/[0.05] to-transparent" />}
-                                        <div className="flex items-baseline gap-0.5 relative">
-                                            <span className="text-[19px] md:text-[28px] font-black tracking-tight tabular-nums leading-none text-cyan-300">
-                                                {fmt(result.financialsRes080.caeBonus)}
-                                            </span>
-                                            <span className="text-xs font-bold text-cyan-400/50 ml-1">€</span>
-                                        </div>
-                                        <span className="text-[8px] font-bold text-cyan-400/45 uppercase tracking-[0.18em] mt-1 relative">
-                                            {showOnlyReforma ? 'Bono Reforma CAE' : 'Bono Reforma'}
-                                        </span>
-                                        {showBrokergy && result.financialsRes080FM && (
-                                            <button type="button" onClick={() => setShowRes080FMDetail(true)} title={fm080Titulo} className={fm080Clase}>
-                                                FM {fm080Aprox}{fmt(result.financialsRes080FM.caeBonus)} €
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
-
-                                {/* Beneficio Brokergy (solo ADMIN) */}
-                                {showBrokergy && currentFinancials.profitBrokergy !== undefined && (
-                                    <div className="flex-1 relative flex flex-col items-center justify-center px-2 md:px-3 py-2.5 md:py-3 min-w-[78px] md:min-w-[110px] group">
-                                        <div className="absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-emerald-400/60 to-transparent" />
-                                        <div className="absolute inset-0 bg-gradient-to-b from-emerald-500/[0.05] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                                        <div className="flex items-baseline gap-0.5 relative">
-                                            <span className="text-[19px] md:text-[28px] font-black tracking-tight tabular-nums leading-none text-emerald-300">
-                                                {fmt(currentFinancials.profitBrokergy)}
-                                            </span>
-                                            <span className="text-xs font-bold text-emerald-400/50 ml-1">€</span>
-                                        </div>
-                                        <span className="text-[8px] font-bold text-emerald-400/40 uppercase tracking-[0.18em] mt-1 relative">CAE Brokergy</span>
-                                        {result.financialsRes060FC?.profitBrokergy !== undefined && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowRes060FCDetail(true)}
-                                                title={fcTitulo}
-                                                className={fcClase}
-                                            >
-                                                FM {fmAprox}{fmt(result.financialsRes060FC.profitBrokergy)} €
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
-
-                                {/* Demanda Calefacción (solo ADMIN) */}
-                                {showBrokergy && (
-                                    <div className="flex-1 relative flex flex-col items-center justify-center px-2 md:px-3 py-2.5 md:py-3 min-w-[78px] md:min-w-[110px] group">
-                                        <div className="absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-indigo-400/50 to-transparent" />
-                                        <div className="absolute inset-0 bg-gradient-to-b from-indigo-500/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                                        <div className="flex items-baseline gap-1 relative">
-                                            <span className="text-[19px] md:text-[28px] font-black tracking-tight tabular-nums leading-none text-indigo-300">
-                                                {new Intl.NumberFormat('es-ES', { maximumFractionDigits: 0 }).format(result.q_net)}
-                                            </span>
-                                            <span className="text-[9px] font-bold text-indigo-400/45 uppercase tracking-tighter self-end mb-1">kWh/m²</span>
-                                        </div>
-                                        <span className="text-[8px] font-bold text-indigo-400/35 uppercase tracking-[0.18em] mt-1 relative">Demanda</span>
-                                    </div>
-                                )}
-
-                                {/* Ahorro Aerotermia (solo ADMIN, oculto si solo reforma) */}
-                                {showBrokergy && !showOnlyReforma && (
-                                    <div className="flex-1 relative flex flex-col items-center justify-center px-2 md:px-3 py-2.5 md:py-3 min-w-[78px] md:min-w-[110px] group">
-                                        <div className={`absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent ${showDual ? 'via-amber-400/40' : 'via-white/25'} to-transparent`} />
-                                        <div className="absolute inset-0 bg-gradient-to-b from-amber-500/[0.03] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                                        <div className="flex items-baseline gap-1 relative">
-                                            <span className={`text-[19px] md:text-[28px] font-black tracking-tight tabular-nums leading-none ${showDual ? 'text-amber-200/80' : 'text-white/70'}`}>
-                                                {fmtMwh(result.savings.savingsKwh)}
-                                            </span>
-                                            <span className={`text-[9px] font-bold uppercase tracking-tighter self-end mb-1 ${showDual ? 'text-amber-300/40' : 'text-white/30'}`}>MWh/a</span>
-                                        </div>
-                                        <span className={`text-[8px] font-bold uppercase tracking-[0.18em] mt-1 relative ${showDual ? 'text-amber-300/35' : 'text-white/25'}`}>
-                                            {showDual ? 'Ahorro Aero' : 'Ahorro'}
-                                        </span>
-                                        {result.res060fc && result.res060fc.cae > 0 && (
-                                            <button
-                                                type="button"
-                                                onClick={() => setShowRes060FCDetail(true)}
-                                                title={fcTitulo}
-                                                className={fcClase}
-                                            >
-                                                FM {fmAprox}{fmtMwh(result.res060fc.cae)} MWh/a
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
-
-                                {/* Ahorro Energía Final RES080 (solo ADMIN, solo en reforma) */}
-                                {showBrokergy && showDual && result.res080?.ahorroEnergiaFinalTotal !== undefined && (
-                                    <div className={`flex-1 relative flex flex-col items-center justify-center px-2 md:px-3 py-2.5 md:py-3 min-w-[78px] md:min-w-[110px] group ${showOnlyReforma ? 'bg-cyan-400/[0.03]' : ''}`}>
-                                        <div className="absolute top-0 left-6 right-6 h-px bg-gradient-to-r from-transparent via-cyan-400/40 to-transparent" />
-                                        <div className="absolute inset-0 bg-gradient-to-b from-cyan-500/[0.04] to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                                        <div className="flex items-baseline gap-1 relative">
-                                            <span className="text-[19px] md:text-[28px] font-black tracking-tight tabular-nums leading-none text-cyan-200/80">
-                                                {fmtMwh(result.res080.ahorroEnergiaFinalTotal)}
-                                            </span>
-                                            <span className="text-[9px] font-bold text-cyan-300/40 uppercase tracking-tighter self-end mb-1">MWh/a</span>
-                                        </div>
-                                        <span className="text-[8px] font-bold text-cyan-300/35 uppercase tracking-[0.18em] mt-1 relative">
-                                            {showOnlyReforma ? 'Ahorro E. Final' : 'Ahorro Reforma'}
-                                        </span>
-                                        {result.res080fm?.cae > 0 && (
-                                            <button type="button" onClick={() => setShowRes080FMDetail(true)} title={fm080Titulo} className={fm080Clase}>
-                                                FM {fm080Aprox}{fmtMwh(result.res080fm.cae)} MWh/a
-                                            </button>
-                                        )}
-                                    </div>
-                                )}
-
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                );
-            })()}
+        // El equipo ve la oportunidad en CREMA (regla 164, 01/12/2026): `.theme-light`
+        // remapea el formulario y Resultados de siempre; arriba, su panel (`.oe-`), que
+        // sustituye a la barra oscura del bono. El partner sigue con su página (`.po-`).
+        <div className={`animate-fade-in text-white ${esPartner ? (result?.financials?.caeBonus !== undefined ? 'max-md:pb-28' : '') : 'theme-light oe-pagina'}`}>
+            {!esPartner && <style>{'.oe-pagina{background:#faf9f7;border-radius:28px;padding:20px 16px 28px;color-scheme:light}@media(min-width:768px){.oe-pagina{padding:26px 28px 34px}}'}</style>}
             {/* Header de la Calculadora */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
                 <div className="flex items-center gap-4">
@@ -1493,6 +1322,19 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                 </div>
             </div>
 
+            {!esPartner && result?.financials?.caeBonus !== undefined && (
+                <PanelOportunidadEquipo
+                    inputs={inputs}
+                    result={result}
+                    setInputs={setInputs}
+                    isAdmin={user?.rol?.toUpperCase() === 'ADMIN'}
+                    verMargen={showBrokergy && user?.rol?.toUpperCase() === 'ADMIN'}
+                    onAccion={(accion) => setAccionPartner({ accion, n: Date.now() })}
+                    onVerFm={() => (inputs.isReforma && inputs.comparativaReforma === false ? setShowRes080FMDetail(true) : setShowRes060FCDetail(true))}
+                    onVerVia={() => document.getElementById('via-tramitacion')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                />
+            )}
+
             {esPartner && result?.financials?.caeBonus !== undefined && (
                 <ResumenOportunidadPartner
                     inputs={inputs}
@@ -1501,6 +1343,8 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                     sinGuardar={sinGuardar}
                     formularioAbierto={verFormulario}
                     onAccion={(accion) => setAccionPartner({ accion, n: Date.now() })}
+                    onInputChange={setInputs}
+                    distribuidorId={user?.rol?.toUpperCase() === 'DISTRIBUIDOR' ? (user.prescriptor_id || null) : null}
                     onCorregir={() => {
                         setVerFormulario(true);
                         setTimeout(() => formularioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
@@ -1570,7 +1414,7 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                         onOpenRes060FCDetail={() => setShowRes060FCDetail(true)}
                         onOpenRes080FMDetail={() => setShowRes080FMDetail(true)}
                         expedienteAsociado={associatedExpediente}
-                        accionExterna={esPartner ? accionPartner : null}
+                        accionExterna={accionPartner}
                         onAcceptOpportunity={['ENVIADA', 'PTE ENVIAR', 'PRE-ACEPTADO'].includes(inputs.estado?.toUpperCase()) && !associatedExpediente ? () => {
                             setManualExpNumber('');
                             setIsManualMode(false);

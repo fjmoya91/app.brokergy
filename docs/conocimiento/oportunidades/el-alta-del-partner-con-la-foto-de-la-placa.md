@@ -372,6 +372,29 @@ almacén 65 y aparcamiento 40, y sale marcado 139 m².
 - `isAdminUser` de `ReformaSubFlow` trata al TRABAJADOR como no-admin (no puede validar en el
   `DocsManager` del alta).
 
+### El rediseño del 01/12/2026: la cifra principal, las fechas y «En la propuesta»
+
+Es el rediseño que Fran validó en Claude Design (26RES060_OP381). La página del partner
+(`ResumenOportunidadPartner`) sigue la cifra principal de la propuesta (regla 252).
+
+**Con la vía FM elegida (`ruta_fm`):**
+- La cifra grande es la de la FM: «Tu cliente recibe · Por factor multiplicador · estimado».
+- Debajo va una franja negra: «Se solicita del 15 de enero al 31 de diciembre de 2027, por orden de
+  presentación y con cupo».
+- Al lado va la tarjeta verde «Si al final no cumple»: la vigente, «por la vía de siempre», con
+  «Ver los requisitos».
+
+**Siempre:**
+- La nota del IRPF del bono va bajo las cuentas, en el ancho y en el estrecho.
+- Una tarjeta «En la propuesta»:
+  - el interruptor «Coste de la obra» (`hideBudget`);
+  - para un titular que no es particular, «Con IVA / Sin IVA», que convierte el presupuesto como
+    `toggleIVA`.
+
+**El DISTRIBUIDOR** ve arriba «Instalador de la obra: X · cambiar». Es un desplegable con los
+instaladores de su red (`GET /api/prescriptores/:id/instaladores`) que fija `instalador_asociado_id`
+en la oportunidad. La página del partner no tiene ficha del cliente, así que no hay nada que quitar.
+
 ### Cómo se prueba
 
 - Sin BD: `node implementation/backend/scripts/test_caldera_desde_placa.mjs`,
@@ -381,7 +404,9 @@ almacén 65 y aparcamiento 40, y sale marcado 139 m².
 - La vía FM del partner: `node implementation/backend/scripts/test_via_fm_precio.mjs` (precio FM
   visible, `via_fm` no; la petición sobrevive al guardado; mismo veredicto en popup y servidor).
 - El resumen y el popup: `?vista=oportunidad` en el banco (`&fm=no|bloquea`, `&acs=no`,
-  `&estado=ENVIADA`), con «Pedir que vaya por FM» SIMULADO.
+  `&estado=ENVIADA`, `&ruta=fm` con la FM como cifra principal, `&rol=distribuidor` con el
+  instalador de la obra), con «Pedir que vaya por FM» SIMULADO. Las cifras salen de
+  `calculateFinancials`.
 - Pantallas sin sesión y sin escribir: `http://localhost:5173/alta-partner-prueba.html`
   (`?vista=placa&placa=ok|incompleta|no_valida|error`, `?vista=docs`,
   `?vista=superficie[&rol=admin]`, `?vista=ficha[&rc=…]`, esta con un GET de verdad al Catastro, y `?vista=alta`, la «Nueva

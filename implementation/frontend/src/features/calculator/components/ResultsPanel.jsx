@@ -1312,6 +1312,7 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
                                     🔎 <b>{inputs.peticion_revision.por || 'El partner'}</b> pide <b>revisión con el CEE</b> el {new Date(inputs.peticion_revision.at).toLocaleDateString('es-ES')} (bono {inputs.peticion_revision.bono} €). CEE inicial encargado a la IA: al cargar su XML, la cifra pasa a cálculo real.
                                 </div>
                             )}
+                            {isStaff && <div id="via-tramitacion" />}
                             {isStaff && (
                                 <ConmutadorViaFm
                                     inputs={inputs}

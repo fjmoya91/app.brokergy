@@ -31,8 +31,43 @@ simulación» del PARTNER** (16/11/2026, Fran: «actualizar el diseño… con el
 formulario con el que dan de alta): no es una pantalla nueva sino la PIEL de la landing pública
 (`.lf .theme-light`, [estiloCarta.js](implementation/frontend/src/features/landing/estiloCarta.js)),
 que `LandingFunnelView` pone también en modo interno cuando entra un partner
-(`carta = !isInternal || esPartner`); el equipo interno la sigue viendo oscura y la calculadora de
-la oportunidad sigue oscura para todos. Ver "El alta del PARTNER" (área oportunidades).
+(`carta = !isInternal || esPartner`); el equipo interno la sigue viendo oscura. Ver "El alta del
+PARTNER" (área oportunidades).
+
+**La OPORTUNIDAD vista por el EQUIPO, en crema** (01/12/2026, rediseño que Fran validó en Claude
+Design, [prototipo](https://claude.ai/artifact/PW5fhkdrQiMv57GsQvgMdi), 26RES060_OP381). La página
+de la oportunidad (`CalculatorView`) pone `theme-light oe-pagina` en su raíz para ADMIN y TRABAJADOR:
+el papel es crema y el formulario y el panel de resultados de siempre se ven claros con el remapeo
+de `.theme-light`, que ya es el tema de día de la app. Arriba va [PanelOportunidadEquipo.jsx](implementation/frontend/src/features/calculator/components/equipo/PanelOportunidadEquipo.jsx),
+con el prefijo `.oe-` ([estiloOportunidadEquipo.js](implementation/frontend/src/features/calculator/components/equipo/estiloOportunidadEquipo.js)).
+Sustituye a la insignia oscura del bono que iba fija arriba.
+
+- **Las CIFRAS**, en tarjetas:
+  - el bono que recibe el cliente, con la cifra de la otra vía debajo;
+  - el ahorro en MWh, con el €/MWh;
+  - el margen, solo ADMIN con «Ver BROKERGY» encendido;
+  - el coste final, «obra X € − ayudas · P % cubierto».
+  En el móvil van dos por fila.
+- **«Qué ve el cliente en la propuesta»**, con interruptores en dos grupos:
+  - «Lo que sale en el PDF»: coste de la obra, precio CAE y ahorro, factor multiplicador, deducción
+    IRPF de la obra y ahorro anual;
+  - «Condiciones de este cliente»: gestión gratis, IRPF del bono descontado, legalización y perfil
+    exigente (este último solo ADMIN).
+  Debajo, en vivo, «La portada dirá: …». Cada interruptor es el MISMO campo de `inputs` que ya tocaba
+  «Datos económicos». El de FM se guarda al momento por su ruta (regla 203.b) y no se apaga con la vía
+  FM elegida. Guardar y «Ver propuesta» mandan la acción a `ResultsPanel` (`accionExterna`).
+- **El MARGEN, plegado** (solo ADMIN): el precio al S.O., el coste de verificación y el ITP, con el
+  beneficio neto, el pago al prescriptor y lo que le cuesta al S.O. La comisión se sigue cambiando
+  en «Datos económicos».
+- **A la derecha**:
+  - «El cliente recibe», con el IRPF del bono en ámbar;
+  - las DOS vías una al lado de la otra, la principal en tinta;
+  - lo que le falta para la FM;
+  - «Nunca se suman»;
+  - «Al aceptar, se tramita por…», solo lectura, con «Cambiarla» hacia «Vía de tramitación».
+
+El resto de pantallas internas siguen oscuras. Banco: `alta-partner-prueba.html?vista=equipo`
+(`&rol=trabajador`, `&ruta=fm`, `&fm=no|bloquea`, `&irpf=1`), con las cifras de `calculateFinancials`.
 
 **Las páginas de referencia** (copiar de ahí, no reinventar):
 - [RecibidoCobroView.jsx](implementation/frontend/src/features/cobro/views/RecibidoCobroView.jsx):

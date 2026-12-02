@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { CSS_OPORTUNIDAD_PARTNER } from './estiloOportunidadPartner';
 import { RequisitosFmModal } from './RequisitosFmModal';
 import { ofrecerRevision } from '../../logic/revisionPartner';
 import { SolicitarRevisionModal } from './SolicitarRevisionModal';
+import { cifraPrincipal, plazoFm } from '../../logic/cifraPrincipal';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La OPORTUNIDAD vista por el PARTNER (Fran, 16/11/2026: rediseño de Claude Design
@@ -24,6 +25,14 @@ import { SolicitarRevisionModal } from './SolicitarRevisionModal';
 // y el € de la vía FM de `result.financialsRes060FC`, que su navegador calcula
 // con el precio FM al cliente (ya no se le quita, financialScrub). Ni MWh ni
 // `via_fm`. La comisión NO va aquí: sus claves son margen y no le llegan.
+//
+// 01/12/2026 (Fran, rediseño validado en Claude Design): «Tu cliente recibe». Con
+// la vía FM elegida (la cifra principal, logic/cifraPrincipal.js) el bono es el de
+// la FM, con sus fechas en una franja negra, y al lado «Si al final no cumple», la
+// vigente; nunca sumadas. Bajo las cuentas, que el bono tributa en el IRPF de su
+// cliente (no se descuenta). A la derecha, «En la propuesta»: el coste de la obra y,
+// si el titular no es particular, los precios con o sin IVA. El DISTRIBUIDOR elige
+// en la cabecera el instalador de la obra (`instalador_asociado_id`).
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Con el punto de miles también en 4 cifras («2.640 €»): `Intl` en es-ES no lo pone.
@@ -113,9 +122,23 @@ const ICO_FALTA = <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" /><pat
 const ICO_LUPA = <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>;
 const ICO_RELOJ = <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>;
 const ICO_FLECHA = <><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>;
+const ICO_CALENDARIO = <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>;
 
-export function ResumenOportunidadPartner({ inputs = {}, result, expediente = null, sinGuardar = false, formularioAbierto = false, onAccion, onCorregir }) {
+const NOTA_IRPF_BONO = 'El bono tributa en el IRPF de tu cliente como ganancia patrimonial (no se descuenta aquí).';
+
+export function ResumenOportunidadPartner({ inputs = {}, result, expediente = null, sinGuardar = false, formularioAbierto = false, onAccion, onCorregir, onInputChange = null, distribuidorId = null }) {
     const [verFm, setVerFm] = useState(false);
+    // El DISTRIBUIDOR: los instaladores de su red, para elegir el de la obra.
+    const [instaladores, setInstaladores] = useState(null);
+    const [cambiandoInst, setCambiandoInst] = useState(false);
+    useEffect(() => {
+        if (!distribuidorId) return undefined;
+        let vivo = true;
+        axios.get(`/api/prescriptores/${encodeURIComponent(distribuidorId)}/instaladores`)
+            .then((r) => { if (vivo) setInstaladores(Array.isArray(r.data) ? r.data : []); })
+            .catch(() => { if (vivo) setInstaladores([]); });
+        return () => { vivo = false; };
+    }, [distribuidorId]);
     // Las peticiones se llevan aquí y no en `inputs`: tocar `inputs` marcaría la
     // oportunidad como «con cambios sin guardar» y obligaría a guardar para el PDF.
     const [peticion, setPeticion] = useState(inputs.peticion_fm || null);
@@ -127,7 +150,13 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
     // Con reforma, la opción que imprime la propuesta (regla 25): solo reforma, o las dos.
     const dual = !!(inputs.isReforma && result?.financialsRes080);
     const soloReforma = dual && inputs.comparativaReforma === false;
-    const f = (soloReforma ? result.financialsRes080 : result?.financials) || {};
+    // Con la vía FM elegida, la cifra principal es la de la FM (la misma que la propuesta).
+    const principalFm = !!result && cifraPrincipal(result, inputs) === 'fm';
+    const vigente = (soloReforma ? result.financialsRes080 : result?.financials) || {};
+    const f = principalFm ? result.financialsRes060FC : vigente;
+    const plazo = plazoFm(inputs);
+    const particular = !inputs.titularType || inputs.titularType === 'particular';
+    const irpfSinDescontar = particular && String(inputs.sector || '').toLowerCase() !== 'terciario' && !(Number(f.irpfCaeAmount) > 0) && Number(f.caeBonus) > 0;
     const segunda = dual && !soloReforma ? result.financialsRes080 : null;
     const bono = Number(f.caeBonus) || 0;
     const irpf = Number(f.irpfDeduction) || 0;
@@ -141,7 +170,7 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
     const fc = result?.res060fc || null;
     const fmEur = Math.round(Number(result?.financialsRes060FC?.caeBonus) || 0);
     const bloquea = fc?.elegible === false ? ((fc.avisos || []).find(a => a.tono === 'bloquea')?.texto || 'Esta obra no cumple los requisitos.') : null;
-    const conFm = !!fc && !inputs.isReforma && fmEur > Math.round(bono);
+    const conFm = !principalFm && !!fc && !inputs.isReforma && fmEur > Math.round(bono);
     const ratio = bono > 0 && fmEur > 0 ? fmEur / bono : 0;
     const ratioTexto = ratio >= 1.15 ? `×${num(ratio, 1)}` : null;
 
@@ -190,8 +219,21 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
     // La tarjeta de AL LADO del bono: la vía FM, la opción 2 de la reforma o, si no
     // hay ninguna, las cuentas del cliente (así el bono nunca se queda solo en una fila).
     const ladoFm = conFm;
-    const ladoOpcion2 = !ladoFm && !!segunda;
-    const ladoCuentas = !ladoFm && !ladoOpcion2 && !!cuentas;
+    const ladoVigente = principalFm;
+    const ladoOpcion2 = !ladoFm && !ladoVigente && !!segunda;
+    const ladoCuentas = !ladoFm && !ladoVigente && !ladoOpcion2 && !!cuentas;
+
+    // ── «En la propuesta»: el coste de la obra y, sin ser particular, el IVA ──
+    const cambiar = (fn) => onInputChange && onInputChange(fn);
+    const ocultarObra = inputs.hideBudget === true || inputs.hideBudget === 'true';
+    const conIva = inputs.includeIVA === true || inputs.includeIVA === 'true';
+    // Lo mismo que el interruptor de «Datos económicos» (`toggleIVA`): el presupuesto se convierte.
+    const ponerIva = (si) => cambiar((prev) => {
+        if ((prev.includeIVA === true || prev.includeIVA === 'true') === si) return prev;
+        const conv = (v) => { const n = parseFloat(v) || 0; return parseFloat((si ? n * 1.21 : n / 1.21).toFixed(2)); };
+        return { ...prev, includeIVA: si, presupuesto: conv(prev.presupuesto), presupuestoFotovoltaica: conv(prev.presupuestoFotovoltaica) };
+    });
+    const instObra = (instaladores || []).find((i) => String(i.id_empresa) === String(inputs.instalador_asociado_id || '')) || null;
 
     return (
         <section className="po" aria-label="Resumen de la oportunidad">
@@ -203,6 +245,24 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                         <p className="po-eti">{inputs.isReforma ? 'Reforma con aerotermia' : inputs.hibridacion ? 'Hibridación con aerotermia' : 'Caldera → aerotermia'}</p>
                         <h1 className="po-h1">{titularConMunicipio(inputs.direccion, inputs.municipio)}</h1>
                         {inputs.referenciaCliente && <p className="po-sub">{inputs.referenciaCliente}</p>}
+                        {distribuidorId && (
+                            <div className="po-inst">
+                                <span>Instalador de la obra: </span>
+                                {cambiandoInst && onInputChange ? (
+                                    <select aria-label="Instalador de la obra" autoFocus value={inputs.instalador_asociado_id || ''}
+                                        onChange={(e) => { const v = e.target.value; cambiar((prev) => ({ ...prev, instalador_asociado_id: v })); setCambiandoInst(false); }}
+                                        onBlur={() => setCambiandoInst(false)}>
+                                        <option value="">Sin instalador</option>
+                                        {(instaladores || []).map((i) => <option key={i.id_empresa} value={i.id_empresa}>{i.acronimo || i.razon_social}</option>)}
+                                    </select>
+                                ) : (
+                                    <>
+                                        <b>{instObra ? (instObra.acronimo || instObra.razon_social) : instaladores === null ? '…' : 'sin elegir'}</b>
+                                        {onInputChange && instaladores?.length > 0 && <> · <button type="button" className="po-link po-link-in" onClick={() => setCambiandoInst(true)}>cambiar</button></>}
+                                    </>
+                                )}
+                            </div>
+                        )}
                     </div>
                     {/* El estado ya lo dicen los pasos: aquí solo el nº, para hablar de ella. */}
                     {inputs.id_oportunidad && (
@@ -228,13 +288,18 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                 <div className="po-grid">
                     <div className="po-col">
                         {/* ── Arriba, DOS tarjetas en paralelo: el bono y lo que va a su lado ── */}
-                        <div className={`po-par${ladoFm || ladoOpcion2 || ladoCuentas ? '' : ' solo'}`}>
+                        <div className={`po-par${ladoFm || ladoVigente || ladoOpcion2 || ladoCuentas ? '' : ' solo'}`}>
                             <div className="po-card po-bono">
-                                <p className="po-eti">{dual ? (soloReforma ? 'Bono CAE · con reforma' : 'Opción 1 · solo aerotermia') : 'Bono CAE para tu cliente'}</p>
+                                <p className="po-eti">{dual ? (soloReforma ? 'Bono CAE · con reforma' : 'Opción 1 · solo aerotermia') : 'Tu cliente recibe'}</p>
                                 <p className="po-cifra">{eur(bono)}</p>
                                 <p className="po-cifra-sub">
-                                    {conCee ? 'Con el CEE de la vivienda · ' : conFm ? 'Vía normal · ' : ''}Se cobra al justificar la obra
+                                    {principalFm
+                                        ? 'Por factor multiplicador · estimado'
+                                        : <>{conCee ? 'Con el CEE de la vivienda · ' : conFm ? 'Vía vigente · ' : ''}Se cobra al justificar la obra</>}
                                 </p>
+                                {principalFm && (
+                                    <p className="po-fechas"><Ico d={ICO_CALENDARIO} size={18} /><span><b>Se solicita del {plazo.desde} al {plazo.hasta}</b>, por orden de presentación y con cupo.</span></p>
+                                )}
                                 {conCee && revision?.resuelta_at && (
                                     <p className="po-revisada"><Ico d={ICO_OK} size={14} />Revisado con el certificado · antes, {eur(revision.bono_antes)} estimado</p>
                                 )}
@@ -277,7 +342,7 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                                     {!bloquea && <p className="po-fm-enlugar">en lugar de {eur(bono)}, no además</p>}
                                     {!bloquea && (
                                         <p className="t">
-                                            Se presenta a partir del 15/01/2027 y hay cupo.
+                                            Se solicita del {plazo.desde} al {plazo.hasta}, por orden y con cupo.
                                             {fc.dcalFuente === 'simulacion' ? ' Estimado hasta tener el CEE.' : ''}
                                         </p>
                                     )}
@@ -299,6 +364,18 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                                 </div>
                             )}
 
+                            {ladoVigente && (
+                                <div className="po-fm po-vig">
+                                    <p className="po-fm-eti">Si al final no cumple</p>
+                                    <p className="po-fm-cifra">{eur(vigente.caeBonus)}</p>
+                                    <p className="po-fm-enlugar">por la vía de siempre</p>
+                                    <p className="t">Si falla algún requisito, el expediente va por la vía vigente. No se suman: es una cifra u otra.</p>
+                                    <div className="po-fm-pie">
+                                        <button type="button" className="po-btn2" onClick={() => setVerFm(true)}>Ver los requisitos</button>
+                                    </div>
+                                </div>
+                            )}
+
                             {ladoOpcion2 && (
                                 <div className="po-card po-bono">
                                     <p className="po-eti">Opción 2 · aerotermia y reforma</p>
@@ -312,6 +389,7 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                                     <p className="po-eti">Las cuentas de tu cliente</p>
                                     <ListaCuentas cuentas={cuentas} />
                                     <TotalCuentas cuentas={cuentas} />
+                                    {irpfSinDescontar && <p className="po-nota">{NOTA_IRPF_BONO}</p>}
                                 </div>
                             )}
                         </div>
@@ -324,6 +402,7 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                                     <ListaCuentas cuentas={cuentas} />
                                     <TotalCuentas cuentas={cuentas} />
                                 </div>
+                                {irpfSinDescontar && <p className="po-nota">{NOTA_IRPF_BONO}</p>}
                                 {cuentas2 && (
                                     <>
                                         <p className="po-eti" style={{ marginTop: 18 }}>Opción 2 · aerotermia y reforma</p>
@@ -392,6 +471,26 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                                 </div>
                             )}
                         </div>
+
+                        {onInputChange && conAccion && (
+                            <div className="po-card po-enprop">
+                                <p className="po-eti">En la propuesta</p>
+                                <div className="po-enprop-fila">
+                                    <div style={{ minWidth: 0 }}><b>Coste de la obra</b><small>{ocultarObra ? 'Quitado: solo se ve la ayuda.' : 'Si lo quitas, solo se ve la ayuda.'}</small></div>
+                                    <button type="button" role="switch" aria-checked={!ocultarObra} aria-label="Coste de la obra" className={`po-sw${ocultarObra ? '' : ' on'}`}
+                                        onClick={() => cambiar((prev) => ({ ...prev, hideBudget: !(prev.hideBudget === true || prev.hideBudget === 'true') }))}><span /></button>
+                                </div>
+                                {!particular && (
+                                    <div className="po-enprop-fila">
+                                        <b>Precios</b>
+                                        <div className="po-seg" role="group" aria-label="IVA">
+                                            <button type="button" className={conIva ? 'on' : ''} aria-pressed={conIva} onClick={() => ponerIva(true)}>IVA incluido</button>
+                                            <button type="button" className={conIva ? '' : 'on'} aria-pressed={!conIva} onClick={() => ponerIva(false)}>Sin IVA</button>
+                                        </div>
+                                    </div>
+                                )}
+                            </div>
+                        )}
 
                         <div className="po-card po-datos">
                             <p className="po-eti" style={{ padding: '10px 14px 0' }}>Con esto hemos calculado</p>

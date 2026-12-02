@@ -48,16 +48,31 @@ paths:
 
 251. **El PRECIO CAE y el AHORRO estimado se imprimen bajo el bono solo con el interruptor «Precio CAE y ahorro», y siempre como «estimados»** (2026-12-01, Fran, 26RES060_OP381). `inputs.mostrarPrecioCae` (solo el equipo interno lo ve, en «Datos económicos»): bajo «Bono Energético CAE» de la tabla, «Ahorro estimado: X MWh · precio ofertado: Y €/MWh (estimados)», «+ IVA» si el titular lleva IVA. Son los MISMOS `savingsMwh` y `finalPriceClient` de los que sale el bono, y no se escribe como multiplicación (el MWh va a dos decimales). Por script: `alta_oportunidad.js recalcular <OP> --propuesta precio-cae=si` (y `irpf`, `dto-certificados`, `fm`, `ocultar-obra`, `comision`), `--precio-fm N` y `--cee-cliente si|no`, en seco y con `--escribir`. Tras tocarlo: `test_cifras_propuesta.mjs`, `test_alta_oportunidad.js` y medir la portada. Ver "El precio CAE y el ahorro estimado, bajo el bono de la propuesta".
 
+252. **La propuesta lleva UNA cifra principal; con la vía FM elegida es la de la FM y la vigente va en un recuadro ámbar. Y la letra pequeña del IRPF del bono es la NOTA 2, citada por su fila** (2026-12-01, Fran, rediseño validado en Claude Design, 26RES060_OP381).
+- **La cifra principal.** Fuente única: [logic/cifraPrincipal.js](implementation/frontend/src/features/calculator/logic/cifraPrincipal.js). `cifraPrincipal` da `'fm'` con `inputs.ruta_fm`, sin reforma y con cifra FM.
+  - Con la FM como principal salen de ella: la tabla de la portada, la cifra protagonista (con el chip «Vía factor multiplicador»), el neto de la hoja 4, la línea del mensaje aparte y los importes SELLADOS (regla 25).
+  - La hoja 2 compara con la vigente.
+  - El recuadro (`recuadroFmPrincipal`) lleva las fechas de la FM y la vigente: «No se suman: es una cifra u otra» (regla 155).
+  - **Provisional**: el disparador es la vía elegida a mano. Que lo decida «lo aportado» está pendiente de Fran.
+- **La NOTA 2.** Sustituye al «(*)». Fuente: [logic/notaIrpfBono.js](implementation/frontend/src/features/calculator/logic/notaIrpfBono.js).
+  - IRPF sin descontar: la fila del bono dice «no está descontado (nota 2)».
+  - IRPF descontado: la fila de impuestos dice «19 % … (nota 2)».
+  - La nota explica la base del ahorro y que no es una subvención. La hoja 4 la cita junto al neto.
+  - Solo para un particular residencial con bono.
+- **Tras tocarlo:** `test_fm_propuesta.mjs`, `test_cifras_propuesta.mjs`, `test_importes_propuesta.js` y medir la portada en el banco `alta-partner-prueba.html?vista=propuesta&ruta=fm&precio=1&irpf=1`, la más llena (25 px, compacta, el 01/12/2026).
+- Ver "La cifra principal (FM o vigente) y la NOTA 2 del IRPF en la propuesta".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
 
 - `docs/conocimiento/propuesta/biomasa-la-deduccion-del-irpf-exige-placas-solares.md` — Caldera de BIOMASA: la deducción del IRPF exige placas solares; el CAE no (2026-10-10) · 5,3 KB
+- `docs/conocimiento/propuesta/cifra-principal-fm-y-nota-2-del-irpf.md` — La cifra principal (FM o vigente) y la NOTA 2 del IRPF en la propuesta (2026-12-01) · 5,4 KB
 - `docs/conocimiento/propuesta/condiciones-reforzadas-perfil-exigente.md` — Condiciones reforzadas: el «Perfil exigente» (2026-11-05) · 5,8 KB
 - `docs/conocimiento/propuesta/enviada-con-cualquier-envio-y-a-quien-le-ha-llegado.md` — ENVIADA con cualquier envío, y la lista dice A QUIÉN le ha llegado (2026-10-14) · 2,7 KB
 - `docs/conocimiento/propuesta/hibridacion-caldera-retirada-o-mantenida.md` — Hibridación: la propuesta enseña el bono RETIRANDO y MANTENIENDO la caldera (2026-10-01) · 5,4 KB
 - `docs/conocimiento/propuesta/la-colaboracion-y-el-coste-de-los-servicios.md` — La colaboración se ve en la portada, y el coste de los servicios es UNO (2026-10-22) · 4,2 KB
-- `docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md` — La hoja del FACTOR MULTIPLICADOR en la propuesta (2026-11-09) · 15,1 KB
+- `docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md` — La hoja del FACTOR MULTIPLICADOR en la propuesta (2026-11-09) · 15,5 KB
 - `docs/conocimiento/propuesta/la-propuesta-al-titular-aunque-los-avisos-vayan-al-instalador.md` — La propuesta al TITULAR, aunque sus avisos vayan al instalador (2026-10-10) · 2,4 KB
 - `docs/conocimiento/propuesta/mensaje-de-envio-sin-irpf-empresa.md` — El mensaje de envío sin IRPF: empresa y terciario, escueto (2026-11-10) · 2,6 KB
 - `docs/conocimiento/propuesta/precio-cae-y-ahorro-estimado-en-el-pdf.md` — El precio CAE y el ahorro estimado, bajo el bono de la propuesta (2026-12-01) · 2,9 KB
@@ -76,6 +91,11 @@ paths:
   - **REGLA — placas que cuentan:**
   - **REGLA — sin deducción en juego no se avisa**
   - **REGLA — el aviso NO va dentro del texto largo: va el último, aparte.**
+- `docs/conocimiento/propuesta/cifra-principal-fm-y-nota-2-del-irpf.md`
+  - **REGLA — la propuesta lleva UNA cifra principal; con la vía FM elegida es la de la FM, y la vigente va
+en un recuadro ámbar con las fechas de la FM. Nunca se suman**
+  - **REGLA — en toda propuesta de un particular residencial con bono, la letra pequeña del IRPF es la
+NOTA 2 de la portada, y la fila que toca la cita.**
 - `docs/conocimiento/propuesta/condiciones-reforzadas-perfil-exigente.md`
   - **REGLA — el compromiso se cierra AL ACEPTAR, no en el convenio.**
   - **REGLA — la compensación es el 40 % del bono de la opción impresa, con un mínimo de la tarifa.**
