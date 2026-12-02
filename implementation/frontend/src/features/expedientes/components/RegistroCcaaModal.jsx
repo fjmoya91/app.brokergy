@@ -16,11 +16,17 @@ export function RegistroCcaaModal({ isOpen, onClose, expediente }) {
     const [error, setError] = useState(null);
     const [texto, setTexto] = useState('');
     const [tlf, setTlf] = useState('');
+    // Con OTRO teléfono no se sabe quién es: el texto se rehace sin el saludo del
+    // elegido y en tercera persona, salvo que se marque que es el propietario.
+    const [saludo, setSaludo] = useState('');
+    const [para, setPara] = useState('otro');
+    const [textoTocado, setTextoTocado] = useState(false);
     const [overlay, setOverlay] = useState({ phase: null });
 
     useEffect(() => {
         if (!isOpen || !id) return;
         setEstado(null); setError(null); setOverlay({ phase: null });
+        setSaludo(''); setPara('otro'); setTextoTocado(false);
         axios.get(`/api/expedientes/${id}/registro-ccaa`)
             .then(({ data }) => {
                 setEstado(data);
@@ -30,12 +36,28 @@ export function RegistroCcaaModal({ isOpen, onClose, expediente }) {
             .catch((e) => setError(e.response?.data?.error || e.message));
     }, [isOpen, id]);
 
+    const dest = estado?.destinatario;
+    const original = dest?.tlfs?.[0] || '';
+    const ult9 = (t) => String(t || '').replace(/\D/g, '').slice(-9);
+    const otroTlf = !!estado?.ok && ult9(tlf).length === 9 && ult9(tlf) !== ult9(original);
+
+    // Rehace el borrador (en seco) al cambiar de teléfono, saludo o destinatario,
+    // mientras el texto no se haya retocado a mano.
+    useEffect(() => {
+        if (!isOpen || !id || !estado?.ok || textoTocado) return;
+        if (!otroTlf) { setTexto(estado.mensaje || ''); return; }
+        const t = setTimeout(() => {
+            axios.post(`/api/expedientes/${id}/registro-ccaa/enviar`, {
+                dry_run: true, tlf, saludo, para: para === 'propietario' ? 'propietario' : null,
+            }).then(({ data }) => { if (data?.mensaje) setTexto(data.mensaje); }).catch(() => {});
+        }, 400);
+        return () => clearTimeout(t);
+    }, [isOpen, id, estado, otroTlf, tlf, saludo, para, textoTocado]);
+
     if (!isOpen) return null;
 
     const noProcede = estado && estado.ok === false;
     const puedeEnviar = estado?.ok && texto.trim() && /\d{9}/.test(tlf.replace(/\D/g, '')) && overlay.phase !== 'sending';
-    const dest = estado?.destinatario;
-    const original = dest?.tlfs?.[0] || '';
 
     const enviar = async () => {
         if (!puedeEnviar) return;
@@ -43,12 +65,15 @@ export function RegistroCcaaModal({ isOpen, onClose, expediente }) {
         try {
             const { data } = await axios.post(`/api/expedientes/${id}/registro-ccaa/enviar`, {
                 texto, tlf: tlf !== original ? tlf : null,
+                saludo: otroTlf ? saludo : null, para: otroTlf && para === 'propietario' ? 'propietario' : null,
             }, { timeout: 60000 });
             if (!data.ok) throw new Error(data.detalle || data.motivo || 'No se ha enviado');
             setOverlay({
                 phase: 'done', ok: true,
                 items: [
-                    `WhatsApp · ${dest?.tipo === 'instalador' ? `instalador ${dest?.nombre || ''}` : dest?.nombre || 'cliente'}`.trim(),
+                    otroTlf
+                        ? `WhatsApp · ${saludo.trim() || (para === 'propietario' ? 'propietario' : 'otra persona')} (${tlf.trim()})`
+                        : `WhatsApp · ${dest?.tipo === 'instalador' ? `instalador ${dest?.nombre || ''}` : dest?.nombre || 'cliente'}`.trim(),
                     { texto: 'Lo firmado llegará a «1. CEE / CEE INICIAL» con el DNI, y te avisaremos por WhatsApp.', tono: 'info' },
                 ],
             });
@@ -113,10 +138,36 @@ export function RegistroCcaaModal({ isOpen, onClose, expediente }) {
                                 </p>
                                 <input value={tlf} onChange={(e) => setTlf(e.target.value)} placeholder="Teléfono"
                                     className="w-full rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2 text-[12px] text-white normal-case focus:outline-none focus:border-brand/50" />
+                                {otroTlf && (
+                                    <div className="mt-3 space-y-2">
+                                        <p className="text-[11px] text-white/55 normal-case leading-snug">
+                                            Otro teléfono{dest?.nombre ? ` (no el de ${dest.nombre})` : ''}: ¿quién lo recibe?
+                                        </p>
+                                        <div className="flex gap-2">
+                                            {[['otro', 'Se lo pasa al propietario'], ['propietario', 'Es el propietario']].map(([v, l]) => (
+                                                <button key={v} type="button" onClick={() => setPara(v)}
+                                                    className={`flex-1 min-h-[36px] px-2 rounded-xl border text-[11px] normal-case ${para === v ? 'border-brand/60 bg-brand/10 text-white' : 'border-white/10 text-white/50 hover:text-white'}`}>
+                                                    {l}
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <input value={saludo} onChange={(e) => setSaludo(e.target.value)} placeholder="Nombre para el saludo (opcional)"
+                                            className="w-full rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2 text-[12px] text-white normal-case focus:outline-none focus:border-brand/50" />
+                                    </div>
+                                )}
                             </div>
                             <div>
-                                <div className="text-[9px] font-black text-white/50 uppercase tracking-widest mb-1.5">Mensaje (editable)</div>
-                                <textarea value={texto} rows={11} onChange={(e) => setTexto(e.target.value)}
+                                <div className="flex items-center justify-between gap-2 mb-1.5">
+                                    <div className="text-[9px] font-black text-white/50 uppercase tracking-widest">Mensaje (editable)</div>
+                                    {textoTocado && (
+                                        <button type="button" onClick={() => setTextoTocado(false)}
+                                            className="text-[10px] text-brand underline underline-offset-2 normal-case">Rehacer el texto</button>
+                                    )}
+                                </div>
+                                {textoTocado && otroTlf && (
+                                    <p className="text-[11px] text-amber-300 normal-case mb-1.5">Has retocado el texto: revisa que el saludo y el «tú/él» van con este teléfono.</p>
+                                )}
+                                <textarea value={texto} rows={11} onChange={(e) => { setTexto(e.target.value); setTextoTocado(true); }}
                                     className="w-full rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2.5 text-[12px] text-white/85 font-mono leading-relaxed normal-case focus:outline-none focus:border-brand/50" />
                             </div>
                         </>

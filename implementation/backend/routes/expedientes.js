@@ -7810,9 +7810,12 @@ router.get('/:id/registro-ccaa', staffOnly, async (req, res) => {
 });
 router.post('/:id/registro-ccaa/enviar', staffOClaveInterna, async (req, res) => {
     try {
-        const { dry_run, tlf, texto } = req.body || {};
+        const { dry_run, tlf, texto, saludo, para } = req.body || {};
         const usuario = req.user?.email || req.user?.nombre || 'clave interna';
-        const r = await require('../services/registroCeeCcaa').enviar(req.params.id, { dry_run: !!dry_run, tlf: tlf || null, texto: texto || null, usuario });
+        const r = await require('../services/registroCeeCcaa').enviar(req.params.id, {
+            dry_run: !!dry_run, tlf: tlf || null, texto: texto || null,
+            saludo: typeof saludo === 'string' ? saludo : null, para: para === 'propietario' ? 'propietario' : null, usuario,
+        });
         res.status(r.ok ? 200 : 409).json(r);
     } catch (e) {
         res.status(e.status || 500).json({ error: e.message });

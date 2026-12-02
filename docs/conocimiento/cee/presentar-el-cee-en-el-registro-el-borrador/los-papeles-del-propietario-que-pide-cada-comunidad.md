@@ -54,6 +54,15 @@ de notificaciones del cliente o, si no, al titular, con el texto en segunda pers
 emojis ni presentación, termina recordando que el DNI es OBLIGATORIO y el enlace es siempre a
 `https://app.brokergy.es`.
 
+**REGLA — con un teléfono escrito a mano que no es el del destinatario elegido, no se sabe quién es:
+fuera su saludo, y el texto en tercera persona.** (02/12/2026, 26RES060_291: el número de Iván, el
+instalador que no está en la BD, salía «Hola CRISTIAN, para registrar tu certificado…».) El popup
+pregunta «Se lo pasa al propietario» (por defecto: «Pásale este enlace») o «Es el propietario» (de tú),
+y un nombre opcional para el saludo; con eso rehace el borrador en seco mientras el texto no se haya
+retocado a mano (si se retocó, lo avisa y ofrece «Rehacer el texto»). En el servicio: `enviar(…, { tlf,
+saludo, para })`; el teléfono se compara por sus nueve últimas cifras, y el historial dice «teléfono escrito
+a mano».
+
 **REGLA — sale SOLO al ACEPTAR, con el flag `REGISTRO_CCAA_ENVIO_AUTO=true`, y una sola vez.** Lo
 dispara `createExpediente` (`alAceptar`, en `setImmediate`: un fallo no para el alta). No sale si la
 comunidad no pide nada, si ya se envió (`registro_ccaa.enviado_at`), si ya está todo firmado, ni a un

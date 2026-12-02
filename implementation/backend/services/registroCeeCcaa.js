@@ -313,14 +313,17 @@ function mensaje(ctx, dest) {
     const lista = docs.length > 1 ? `${docs.slice(0, -1).join(', ')} y ${docs[docs.length - 1]}` : docs[0];
     const titular = ctx.datos.propietario.nombre;
     const hola = dest.saludo ? `Hola ${dest.saludo},` : 'Hola,';
-    const quien = dest.tipo === 'instalador'
+    // En segunda persona SOLO al propietario; a cualquier otro (el instalador, o un
+    // teléfono escrito a mano que no es el del cliente) se le pide que se lo pase.
+    const alPropietario = dest.tipo === 'cliente';
+    const quien = !alPropietario
         ? `para registrar el certificado energético de la obra de ${titular} (${ctx.numero}) ${ctx.comunidad.enOrganismo}, el propietario tiene que firmar ${lista}. Pásale este enlace, por favor: lo firma desde el móvil con el dedo, en un par de minutos.`
         : `para registrar tu certificado energético (${ctx.numero}) ${ctx.comunidad.enOrganismo} necesitamos que firmes ${lista}. Lo firmas desde el móvil con el dedo, en un par de minutos:`;
     return [
         hola,
         quien,
         enlaceFirma(ctx.exp.id),
-        dest.tipo === 'instalador'
+        !alPropietario
             ? `Al terminar le pide una foto del DNI por las dos caras: es OBLIGATORIA para poder registrar el certificado.`
             : `Al terminar te pide una foto del DNI por las dos caras: es OBLIGATORIA para poder registrar el certificado.`,
     ].join('\n\n');
@@ -328,14 +331,29 @@ function mensaje(ctx, dest) {
 
 /**
  * Envía (o, con `dry_run`, solo prepara) el WhatsApp con el enlace de firma.
- * `tlf` sustituye al destinatario elegido (el popup deja cambiarlo).
+ * `tlf` sustituye al destinatario elegido (el popup deja cambiarlo). Si es OTRO
+ * teléfono, no se sabe quién es: el saludo y el nombre del elegido NO valen (el
+ * 02/12/2026 un número a mano para el instalador salía «Hola CRISTIAN, para
+ * registrar tu certificado…», 26RES060_291). Entonces el saludo es el que se pase
+ * (`saludo`, o ninguno) y el texto va en tercera persona («Pásale este enlace»),
+ * salvo `para: 'propietario'`, que le habla de tú.
  */
-async function enviar(expedienteId, { dry_run = false, tlf = null, texto = null, usuario = 'sistema' } = {}) {
+const ultimos9 = (t) => String(t || '').replace(/\D/g, '').slice(-9);
+async function enviar(expedienteId, { dry_run = false, tlf = null, texto = null, saludo = null, para = null, usuario = 'sistema' } = {}) {
     const ctx = await contexto(expedienteId);
     if (!ctx.comunidad) return { ok: false, motivo: 'NO_PROCEDE', detalle: 'La comunidad de la instalación no pide documentos al propietario para registrar el CEE' };
     if (!ctx.pendientes.length) return { ok: false, motivo: 'YA_FIRMADO', detalle: 'Ya está todo firmado' };
-    const dest = await destinatarios(ctx);
-    if (tlf) { dest.tlfs = [String(tlf).replace(/\s+/g, '')]; dest.tipo = dest.tipo === 'nadie' ? 'manual' : dest.tipo; }
+    let dest = await destinatarios(ctx);
+    const manual = tlf ? String(tlf).replace(/\s+/g, '') : '';
+    if (manual && ultimos9(manual).length === 9 && !dest.tlfs.some(t => ultimos9(t) === ultimos9(manual))) {
+        dest = {
+            tipo: para === 'propietario' ? 'cliente' : 'otro', nombre: '', manual: true,
+            saludo: String(saludo || '').trim(), tlfs: [manual],
+        };
+    } else if (manual) {
+        dest.tlfs = [manual];
+        if (saludo != null) dest.saludo = String(saludo).trim();
+    }
     const msg = (texto && String(texto).trim()) || mensaje(ctx, dest);
     const borrador = {
         comunidad: ctx.comunidad, docs: ctx.docs, faltanDatos: ctx.faltanDatos,
@@ -354,11 +372,14 @@ async function enviar(expedienteId, { dry_run = false, tlf = null, texto = null,
     const ahora = new Date().toISOString();
     await supabase.rpc('merge_expediente_doc_json', {
         p_expediente_id: ctx.exp.id, p_field: 'registro_ccaa',
-        p_value: { enviado_at: ahora, enviado_a: `${dest.tipo}:${dest.nombre || ''}`, comunidad: ctx.comunidad.codigo },
+        p_value: { enviado_at: ahora, enviado_a: `${dest.tipo}:${dest.nombre || dest.saludo || enviados[0]}`, comunidad: ctx.comunidad.codigo },
     });
+    const aQuien = dest.manual
+        ? `${dest.tipo === 'cliente' ? 'el propietario' : dest.saludo || 'otra persona'} (teléfono escrito a mano)`
+        : `${dest.tipo === 'instalador' ? 'el instalador' : 'el cliente'} ${dest.nombre || ''}`.trim();
     await anadirAlHistorial(supabase, ctx.exp.id, {
         fecha: ahora, tipo: 'registro_ccaa', usuario,
-        accion: `Enviado el enlace de firma para registrar el CEE en ${ctx.comunidad.organismo} (${ctx.pendientes.map(d => d.corto).join(' + ')}) a ${dest.tipo === 'instalador' ? 'el instalador' : 'el cliente'} ${dest.nombre || ''}`.trim(),
+        accion: `Enviado el enlace de firma para registrar el CEE en ${ctx.comunidad.organismo} (${ctx.pendientes.map(d => d.corto).join(' + ')}) a ${aQuien}`,
     }).catch(() => {});
     return { ok: true, enviados, ...borrador, enviado_at: ahora };
 }
