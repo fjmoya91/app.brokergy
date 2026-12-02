@@ -102,6 +102,15 @@ async function contexto(expedienteId) {
             apellidosNombre: cli?.apellidos ? `${String(cli.apellidos).trim()}, ${String(cli.nombre_razon_social || '').trim()}` : nombre,
             nif: String(cli?.dni || '').trim().toUpperCase(),
             sexo: (String(cli?.sexo || '').trim().toUpperCase().match(/^[HM]/) || [])[0] || null,
+            // Una SOCIEDAD firma por su representante legal (el Anexo V de la JCCM lo pide aparte).
+            empresa: cli?.es_empresa ? {
+                cif: String(cli.dni || '').trim().toUpperCase(),
+                razon: String(cli.nombre_razon_social || '').trim(),
+                representante: {
+                    nombre: nombreCompleto(cli.representante_nombre, cli.representante_apellidos),
+                    nif: String(cli.representante_dni || '').trim().toUpperCase(),
+                },
+            } : null,
         },
         tecnico: {
             nombre: tecNombre,
@@ -146,7 +155,7 @@ function ponerCampo(form, nombre, valor, tamano) {
     try {
         if (tipo === 'PDFTextField') {
             campo.setText(valor == null ? '' : String(valor));
-            if (tamano) campo.setFontSize(tamano);
+            if (tamano != null) campo.setFontSize(tamano); // 0 = se encoge hasta caber
         } else if (tipo === 'PDFDropdown') {
             if (valor) {
                 const opts = campo.getOptions();
@@ -162,6 +171,24 @@ function ponerCampo(form, nombre, valor, tamano) {
     } catch (e) {
         console.warn(`[registro-ccaa] campo ${nombre}:`, e.message);
         return false;
+    }
+}
+
+/**
+ * `flatten` de pdf-lib borra los widgets pero deja sus referencias en el /Annots de la página
+ * (Anexo II de la Junta y Anexo V de la JCCM): el PDF abre, pero un lector estricto avisa de
+ * objetos que no existen. Se quitan las referencias que ya no apuntan a nada.
+ */
+function quitarAnotacionesHuerfanas(pdf) {
+    const { PDFName, PDFArray, PDFRef } = require('pdf-lib');
+    for (const page of pdf.getPages()) {
+        const annots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
+        if (!annots) continue;
+        for (let i = annots.size() - 1; i >= 0; i--) {
+            const r = annots.get(i);
+            if (r instanceof PDFRef && !pdf.context.lookup(r)) annots.remove(i);
+        }
+        if (annots.size() === 0) page.node.delete(PDFName.of('Annots'));
     }
 }
 
@@ -187,6 +214,7 @@ async function generarPdf(ctx, clave) {
     const helv = await pdf.embedFont(StandardFonts.Helvetica);
     form.updateFieldAppearances(helv);
     form.flatten();
+    quitarAnotacionesHuerfanas(pdf);
 
     if (doc.firmaTecnico) {
         const caja = doc.firmaTecnico;
@@ -247,6 +275,10 @@ async function guardarFirmados(ctx, firmados, dni = {}, { origen = 'asistente' }
 
     const { raiz, inicial } = await carpetaCeeInicial(exp);
     const sello = { firmado_at: new Date().toISOString(), firma_origen: origen };
+    // A QUIÉN autoriza lo firmado (el certificador de ese día). El PDF firmado con el dedo
+    // sale rasterizado y su texto no se puede leer: sin esto, al presentar no se sabría si
+    // el técnico del papel es el que va en el 02 «Representante» de la sede (JCCM, Anexo V).
+    if (ctx.datos?.tecnico?.nif) sello.tecnico_autorizado = { nombre: ctx.datos.tecnico.nombre, nif: ctx.datos.tecnico.nif };
     const recibido = [];
     for (const clave of claves) {
         const doc = cat.docDe(cat.COMUNIDADES[ctx.comunidad.codigo], clave);

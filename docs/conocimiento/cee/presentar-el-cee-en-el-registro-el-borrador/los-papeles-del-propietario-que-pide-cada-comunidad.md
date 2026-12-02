@@ -13,6 +13,7 @@ de Cesión, y llegan solos a su carpeta.
 |---|---|---|---|
 | Comunitat Valenciana (03, 12, 46) | IVACE | Delegación del trámite de registro · Acta de visita previa | `{nº} - DELEGACION REGISTRO CEE IVACE_fdo.pdf` · `{nº} - ACTA DE VISITA IVACE_fdo.pdf` |
 | Andalucía (04, 11, 14, 18, 21, 23, 29, 41) | Junta de Andalucía | Anexo II, autorización al técnico | `{nº} - ANEXO II AUTORIZACION JUNTA_fdo.pdf` |
+| Castilla-La Mancha (02, 13, 16, 19, 45) | JCCM (SIACI SJM3) | Anexo V, modelo de representación (desde el 02/12/2026) | `{nº} - REPRESENTACION REGISTRO CEE JCCM_fdo.pdf` |
 | Las demás | — | Nada | — |
 
 Siempre con **la copia de su DNI por las dos caras, que es OBLIGATORIA**: va detrás de cada documento
@@ -77,6 +78,29 @@ envío (`enviado_at`, `enviado_a`) y de la firma (`firmado_at`, `firma_origen`).
 `CLAVES_PROTEGIDAS` de `mergeDocumentacion`, o el autoguardado lo borraría. Un documento ya firmado
 se archiva en OLD si se vuelve a firmar. Al firmar se avisa a administración por WhatsApp y se anota en
 el historial.
+
+**Castilla-La Mancha: el Anexo V (02/12/2026).** Fran: «En CLM también es obligatorio. Hasta ahora no
+lo hacíamos, pero cuando se presenta, si lo tenemos ya firmado, lo podemos subir también». El modelo
+oficial es un `.DOC` sin campos (SJM3_31223); se pasó a PDF con Word y
+[plantilla_jccm_representacion.js](implementation/backend/scripts/plantilla_jccm_representacion.js) le pone
+los campos en las rayas MEDIDAS y rehace el bloque de la firma (en el modelo la fecha no cabe y no hay
+hueco para firmar): fecha en una línea, recuadro de firma (`CAJAS_REGISTRO_CCAA.representacion`) y
+«Fdo.: nombre (la persona representada)». Se marca «propietario/a» (o, con una SOCIEDAD, «empresa» con
+CIF y razón social y firma su representante legal, que tiene que tener DNI en la ficha), «técnico/a
+competente» y «el edificio», y autoriza al CERTIFICADOR del CEE: es quien va en el 02 «Representante» de la
+sede (regla 138). Los textos largos (dirección, razón social) van con letra que se encoge hasta
+caber (`tamanos: 0`). Y desde ese día `generarPdf` quita del /Annots de la página las referencias a
+los widgets que `flatten` de pdf-lib borra (`quitarAnotacionesHuerfanas`): el Anexo II de la Junta
+y el Anexo V salían con 16 y 38 objetos inexistentes que un lector estricto señala.
+
+**REGLA — en CLM el Anexo V se adjunta al presentar SOLO si está firmado, y solo si autoriza a quien va en
+el 02.** `presentar_cee.js preparar` lo baja de `registro_ccaa.representacion_link`, lo añade como quinto
+adjunto (categoría elegida por el texto «representación»: su código aún no se ha visto) y `rellenar.js`
+marca DOC_5. Sin firmar, se presenta igual con DOC_5 sin marcar y un aviso: hasta ahora se presentaba
+así. Como el firmado está RASTERIZADO y no se puede leer a quién autoriza, `guardarFirmados` sella en
+`registro_ccaa.tecnico_autorizado` el `{nombre, nif}` del técnico impreso; si al presentar el 02 lleva
+otro NIF (se reasignó el técnico después de firmar), el Anexo V se deja FUERA y se avisa (habría que
+volver a pedirlo). Si no hay sello (firmado antes de esto), se adjunta y se avisa de comprobarlo a ojo.
 
 **Añadir una comunidad**: una entrada en `COMUNIDADES` de `utils/registroCeeCcaa.js` (provincias,
 organismo, y por documento la plantilla, el nombre del fichero y la función que da el valor de cada

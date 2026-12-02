@@ -4527,6 +4527,7 @@ router.get('/registro-ccaa/:id/descargar/:doc', async (req, res) => {
 router.post('/registro-ccaa/:id',
     upload.fields([
         { name: 'delegacion', maxCount: 1 }, { name: 'acta', maxCount: 1 }, { name: 'anexo_ii', maxCount: 1 },
+        { name: 'representacion', maxCount: 1 },
         { name: 'dni_frontal', maxCount: 1 }, { name: 'dni_trasero', maxCount: 1 }, { name: 'dni_pdf', maxCount: 1 },
         { name: 'firma_png', maxCount: 1 },
     ]),

@@ -2,14 +2,17 @@
  * Los papeles que algunas COMUNIDADES exigen al PROPIETARIO para que el técnico
  * registre su CEE (regla 255, 01/12/2026).
  *
- * Castilla-La Mancha, Madrid… no piden nada: el técnico presenta con su certificado.
- * La Comunitat Valenciana (IVACE) y Andalucía (Junta) sí:
+ * Madrid y las demás no piden nada: el técnico presenta con su certificado.
+ * La Comunitat Valenciana (IVACE), Andalucía (Junta) y Castilla-La Mancha (JCCM) sí:
  *
  *   - VALENCIA: la DELEGACIÓN del trámite en el técnico (sin ella el técnico no es
  *     GESTOR del expediente ni puede pagar) y el ACTA DE VISITA (documento
  *     obligatorio de «3. Calificación»: sin ella no se valida). Las dos, firmadas por
  *     el propietario, con la copia de su DNI. El acta la firma también el técnico.
  *   - ANDALUCÍA: el ANEXO II, la autorización al técnico para presentar.
+ *   - CASTILLA-LA MANCHA: el ANEXO V, «modelo de representación» del SJM3 (02/12/2026,
+ *     Fran: «en CLM también es obligatorio; hasta ahora no lo hacíamos»). Se adjunta
+ *     al presentar en la sede si ya está firmado (`presentar_cee.js preparar`).
  *
  * Fuente ÚNICA de qué pide cada comunidad, de qué PDF sale y de qué va en cada
  * casilla. Para añadir una comunidad: su(s) PDF en `assets/registro-cee/`, una
@@ -41,6 +44,11 @@ const PROVINCIAS = {
     '23': { nombre: 'JAÉN', ccaa: 'AND' },
     '29': { nombre: 'MÁLAGA', ccaa: 'AND' },
     '41': { nombre: 'SEVILLA', ccaa: 'AND' },
+    '02': { nombre: 'ALBACETE', ccaa: 'CLM' },
+    '13': { nombre: 'CIUDAD REAL', ccaa: 'CLM' },
+    '16': { nombre: 'CUENCA', ccaa: 'CLM' },
+    '19': { nombre: 'GUADALAJARA', ccaa: 'CLM' },
+    '45': { nombre: 'TOLEDO', ccaa: 'CLM' },
 };
 
 const sinTildes = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().trim();
@@ -239,9 +247,59 @@ const COMUNIDADES = {
             },
         ],
     },
+    CLM: {
+        nombre: 'Castilla-La Mancha',
+        organismo: 'Junta de Comunidades de Castilla-La Mancha',
+        enOrganismo: 'en la Junta de Castilla-La Mancha',
+        docs: [
+            {
+                clave: 'representacion',
+                titulo: 'Anexo V · Modelo de representación para inscribir el CEE',
+                corto: 'Representación',
+                enMensaje: 'la autorización (modelo de representación)',
+                plantilla: 'jccm_representacion.pdf',
+                fichero: (n) => `${n} - REPRESENTACION REGISTRO CEE JCCM_fdo.pdf`,
+                // 0 = la letra se encoge hasta caber (una dirección larga se cortaba a 9 pt).
+                tamanos: { EDI_DIRECCION: 0, EMP_RAZON: 0, PROP_PROMOTORA: 0, EDI_DENOMINACION: 0 },
+                // Plantilla rellenable hecha del .DOC oficial con
+                // `scripts/plantilla_jccm_representacion.js` (los campos son suyos).
+                rellenar: (d) => {
+                    const emp = d.propietario.empresa;
+                    // Con una sociedad firma su REPRESENTANTE LEGAL, con su NIF; la empresa
+                    // va en su casilla con el CIF y la razón social.
+                    const firmante = emp ? emp.representante : { nombre: d.propietario.nombre, nif: d.propietario.nif };
+                    const i = d.inmueble;
+                    return {
+                        PROP_NOMBRE: firmante.nombre,
+                        PROP_NIF: firmante.nif,
+                        CHK_EMPRESA: !!emp,
+                        EMP_CIF: emp ? emp.cif : '',
+                        EMP_RAZON: emp ? emp.razon : '',
+                        CHK_PROPIETARIO: !emp,
+                        PROP_PROMOTORA: emp ? '' : d.propietario.nombre,
+                        // Autoriza al técnico que SUSCRIBE el certificado: es quien lo presenta
+                        // (en el 02 «Representante» de la sede va quien firma, regla 138).
+                        AUT_NOMBRE: d.tecnico.nombre,
+                        AUT_NIF: d.tecnico.nif,
+                        CHK_TECNICO: true,
+                        CHK_EDIFICIO: true,
+                        EDI_DENOMINACION: i.esPiso ? 'VIVIENDA EN BLOQUE' : 'VIVIENDA UNIFAMILIAR',
+                        EDI_DIRECCION: [i.calleCompleta, [i.cp, i.municipio].filter(Boolean).join(' '),
+                            i.provincia && i.provincia !== i.municipio ? `(${i.provincia})` : ''].filter(Boolean).join(', ').replace(/, \(/, ' ('),
+                        EDI_RC: i.rc,
+                        FECHA: `En ${i.municipio || '________'}, a ${d.hoy.getDate()} de ${MESES[d.hoy.getMonth()]} de ${d.hoy.getFullYear()}`,
+                        FDO: `Fdo.: ${firmante.nombre}`,
+                    };
+                },
+                // Sin el NIF de quien firma el papel no vale.
+                requiere: (d) => (d.propietario.empresa && !d.propietario.empresa.representante.nif
+                    ? 'falta el DNI del REPRESENTANTE LEGAL de la empresa (ficha del cliente)' : null),
+            },
+        ],
+    },
 };
 
-/** La comunidad que pide papeles para ese inmueble, o null (CLM, Madrid… no piden nada). */
+/** La comunidad que pide papeles para ese inmueble, o null (Madrid y las demás no piden nada). */
 function comunidadDe(dir) {
     const ccaa = PROVINCIAS[dir?.codProv]?.ccaa;
     return ccaa && COMUNIDADES[ccaa] ? { codigo: ccaa, ...COMUNIDADES[ccaa] } : null;

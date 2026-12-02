@@ -222,6 +222,28 @@ async function tecnicoDeFuera(origen, id) {
     return c && !require('../services/cee/canonicoAlVistoBueno').esDeLaCasa(c) ? (c.razon_social || 'otro técnico') : null;
 }
 
+/**
+ * El ANEXO V («Modelo de representación», SJM3) FIRMADO por el propietario, si lo tenemos
+ * (regla 255, CLM desde el 02/12/2026). Lo firma con el dedo por `/firmar-registro-cee` y
+ * queda en «1. CEE / CEE INICIAL» con su DNI detrás; el enlace, en
+ * `documentacion.registro_ccaa.representacion_link`. Es la representación a favor del
+ * técnico que FIRMA el certificado (el del 02 «Representante» de la sede), por eso se
+ * devuelve también a quién autorizó el día que se firmó (`tecnico_autorizado`).
+ * Solo en los expedientes CAE: un CEE directo no pasa por ese flujo. Sin él, null y se
+ * presenta como hasta ahora (DOC_5 sin marcar).
+ */
+async function anexoVFirmado(origen, row, numero, dir) {
+    if (origen !== 'expediente') return null;
+    const { data } = await supabase.from('expedientes').select('reg:documentacion->registro_ccaa').eq('id', row.id).maybeSingle();
+    const reg = data?.reg || {};
+    const id = (String(reg.representacion_link || '').match(/[-\w]{25,}/) || [])[0];
+    if (!id) return null;
+    const doc = require('../utils/registroCeeCcaa').COMUNIDADES.CLM.docs.find(d => d.clave === 'representacion');
+    const destino = path.join(dir, doc.fichero(numero));
+    fs.writeFileSync(destino, await require('../services/driveService').getFileContent(id));
+    return { fichero: destino, tecnico: reg.tecnico_autorizado || null, firmado_at: reg.representacion_at || reg.firmado_at || null };
+}
+
 async function preparar(numero) {
     const svc = require('../services/borradorCeeService');
     const { esRevisar } = require('../services/presentacionCeeService');
@@ -327,6 +349,28 @@ async function preparar(numero) {
     // CE3X: sin informe aparte, se adjunta el mismo PDF en esa categoría.
     if (!ficheros.mejoras && ficheros.pdf) ficheros.mejoras = ficheros.pdf;
 
+    // El Anexo V firmado (representación a favor del técnico) va si lo tenemos; si no, se
+    // presenta sin él, como hasta ahora: no hace el expediente NO LISTO (Fran, 02/12/2026:
+    // «cuando se presenta si lo tenemos ya firmado lo podemos subir también»).
+    let anexoV = null;
+    try { anexoV = await anexoVFirmado(origen, row, numero, dir); }
+    catch (e) { avisos.push(`Anexo V firmado: no se ha podido bajar de Drive (${e.message}): se presenta SIN él (DOC_5 sin marcar).`); }
+    if (anexoV) {
+        const nifRep = String(rep['NIF'] || '').toUpperCase().replace(/[\s-]/g, '');
+        const nifAut = String(anexoV.tecnico?.nif || '').toUpperCase().replace(/[\s-]/g, '');
+        if (nifAut && nifRep && nifAut !== nifRep) {
+            // Autoriza a OTRO técnico (se reasignó tras firmar): presentarlo sería aportar una
+            // representación que no es la de quien firma. Fuera, y se dice.
+            avisos.push(`Anexo V firmado a favor de ${anexoV.tecnico.nombre} (${nifAut}), pero en el 02 va ${rep['NIF']}: NO vale para este representante y se presenta SIN él (DOC_5 sin marcar). Si hace falta, que el propietario firme otro.`);
+            try { fs.unlinkSync(anexoV.fichero); } catch { /* nada */ }
+        } else {
+            ficheros.representacion = anexoV.fichero;
+            if (!nifAut) avisos.push('Anexo V firmado sin constancia de a QUIÉN autoriza (firmado antes del 02/12/2026): ábrelo y comprueba que el técnico es el del 02 Representante antes de enviar.');
+        }
+    } else if (origen === 'expediente') {
+        avisos.push('Anexo V (representación) sin firmar: se presenta sin él, DOC_5 sin marcar.');
+    }
+
     // La «Fecha de emisión» que la sede compara con el XML NO es la de la firma que guarda la
     // app (26RES060_221: «La Fecha de emisión del certificado no coincide con la del xml»). Si el
     // XML trae <FechaCalificacion> (esquema v3.0 de CE3X 3.x), manda ÉSA: en 26RES060_232
@@ -387,11 +431,14 @@ async function preparar(numero) {
             { categoria: '3927', fichero: ficheros.mejoras, que: 'Recomendaciones de medidas de mejora' },
             { categoria: '3928', fichero: ficheros.xml, que: 'XML' },
             { categoria: '3929', fichero: ficheros.cex, que: 'Archivo de cálculo (.cex)' },
+            // Su código en el desplegable aún no está medido: se elige por el TEXTO de la
+            // opción (representación / Anexo V) y se anota aquí la primera vez.
+            { categoria: null, categoriaTexto: 'representación', fichero: ficheros.representacion, que: 'Anexo V · Modelo de representación firmado' },
         ].filter(a => a.fichero),
         avisos,
     };
     fs.writeFileSync(path.join(dir, 'plan.json'), JSON.stringify(plan, null, 2));
-    fs.writeFileSync(path.join(dir, 'rellenar.js'), scriptRellenar(valores, texto));
+    fs.writeFileSync(path.join(dir, 'rellenar.js'), scriptRellenar(valores, texto, { anexoV: !!ficheros.representacion }));
     if (cert) {
         fs.writeFileSync(path.join(dir, 'certificado.js'), scriptCertificado(cert.huella));
         fs.writeFileSync(path.join(dir, 'enviar.js'), scriptEnviar(cert.huella));
@@ -405,7 +452,7 @@ async function preparar(numero) {
         + ` · ${valores.CODPOSREPR || ''} ${texto.ORT01REPR || ''}`);
     console.log(`Certificado: emitido ${cer['Fecha de emisión del certificado']} · ${cer['Calificación Consumo Energía Primaria']}/${cer['Calificación Emisiones CO2']}`);
     if (cert) console.log(`Firma en la sede: ${textoCert(cert)}`);
-    console.log('Adjuntos:'); for (const a of plan.adjuntos) console.log(`  [${a.categoria}] ${a.que}: ${path.basename(a.fichero)}`);
+    console.log('Adjuntos:'); for (const a of plan.adjuntos) console.log(`  [${a.categoria || `opción «${a.categoriaTexto}»`}] ${a.que}: ${path.basename(a.fichero)}`);
     if (avisos.length) { console.log('AVISOS:'); for (const a of avisos) console.log(`  ⚠️ ${a}`); }
     console.log(`\nPlan: ${path.join(dir, 'plan.json')}\nPara el navegador: ${path.join(dir, 'rellenar.js')}`
         + (cert ? `; antes de identificarse, ${path.join(dir, 'certificado.js')}; y para enviar (en vez de pulsar «Enviar»), ${path.join(dir, 'enviar.js')}` : ''));
@@ -538,7 +585,7 @@ return 'OK: solicitud enviada al marco con el certificado ' + H.slice(0, 6) + '�
  * dispara los `change` de jQuery que cargan los municipios, espera y elige el
  * municipio por TEXTO. No adjunta, no pulsa «Añadir Referencia» ni envía.
  */
-function scriptRellenar(valores, texto) {
+function scriptRellenar(valores, texto, { anexoV = false } = {}) {
     // La referencia catastral NO la escribe el script: hay que TECLEARLA y pulsar «Añadir
     // Referencia» con clics reales justo antes del XML. Puesta por JavaScript sale en la
     // lista pero la sede no la cuenta al validar el XML (medido en 2026CEE_64).
@@ -571,7 +618,8 @@ for (const n of ['ORT01','ORT01REPR','ORT01_EDIFICIO']) if (T[n]) pickMuni(n, T[
 for (const n of ['TIPO_VIVIENDA','TIPO_BLOQUE','TIPO_TERCIARIO']) if (V[n]) { const r = [...el(n)].find(x => x.value === V[n]); if (r && !r.checked) r.click(); }
 const chk = (n, on) => { const e = el(n)[0]; if (e && e.checked !== on) e.click(); };
 chk('ACR_CIERTO_1', true); chk('AUTORIZA1', false);
-for (const n of ['DOC_1','DOC_2','DOC_3','DOC_4']) chk(n, true); chk('DOC_5', false);
+// DOC_5 = Anexo V (representación): solo si se adjunta el firmado (regla 255, CLM).
+for (const n of ['DOC_1','DOC_2','DOC_3','DOC_4']) chk(n, true); chk('DOC_5', ${anexoV ? 'true' : 'false'});
 // Lo que no ha tomado su valor (un tipo de vía sin esa opción, una casilla que la sede
 // deshabilita) se dice aquí: si no, se descubre en «Pagar y enviar» (26RES060_189, el 02).
 for (const [n, v] of Object.entries(V)) { const e = el(n)[0]; if (!e || e.type === 'radio' || e.type === 'checkbox') continue;

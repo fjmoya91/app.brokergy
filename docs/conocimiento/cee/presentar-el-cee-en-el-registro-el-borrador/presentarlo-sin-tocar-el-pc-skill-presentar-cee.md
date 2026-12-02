@@ -142,7 +142,8 @@ app del banco: eso no lo puede hacer nadie más.
 
 **El recorrido medido** (2026CEE_63): identificación (firma 1) → «Realizar Solicitud» → `alert` →
 «Es representante» → rellenar → «Añadir Referencia» → 4 adjuntos (categorías 3926 PDF · 3927
-recomendaciones · 3928 XML · 3929 .cex) → «Acceso a la pasarela» → «Pagar y enviar» → `alert` →
+recomendaciones · 3928 XML · 3929 .cex; desde el 02/12/2026, un 5º con el Anexo V firmado si lo hay, ver
+«Los PAPELES del PROPIETARIO») → «Acceso a la pasarela» → «Pagar y enviar» → `alert` →
 pestaña `plataformapagos.jccm.es` → «sin identificación» → «Pago con Tarjeta» → Redsys → 3DS →
 «Continuar» → justificante de la tasa (icono de descarga, `<nº 046>.pdf`) → «Continuar» → la sede
 vuelve con «referencia 046» marcada y VACÍA: se escribe el nº de documento 046 (13 dígitos) → «Enviar»

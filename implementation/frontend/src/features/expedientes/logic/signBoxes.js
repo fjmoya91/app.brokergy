@@ -183,13 +183,16 @@ export const PAGINAS_ANEXO_A = 2;
  * digital que se retira (`Firma18`); el acta, encima de «PROPIETARIO/PROMOTOR»
  * (la columna de al lado lleva impresa la del técnico, `CAJA_TECNICO_ACTA` del
  * backend); el Anexo II de la Junta, en la hoja 2, entre «LA PERSONA SOLICITANTE»
- * y el «Fdo.». Si un organismo cambia su modelo, se mide otra vez aquí y en
+ * y el «Fdo.»; el Anexo V de la JCCM (representación), en el bloque de firma que
+ * redibuja `scripts/plantilla_jccm_representacion.js` (entre la fecha y el «Fdo.»).
+ * Si un organismo cambia su modelo, se mide otra vez aquí y en
  * `utils/registroCeeCcaa.js`.
  */
 export const CAJAS_REGISTRO_CCAA = {
     delegacion: { page: 1, llx: 82, lly: 130, urx: 241, ury: 228 },
     acta: { page: 1, llx: 82, lly: 74, urx: 282, ury: 160 },
     anexo_ii: { page: 2, llx: 213, lly: 188, urx: 451, ury: 234 },
+    representacion: { page: 1, llx: 215, lly: 62, urx: 400, ury: 122 },
 };
 
 /**

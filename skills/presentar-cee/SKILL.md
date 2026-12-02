@@ -213,13 +213,19 @@ es la de verdad. Si la ficha trae un nombre raro («EDIFICIO …»), búscala en
 expediente (proyecto, escritura, presupuesto), corrige la ficha y vuelve a `preparar` (26RES060_215).
 
 Valores fijos que pone `rellenar.js`: trámite **edificio existente**, ámbito **Inscripción**, declaración
-**marcada**, «Me opongo a la consulta de datos» **sin marcar**, documentos 1–4 **marcados** y el
-**Anexo V NO** (decisión del usuario: ni se marca ni se sube).
+**marcada**, «Me opongo a la consulta de datos» **sin marcar** y documentos 1–4 **marcados**. El
+**Anexo V (modelo de representación) solo si el propietario ya lo ha firmado** (regla 255, desde el
+02/12/2026): `preparar` lo baja de la app y entonces `rellenar.js` marca DOC_5 y `plan.adjuntos` lleva
+un quinto fichero; sin él, DOC_5 queda sin marcar y se presenta igual (lo dice un aviso). Si el Anexo V
+autoriza a un técnico distinto del que va en el 02, `preparar` lo deja FUERA (no vale para ese
+representante) y lo avisa; si no consta a quién autoriza, lo adjunta y pide comprobarlo: ábrelo y mira
+que el «Autoriza a» sea quien va en el 02 antes de enviar.
 
-## 6. Adjuntar (cuatro veces)
+## 6. Adjuntar (cuatro o cinco veces)
 
 Para cada entrada de `plan.adjuntos`, en este orden:
-1. `jQuery('[name=CATEGORIA_DOCUMENTO]').val('<categoria>').trigger('change')`.
+1. `jQuery('[name=CATEGORIA_DOCUMENTO]').val('<categoria>').trigger('change')`. Sin `categoria` (el
+   Anexo V), la opción por su texto: `const o = [...document.querySelector('[name=CATEGORIA_DOCUMENTO]').options].find(o => /representaci/i.test(o.text))` y se usa `o.value`; si no hay ninguna, para y pregunta.
 2. `find` del input de fichero («Documento») → `file_upload` con la ruta del plan.
 3. `document.getElementsByName('ADJUNTAR')[0].click()` (recarga) y comprueba que aparece en «ANEXAR
    DOCUMENTOS». El clic de la extensión sobre ese botón a veces no lo envía (el fichero sigue elegido
@@ -246,6 +252,7 @@ se prueba más tarde.
 | 3927 | Recomendaciones de mejora → el MISMO PDF firmado si no hay informe aparte (van en su Anexo III) |
 | 3928 | XML |
 | 3929 | .cex |
+| (sin código aún) | Anexo V · modelo de representación firmado, solo si `plan.adjuntos` lo trae. El plan no da código (`categoria: null`, `categoriaTexto: 'representación'`): elige la opción del desplegable cuyo texto contenga «representación» (o «Anexo V»), mira su `value` y **apúntalo aquí** la primera vez. |
 
 Para quitar uno: marca su casilla y «Quitar documento».
 
