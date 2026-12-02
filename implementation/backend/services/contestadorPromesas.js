@@ -64,6 +64,23 @@ function quitarColocar(texto) {
 }
 
 /**
+ * «Te pasamos la propuesta» sin nadie que vaya a dar el alta: se quita la FRASE entera (01/12/2026,
+ * Juan, 26RES060: «lo vamos a revisar y te pasamos la propuesta» tres veces del 24 al 27/11 con el alta
+ * sin encargar —tope del día, o el cerebro sin marcarla— y la oportunidad no nació hasta el 30/11). Pura.
+ * @returns {{ texto: string, quitado: string[] }}
+ */
+function quitarPropuesta(texto) {
+    const t = String(texto || '');
+    const quitado = [];
+    const parrafos = t.split(/\n{2,}/).map(p => p.split(/(?<=[.!?])\s+/).filter((f) => {
+        if (!RE.PROPUESTA.test(f)) return true;
+        quitado.push(f.trim());
+        return false;
+    }).join(' ').trim()).filter(Boolean);
+    return quitado.length ? { texto: parrafos.join('\n\n'), quitado } : { texto: t, quitado };
+}
+
+/**
  * La promesa de un turno YA MANDADO (o null). Pura.
  * Con alta encargada, siempre PROPUESTA (es lo que se le dice: «te pasamos la propuesta»). COLOCAR
  * solo si el encargo de colocar ha salido (si no, `quitarColocar` ya quitó la frase).
@@ -186,4 +203,4 @@ async function conciliar(filas) {
     return filas;
 }
 
-module.exports = { detectar, quitarColocar, deTurno, cumplida, abiertas, textoVencidas, luegoDe, conciliar, PLAZO_H, _RE: RE };
+module.exports = { detectar, quitarColocar, quitarPropuesta, deTurno, cumplida, abiertas, textoVencidas, luegoDe, conciliar, PLAZO_H, _RE: RE };

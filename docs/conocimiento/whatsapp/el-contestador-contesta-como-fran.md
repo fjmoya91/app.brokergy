@@ -617,6 +617,59 @@ cerebro le llegan como «NO se ha podido ver qué es: no le preguntes de qué ob
 curso, anuncio de marca) es NO_RELACIONADO aunque salga una aerotermia. Con los dos arreglos, el seco del
 chat en el momento del cartel (`--antes --quitar 2`) calla, dos de dos, con «Para que lo sepas».
 
+## Lo que se arregló el 01/12/2026: el primer mensaje, la propuesta sin alta y lo repetido
+
+Fran, 01/12/2026 (por la sesión «Sistema agéntico multirol», que midió los 7 días anteriores): «aplica los
+que consideres necesarios para que funcione bien». Medido aquí antes de tocar nada:
+
+- **El primer mensaje se perdía.** Un número sin obra que escribía por primera vez se descartaba con
+  «primera vez que escribe: es de la bienvenida». Pero la bienvenida no escribe a quien está en la agenda,
+  ya nos conoce o es una empresa (regla 206). Del 17/11 al 01/12/2026 se descartaron así 35 teléfonos y
+  **ninguno** tenía fila en `wa_bienvenidas`: no le contestó nadie. **REGLA — el primer mensaje es de la
+  bienvenida solo si la bienvenida lo ha cogido**: su fila está PENDIENTE, ENVIANDO o ENVIADA
+  (`bienvenidaLoTiene`). La bienvenida decide a los 90 s de la ráfaga; si no hay fila a los 15 min de
+  silencio, lo contesta el contestador. Durante los primeros 5 min se espera.
+- **«Te pasamos la propuesta» sin nadie que diera el alta.** Al instalador Juan (Electricidad Trujillo) se le
+  prometió la propuesta de la obra de Andrés el 24 y dos veces el 27/11. El 24 el alta no se encargó por
+  el tope del día (10). El 27 el cerebro no la marcó. La oportunidad no nació hasta el 30/11, y el 27 él se
+  quejó de la IA (C1393). **REGLA — la propuesta se promete solo si alguien va a dar el alta**:
+  `actuar` mira el cupo ANTES de enviar (`cupoAltas`). Si el turno no es una petición nueva marcada, o no
+  queda cupo, y la obra no es ya una oportunidad (`_OP…`), se quita la frase entera
+  (`contestadorPromesas.quitarPropuesta`). A Fran le llega «dásela tú de alta». Si no queda nada que
+  decir, pasa a ESCALAR.
+- **Lo mismo dos veces.** El 27/11, a las 15:31 y a las 16:06, a Juan se le dijo dos veces que «la obra no se
+  puede facturar hasta que el certificado inicial esté registrado», con otras palabras alrededor.
+  `pareceRepetido` mira el mensaje entero y no lo cogía. **REGLA — una frase que ya le dijimos hace un rato
+  no se repite**: `sinFrasesRepetidas` (en `contestadorCerebro`) quita la frase si todas sus palabras de 4
+  letras o más (al menos 5) estaban en UNA frase nuestra de las últimas `CONTESTADOR_DICHO_HORAS`.
+  - Las preguntas y los enlaces se quedan.
+  - Si pregunta justo por lo pendiente, no se quita nada.
+  - Si no queda nada nuevo, pasa a ESCALAR con el borrador.
+- **La cortesía que llegaba al modelo.** «Okk · Lo que necesites me dices», «Okkk» o «Vale, geniaaaal»
+  costaban una llamada de ~17.000 tokens para acabar en CALLAR. `esCortesia` hace ahora dos cosas:
+  - quita las letras repetidas de más;
+  - quita frases ENTERAS de cierre («lo que necesites me dices», «cualquier cosa me avisas», «quedo a la
+    espera», «a tu disposición»).
+
+  Las palabras sueltas no se quitan: un «me lo mandas» no es cortesía. Y «me dices» / «me avisas» solo
+  cuentan DETRÁS de un ofrecimiento: un «ya me dices algo» o «me avisas cuando lo tengas» suelto puede
+  estar esperando respuesta nuestra, y lo decide el modelo (revisado antes de desplegar, 02/12/2026).
+  Tampoco se quita, en `sinFrasesRepetidas`, una frase con enlace (URL o marca `{ENLACE_*}`), y lo que
+  queda de un párrafo conserva sus saltos de línea.
+
+Lo que se midió y NO se tocó:
+
+- **«Llámame» sí llegaba a Fran.** Los 14 ESCALAR «PERSONA» de llamada del 24 al 27/11 tienen `copia_at`: le
+  llegaron al grupo. Lo que no salía era el acuse al que llamaba, y eso lo cambió el 30/11 («llámame y, si
+  no te lo cojo, te devuelvo la llamada»).
+- **El tamaño del prompt.** En las 753 llamadas con tokens apuntados de los últimos 14 días: mediana 16.000,
+  p90 20.000, máximo 34.000 (un instalador con 21 obras). No hace falta un tope.
+- **La obra 26RES060_147 en el chat de Juan** no es un dato mal puesto: es instalador de esa obra. Con una
+  sola obra viva, el dossier es el de esa obra, y las tres veces que habló de otra (C1390, C1596, C1606) el
+  cerebro vio que no era esa y contestó bien.
+
+Pruebas: `node implementation/backend/scripts/test_contestador_mejoras.js`.
+
 ## La PETICIÓN NUEVA se contesta «lo vamos a revisar» y se da de ALTA sola (2026-11-20)
 
 C696, en real: Fran Ruimor (instalador de Villarrobledo, tres obras en la app) mandó a las 8:15 la captura del

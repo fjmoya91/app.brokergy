@@ -114,6 +114,8 @@ function esLlamada(d) {
     const t = String(d?.motivo || '').replace(/\bse llama\b/gi, '');
     return ES_LLAMADA.test(t);
 }
+/** ¿La bienvenida se ha quedado con este número? Solo si su fila está apuntada o salió. Puro. */
+const bienvenidaLoTiene = (fila) => !!fila && ['PENDIENTE', 'ENVIANDO', 'ENVIADA'].includes(String(fila.estado || ''));
 const activo = () => process.env.CONTESTADOR_ENABLED === 'true';
 const modo = () => (process.env.CONTESTADOR_MODO === 'real' ? 'real' : 'copia');
 // GUARDAR lo que manda: de verdad con el modo real o con `CONTESTADOR_GUARDAR=real` (se puede
@@ -322,12 +324,16 @@ async function decidir({ chatId = null, telefono = null, enVivo = false, fuente 
         sinObra = await sinObraDe(tel9);
         if (!sinObra) return fuera('no tiene nada vivo con nosotros');
         if (sinObra.tipo !== 'registrado') {
-            // La primera vez es de la bienvenida: si ya se le dio (o está apuntada), no se le contesta.
-            const { data: bv, error } = await supabase.from('wa_bienvenidas').select('id').eq('tel9', tel9).limit(1);
+            // La primera vez es de la bienvenida SOLO si la bienvenida lo ha COGIDO: su fila está
+            // apuntada o ya salió. Antes bastaba con «no hay nada nuestro en el chat» y se descartaba
+            // también a quien la bienvenida había dejado fuera (está en la agenda, «ya nos conoce»…):
+            // del 17/11 al 01/12/2026, 35 teléfonos descartados así y NINGUNO tenía fila en
+            // wa_bienvenidas; a nadie se le contestó (01/12/2026). La bienvenida decide a los 90 s de la
+            // ráfaga: si a los `silencioMin` no hay fila, es que no es suyo.
+            const { data: bv, error } = await supabase.from('wa_bienvenidas').select('id, estado').eq('tel9', tel9).limit(1);
             if (error) throw new Error(`la base de datos no responde (${error.message})`);
-            if (bv?.length) return fuera('es de la bienvenida (ya se le dio o se le va a dar)');
-            // Sin nada nuestro en el chat es la primera vez: también de la bienvenida.
-            if (!ms.some(m => m.de_mi) && ms.length && ahoraSeg - ms[0].t < 6 * 3600) return fuera('primera vez que escribe: es de la bienvenida');
+            if (bienvenidaLoTiene(bv?.[0])) return fuera('es de la bienvenida (ya se le dio o se le va a dar)');
+            if (!ms.some(m => m.de_mi) && ms.length && ahoraSeg - ms[0].t < 5 * 60) return { ...base, estado: 'ESPERAR', motivo: 'acaba de escribir por primera vez: primero decide la bienvenida' };
         }
         personas = sinObra.personas;
     }
@@ -707,13 +713,24 @@ function textoAlta({ tel9, quien, rol, desde, n, tipos, contestado }) {
  * para la ráfaga). Con tope al día.
  * @returns {Promise<{ ok: boolean, motivo?: string }>}
  */
-async function encargarAlta(fila, d) {
+/** ¿Queda cupo de altas automáticas en 24 h? { ok, motivo }. Nunca lanza. */
+async function cupoAltas() {
     try {
         const desde = new Date(Date.now() - 24 * 3_600_000).toISOString();
         const { count, error } = await supabase.from('wa_contestador').select('id', { count: 'exact', head: true })
             .gte('detalle->>alta_at', desde);
         if (error) return { ok: false, motivo: `no he podido contar las altas de hoy (${error.message})` };
         if ((count || 0) >= CFG.altasDia) return { ok: false, motivo: `tope de altas automáticas del día (${CFG.altasDia})` };
+        return { ok: true };
+    } catch (e) {
+        return { ok: false, motivo: `no he podido contar las altas de hoy (${recorta(e.message, 120)})` };
+    }
+}
+
+async function encargarAlta(fila, d) {
+    try {
+        const cupo = await cupoAltas();
+        if (!cupo.ok) return cupo;
         const r = await require('./asistenteCanal').pedirTarea({
             texto: textoAlta({ ...d.alta, tel9: d.tel9 || fila.tel9, rol: d.rol, contestado: d.alta.contestado }),
             clave: `alta:${fila.chat_id}`,
@@ -991,6 +1008,31 @@ async function actuar(fila, d, { fuente = fuenteLocal() } = {}) {
             d.motivo = 'solo le iba a decir que lo coloco yo, y nadie lo tiene encargado';
             d.accion = 'ESCALAR';
             Object.assign(upd, { accion: 'ESCALAR', motivo: d.motivo, texto: null });
+        }
+    }
+    // 1.c' «Te pasamos la propuesta» solo si alguien va a dar el ALTA (o la oportunidad ya existe): si no,
+    //      se quita esa frase y Fran lo sabe (01/12/2026, Juan: tres promesas del 24 al 27/11 con el alta
+    //      sin encargar —tope del día o sin marcar— y la oportunidad no nació hasta el 30/11).
+    if (d.accion === 'RESPONDER' || d.accion === 'ESCALAR') {
+        const yaExiste = /_OP\d+$/i.test(String(d.obra || ''));
+        const k = d.accion === 'RESPONDER' ? 'texto' : 'acuse';
+        if (!yaExiste && Promesas.quitarPropuesta(d[k]).quitado.length) {
+            const cupo = d.alta ? (m === 'real' ? await cupoAltas() : { ok: true }) : { ok: false, motivo: 'el cerebro no la ha marcado como petición nueva' };
+            if (!cupo.ok) {
+                const q = Promesas.quitarPropuesta(d[k]);
+                d[k] = q.texto;
+                upd[k] = q.texto || null;
+                upd.detalle.propuesta_quitada = q.quitado;
+                const porQue = `Le iba a decir que le pasamos la propuesta, pero nadie va a dar el alta (${cupo.motivo}): no se lo he dicho. Dásela tú de alta o dime «da de alta lo de ${recorta(d.titulo || fila.nombre || upd.tel9, 60)}».`;
+                // Un ESCALAR ya le llega a Fran: va en su motivo (el aviso solo se pinta en lo contestado).
+                if (d.accion === 'ESCALAR') { d.motivo = `${d.motivo ? `${d.motivo} · ` : ''}${porQue}`; upd.motivo = recorta(d.motivo, 500); }
+                else d.aviso = d.aviso ? `${d.aviso} · ${porQue}` : porQue;
+                if (d.accion === 'RESPONDER' && !String(d.texto || '').trim()) {
+                    d.motivo = 'solo le iba a decir que le pasamos la propuesta, y nadie va a dar el alta';
+                    d.accion = 'ESCALAR';
+                    Object.assign(upd, { accion: 'ESCALAR', motivo: d.motivo, texto: null });
+                }
+            }
         }
     }
     // 1.d «Que me llame»: a la LISTA de llamadas del repaso de las 9:00, no un aviso suelto
@@ -1462,5 +1504,5 @@ module.exports = {
     // para las pruebas
     textoParaFran, lineasGuardar, escaladoAbierto, plazoDesde, esDeLaCasa, resumenPendientes, dejarleAElla, modoDeFila, chatHaCambiado, trasRedactar,
     nombrePilaDe, nombreDeAgenda, peticionNueva, textoAlta, textoDocumentar, desdeMadrid, yaLeEscribimos, loQueLeDijimos, silencioPara,
-    esLlamada, avisarPromesas, lineasDelDia, audioSinOir, yaDijoPropuesta, pilaDe, nombresPermitidos, pilaValida, noSonNombres,
+    esLlamada, bienvenidaLoTiene, avisarPromesas, lineasDelDia, audioSinOir, yaDijoPropuesta, pilaDe, nombresPermitidos, pilaValida, noSonNombres,
 };
