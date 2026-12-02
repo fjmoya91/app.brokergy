@@ -173,4 +173,46 @@ prueba('las NOTAS de Fran deciden la obra (Sergio con nota en 263: a 263 sin pre
     assert.strictEqual(N.obraDeLasNotas(vieja), null);
 });
 
+prueba('la obra de la que VENÍAMOS hablando y el nombre de pila deciden; «¿de qué obra son?» solo sin pistas (C1721, C1647)', () => {
+    const Ronda = require('../services/rondaWhatsapp');
+    const obras = [
+        { tipo: 'expediente', codigo: '26RES060_203', oportunidad_id: 'o1', cliente: 'SEGUNDO PINTADO LOPEZ', municipio: 'PEDRO MUNOZ' },
+        { tipo: 'expediente', codigo: '26RES060_210', oportunidad_id: 'o2', cliente: 'CRISTOBAL DELGADO RUIZ', municipio: 'MEMBRILLA' },
+        { tipo: 'expediente', codigo: '26RES060_220', oportunidad_id: 'o3', cliente: 'ALEJANDRO MORA', municipio: 'SOCUELLAMOS' },
+        { tipo: 'expediente', codigo: '26RES060_230', oportunidad_id: 'o4', cliente: 'ANA GIL', municipio: 'TOMELLOSO' },
+    ];
+    const reg = new Set(obras.map(o => o.codigo));
+    const T = 1_000_000;
+    const ms = [
+        { de_mi: true, t: T - 20000, texto: 'Buenos días, Alejandro. Las facturas los tengo; faltan los anexos de Segundo y Raquel.' },
+        { de_mi: true, t: T - 9000, texto: 'Buenas tardes, Alejandro. Nos falta:\n1. Foto de la placa del termo de ACS (LASIAN ATHERIA 200 S2).\n2. La fecha de las pruebas.' },
+        { de_mi: false, t: T, texto: 'Las pruebas se hicieron el 18 de noviembre de 2026' },
+    ];
+    const excluir = ['Alejandro Ruiz (ISM)'];
+    // El último nuestro no nombra obra; el anterior, a Segundo por su nombre de pila. «Alejandro» (él) no cuenta.
+    assert.strictEqual(Ronda.obraDeLoNuestro({ ms, obras, desdeSeg: T, excluir }), '26RES060_203');
+    // Sin nada nombrado, la del último turno del contestador; y si el último nombra dos, ninguna.
+    assert.strictEqual(Ronda.obraDeLoNuestro({ ms: ms.slice(1), obras, desdeSeg: T, excluir, previa: '26RES060_203' }), '26RES060_203');
+    assert.strictEqual(Ronda.obraDeLoNuestro({ ms: [{ de_mi: true, t: T - 10, texto: 'Lo de Segundo y lo de Cristóbal, mañana.' }], obras, desdeSeg: T, excluir, previa: '26RES060_203' }), null);
+    // Lo de hace más de 72 h ya no vale.
+    assert.strictEqual(Ronda.obraDeLoNuestro({ ms: [{ de_mi: true, t: T - 80 * 3600, texto: 'Lo de Segundo' }], obras, desdeSeg: T, excluir }), null);
+    const filas = (cod) => [{ obra: cod, tipo: 'FOTO_PLACA', que: 'placa del termo de ACS' }, { obra: cod, tipo: 'RITE', que: 'certificado de instalación térmica' }];
+    // C1721: el análisis dice 203 y veníamos hablando de 203 → no se pregunta.
+    assert.strictEqual(Ronda.obraConRespaldo({ filas: filas('26RES060_203'), obras, textoSuyo: 'Las pruebas se hicieron el 18 de noviembre', registrados: reg, deLoNuestro: '26RES060_203', excluir }), null);
+    // Si el análisis dice otra, se le CONFIRMA la nuestra, no «¿de qué obra son?».
+    const otra = Ronda.obraConRespaldo({ filas: filas('26RES060_230'), obras, textoSuyo: 'ahí van', registrados: reg, deLoNuestro: '26RES060_203', excluir });
+    assert.strictEqual(otra.pregunta, '¿Son de la obra de Segundo en Pedro Munoz?');
+    // C1647: «son de Cristóbal» (solo el nombre de pila) y el análisis dice lo mismo → no se pregunta.
+    assert.strictEqual(Ronda.obraConRespaldo({ filas: filas('26RES060_210'), obras, textoSuyo: 'Fotos de cristóbal', registrados: reg, excluir }), null);
+    // Su propio nombre no es el de un cliente.
+    const suyo = Ronda.obraConRespaldo({ filas: filas('26RES060_220'), obras, textoSuyo: 'Soy Alejandro, ahí van', registrados: reg, excluir });
+    assert.strictEqual(suyo.pregunta, '¿De qué obra son? Dime el cliente o el pueblo.');
+    // Sin ninguna pista, se sigue preguntando.
+    assert.ok(Ronda.obraConRespaldo({ filas: filas('26RES060_203'), obras, textoSuyo: 'ahí van', registrados: reg, excluir }).pregunta);
+    // Y la coherencia manda: obra terminada → no a una sin el CEE inicial registrado si otra lo tiene (C1428).
+    const solo230 = new Set(['26RES060_230']);
+    const inc = Ronda.obraConRespaldo({ filas: filas('26RES060_203'), obras, textoSuyo: 'la nueva de fuera', registrados: solo230, deLoNuestro: '26RES060_203', excluir });
+    assert.ok(inc && inc.candidatas[0].codigo === '26RES060_230', JSON.stringify(inc));
+});
+
 console.log(`\n${ok} pruebas bien${process.exitCode ? ', con FALLOS' : ''}.`);

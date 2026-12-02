@@ -349,6 +349,43 @@ function mencionaObra(texto, obra) {
 }
 
 /**
+ * Las obras cuyo cliente sale por su NOMBRE DE PILA solo («Paqui», «Cristóbal», «los anexos de Segundo»),
+ * cuando ese nombre es de UNA sola de sus obras. No cuentan los nombres de quien está en el chat
+ * (`excluir`: «Buenas tardes, Alejandro» no es la obra de un cliente Alejandro). Pura.
+ */
+function nombradasPorPila(texto, obras, excluir = []) {
+    const t = _norm(texto);
+    if (!t) return [];
+    const fuera = new Set(excluir.flatMap(n => _norm(n).split(/[^A-Z]+/)).filter(Boolean));
+    const pila = (o) => _norm(o.cliente).split(/[^A-Z]+/).find(Boolean) || '';
+    const cuantas = new Map();
+    for (const o of obras) { const p = pila(o); if (p) cuantas.set(p, (cuantas.get(p) || 0) + 1); }
+    return obras.filter(o => {
+        const p = pila(o);
+        return p.length >= 4 && cuantas.get(p) === 1 && !fuera.has(p) && new RegExp(`\\b${p}\\b`).test(t);
+    });
+}
+
+/**
+ * La obra de la que VENÍAMOS hablando con él (02/12/2026, C1721): Alejandro (ISM, 29 obras) mandó la placa
+ * del termo y el RITE que le habíamos pedido a las 14:42 para la de Segundo, y se le contestó «¿De qué obra
+ * son?». Es el mensaje NUESTRO más reciente de las últimas `horas` que nombra UNA de sus obras (código, nº,
+ * cliente o su nombre de pila); si el más reciente que nombra alguna nombra varias, ninguna. Si ninguno
+ * nombra nada, la obra del último turno del contestador en ese chat (`previa`). Pura.
+ */
+function obraDeLoNuestro({ ms = [], obras = [], desdeSeg = 0, excluir = [], previa = null, horas = 72 }) {
+    const candidatas = obras.filter(o => o.tipo !== 'cee' && o.oportunidad_id);
+    const nuestros = ms.filter(m => m.de_mi && m.texto && m.t < desdeSeg && m.t >= desdeSeg - horas * 3600).sort((a, b) => b.t - a.t);
+    for (const m of nuestros) {
+        let n = candidatas.filter(o => mencionaObra(m.texto, o));
+        if (!n.length) n = nombradasPorPila(m.texto, candidatas, excluir);
+        if (n.length === 1) return n[0].codigo;
+        if (n.length > 1) return null;
+    }
+    return previa && candidatas.some(o => o.codigo === previa) ? previa : null;
+}
+
+/**
  * La obra a la que se contesta. La de la ÚLTIMA pregunta sin contestar manda, luego la de
  * la conversación, luego la única tocada. Pero con material NUEVO en la ráfaga, una obra
  * que el análisis nombra sin que la toque ningún adjunto ni la mencione el texto NO vale:
@@ -386,7 +423,7 @@ const capitalW = (w) => (w ? w.charAt(0).toUpperCase() + w.slice(1).toLowerCase(
  * @param registrados Set de códigos de expediente con el CEE inicial REGISTRADO (o null si no se sabe).
  * @returns null si hay respaldo; si no, { candidatas: [{codigo, cliente, municipio}], confirmar, pregunta, motivo }.
  */
-function obraConRespaldo({ filas = [], obras = [], textoSuyo = '', registrados = null, deLasNotas = null }) {
+function obraConRespaldo({ filas = [], obras = [], textoSuyo = '', registrados = null, deLasNotas = null, deLoNuestro = null, excluir = [] }) {
     const deObra = filas.filter(f => f.obra && f.obra !== 'NUEVA' && f.obra !== '—' && f.tipo !== 'NO_RELACIONADO');
     if (!deObra.length) return null;
     const candidatas = obras.filter(o => o.tipo !== 'cee' && o.oportunidad_id);
@@ -405,6 +442,22 @@ function obraConRespaldo({ filas = [], obras = [], textoSuyo = '', registrados =
     if (!quedan.length && deLasNotas && candidatas.some(o => o.codigo === deLasNotas)) {
         quedan = candidatas.filter(o => o.codigo === deLasNotas);
         motivo = 'por una nota de Fran en el expediente';
+    }
+    // Dos pistas más flojas (02/12/2026): el nombre de pila del cliente en lo suyo («Paqui», «Cristóbal»)
+    // y la obra de la que VENÍAMOS hablando (`obraDeLoNuestro`). Si el análisis dice lo mismo, no se
+    // pregunta; si dice otra, se le confirma esa («¿Son de la obra de…?»), nunca «¿de qué obra son?» a
+    // secas. Y no contra la coherencia: fotos de obra terminada no van a una sin el CEE inicial
+    // registrado si hay otra que lo tiene (C1428).
+    const terminadaYa = DE_OBRA_TERMINADA.test(`${textoSuyo} ${deObra.map(f => f.que || '').join(' ')}`);
+    const coherente = (cod) => !(terminadaYa && registrados && !registrados.has(cod)
+        && candidatas.some(o => o.tipo === 'expediente' && registrados.has(o.codigo)));
+    if (!quedan.length) {
+        const porPila = nombradasPorPila(textoSuyo, candidatas, excluir);
+        if (porPila.length === 1 && coherente(porPila[0].codigo)) { quedan = porPila; motivo = 'por el nombre de pila del cliente'; }
+    }
+    if (!quedan.length && deLoNuestro && coherente(deLoNuestro) && candidatas.some(o => o.codigo === deLoNuestro)) {
+        quedan = candidatas.filter(o => o.codigo === deLoNuestro);
+        motivo = 'es la obra de la que veníamos hablando';
     }
     if (!quedan.length) {
         // Sin nombre: el pueblo, si solo casa con una.
@@ -465,7 +518,9 @@ async function procesarChat(c, a, ctx) {
         const items = (an.adjuntos || []).map(x => ({ obra: x.obra, tipo: x.tipo, que: x.que_es }));
         let registrados = null;
         try { registrados = await conCeeInicialRegistrado(c.obras); } catch (e) { log(`CEE inicial registrado: ${e.message}`); }
-        const res = obraConRespaldo({ filas: items, obras: c.obras, textoSuyo, registrados, deLasNotas: ctx.obraDeLasNotas || null });
+        const excluir = (a.personas || []).map(p => p.nombre).filter(Boolean);
+        const deLoNuestro = obraDeLoNuestro({ ms, obras: c.obras, desdeSeg, excluir, previa: ctx.obraTurnoAnterior || null });
+        const res = obraConRespaldo({ filas: items, obras: c.obras, textoSuyo, registrados, deLasNotas: ctx.obraDeLasNotas || null, deLoNuestro, excluir });
         const deObra = (x) => x.obra && x.obra !== 'NUEVA' && x.obra !== '—' && x.tipo !== 'NO_RELACIONADO';
         if (res?.reasignar) {
             for (const x of an.adjuntos || []) if (deObra(x) && x.obra !== res.reasignar) { x.obra_analisis = x.obra; x.obra = res.reasignar; x.confianza = 'alta'; }
@@ -879,7 +934,7 @@ module.exports = {
     // Piezas que comparte la ronda hecha por Claude Code (scripts/ronda_cc.js):
     cargarUniverso, obrasDeChat, rolDe, tituloDe, cargarEnviosApp, soloCortesia, componer, dossierDe,
     // Y el contestador (services/contestadorWhatsapp.js): un chat, con su propio cerebro.
-    procesarChat, obraConRespaldo,
+    procesarChat, obraConRespaldo, obraDeLoNuestro, nombradasPorPila,
     // Para las pruebas:
     _rolDe: rolDe, _tituloDe: tituloDe, _componer: componer, _soloCortesia: soloCortesia,
     elegirObraDelBorrador, mencionaObra,

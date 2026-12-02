@@ -546,6 +546,26 @@ prompt; todo en `ajustarRespuesta`, que pasa por la primera respuesta y por la i
      `datos_calculo` justo antes de escribir). Si no sabe de qué obra es, la pregunta o la apunta solo al
      teléfono; nunca la inventa (`asistente_instrucciones.md`).
 
+11. **La obra de la que VENÍAMOS hablando** (02/12/2026, Fran: «si ya teníamos la conversación previa, debe
+   saber de qué estábamos hablando»). A las 14:42 se le pidió a Alejandro (ISM, 29 obras) la placa del termo
+   y la fecha de las pruebas para el CIFO de Segundo (26RES060_203). A las 18:13 mandó la placa, el RITE y
+   «Las pruebas se hicieron el 18 de noviembre», y se le contestó «¿De qué obra son? Dime el cliente o el
+   pueblo.» (C1721). Ese mismo día le pasó igual a Pedro, que decía «Cristóbal» (C1647), y antes a Santos
+   con «Paqui» (C1474, C1549). El modelo sabía la obra; lo que preguntaba era el punto 9, que solo daba por
+   nombrada una obra con DOS palabras del cliente. Ahora hay dos pistas más, después de las notas:
+   - **El nombre de pila del cliente** en lo suyo (`nombradasPorPila`), si es el de UNA sola de sus obras.
+     No cuentan los nombres de quien está en el chat: «Soy Alejandro» no es la obra de un cliente Alejandro.
+   - **La obra de lo NUESTRO** (`obraDeLoNuestro`): el mensaje nuestro más reciente de las últimas 72 h que
+     nombra UNA de sus obras (código, nº, cliente o su nombre de pila). Si el más reciente que nombra alguna
+     nombra dos, ninguna. Si ninguno nombra nada, la obra del último turno que el contestador contestó en
+     ese chat en 72 h (`obraDelTurnoAnterior`, en `contestadorWhatsapp.js`).
+   **REGLA — estas dos pistas no reasignan a ciegas.** Si el análisis dice la misma obra, no se pregunta y se
+   guarda allí. Si dice otra, se le CONFIRMA la de la pista («¿Son de la obra de Segundo en Pedro Muñoz?»);
+   «¿De qué obra son?» a secas queda para cuando no hay ninguna pista. Y no van contra la coherencia del
+   punto 9: fotos de obra terminada no van a una obra sin el CEE inicial registrado si otra lo tiene.
+   En seco, con el chat de Alejandro tal como estaba antes de la respuesta: va a 26RES060_203, guarda la
+   placa del termo, deja el RITE para Fran (el expediente ya tiene uno) y le contesta sobre el CIFO.
+
 Sin arreglar aquí:
 - Toñi recibió dos respuestas, una del contestador (C1403) y otra de otra sesión cinco minutos después.
   Lo que escribe por el MCP (`enviar_whatsapp`) no mira si se acaba de contestar.

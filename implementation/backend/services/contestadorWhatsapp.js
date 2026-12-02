@@ -129,6 +129,22 @@ const recorta = (s, n) => { const v = String(s || '').replace(/\s+/g, ' ').trim(
 const horaCorta = (t) => new Date(t * 1000).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 const log = (...a) => console.log('[contestador]', ...a);
 
+/**
+ * La obra del último turno que el contestador CONTESTÓ en ese chat en las últimas 72 h (02/12/2026,
+ * C1721: a las 12:15 se le habló de 26RES060_203 y a las 18:45 se le preguntó «¿de qué obra son?»).
+ * Es la pista de último recurso de `Ronda.obraDeLoNuestro`. Nunca lanza: sin ella, null.
+ */
+async function obraDelTurnoAnterior(tel9) {
+    try {
+        const { data, error } = await supabase.from('wa_contestador').select('obra')
+            .eq('tel9', tel9).eq('accion', 'RESPONDER').not('obra', 'is', null).not('enviado_at', 'is', null)
+            .gte('enviado_at', new Date(Date.now() - 72 * 3600 * 1000).toISOString())
+            .order('enviado_at', { ascending: false }).limit(1);
+        if (error) throw new Error(error.message);
+        return data?.[0]?.obra || null;
+    } catch (e) { log(`obra del turno anterior de ${tel9}: ${e.message}`); return null; }
+}
+
 /** Los teléfonos de la casa: el chat de Fran y el de administración no se contestan nunca. */
 function esDeLaCasa(tel9) {
     return [process.env.ASISTENTE_WHATSAPP_TEL, process.env.WHATSAPP_ADMIN_CHAT, process.env.ADMIN_WHATSAPP]
@@ -426,6 +442,7 @@ async function decidir({ chatId = null, telefono = null, enVivo = false, fuente 
         cont, cuenta, envios, desdeSeg, fuente,
         modelo: Ronda.CONFIG.modelo(), modeloBorrador: Ronda.CONFIG.modeloBorrador(), redactar, alClasificar,
         siempreRedactar: true, exigirRespaldo: true, obraDeLasNotas: Notas.obraDeLasNotas(notasObras),
+        obraTurnoAnterior: await obraDelTurnoAnterior(tel9),
     });
     const b = c.borrador;
     const detalle = {
