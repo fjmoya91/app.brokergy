@@ -1,7 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const supabase = require('../services/supabaseClient');
-const { enforceAuth, adminOnly, staffOnly, isStaff } = require('../middleware/auth');
+const { enforceAuth, adminOnly, staffOnly, isStaff, isAdmin } = require('../middleware/auth');
+const { stripDatosCalculoMargin } = require('../utils/financialScrub');
 const { normalizeData, normalizeCliente } = require('../utils/normalization');
 const { cargarRelaciones } = require('../services/clientesRelaciones');
 const { PARTNER_CONTACT_FIELDS, contactoClienteDesdePartner } = require('../services/notifyContacts');
@@ -211,9 +212,17 @@ router.get('/:id', enforceAuth, async (req, res) => {
             data.representacion_doc_link = null;   // enlace de Drive: solo el equipo
         }
 
+        // El MARGEN (precio al S.O., comisión, beneficio, `via_fm`) es solo de ADMIN
+        // (Fran, 02/12/2026: «el rol trabajador no debe ver el margen, ni tampoco el
+        // distribuidor, ni el instalador»). Esta ficha mandaba el `datos_calculo`
+        // entero de cada oportunidad a cualquier rol.
+        const opsVisibles = isAdmin(req)
+            ? (ops || [])
+            : (ops || []).map((o) => ({ ...o, datos_calculo: stripDatosCalculoMargin(o.datos_calculo) }));
+
         res.json({ 
             ...data, 
-            oportunidades_vinculadas: ops || [],
+            oportunidades_vinculadas: opsVisibles,
             expedientes_vinculados: exps || [],
             cee_directos_vinculados: ceeDirectos
         });

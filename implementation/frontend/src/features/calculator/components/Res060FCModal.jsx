@@ -34,7 +34,8 @@ function GradientText({ children, style, className }) {
     );
 }
 
-export function Res060FCModal({ isOpen, onClose, result, inputs }) {
+// `verMargen`: la «Ganancia Brokergy» es SOLO de ADMIN (Fran, 02/12/2026). Por defecto, oculta.
+export function Res060FCModal({ isOpen, onClose, result, inputs, verMargen = false }) {
     if (!isOpen || !result?.res060fc) return null;
 
     const fc = result.res060fc;
@@ -209,7 +210,7 @@ export function Res060FCModal({ isOpen, onClose, result, inputs }) {
                         <div className="mt-2.5 pt-2.5 text-[10px] font-bold text-center" style={{ borderTop: `1px solid ${LINE}`, color: diffEur >= 0 ? LIME : '#f87171' }}>
                             {diffKwh >= 0 ? '+' : ''}{n0(diffKwh)} kWh/año · {diffEur >= 0 ? '+' : ''}{n0(diffEur)} € de bono al cliente
                         </div>
-                        {fcProfit !== undefined && actProfit !== undefined && (
+                        {verMargen && fcProfit !== undefined && actProfit !== undefined && (
                             <div className="mt-1.5 text-[10px] font-bold text-center" style={{ color: INK_MUTED }}>
                                 Ganancia Brokergy: <span style={{ color: '#ffffff' }}>{n0(fcProfit)} €</span> <span style={{ color: 'rgba(255,255,255,0.4)' }}>(actual {n0(actProfit)} €)</span>
                             </div>

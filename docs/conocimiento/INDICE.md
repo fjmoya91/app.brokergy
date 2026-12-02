@@ -32,10 +32,10 @@
 | `lotes` | Lotes y Sujeto Obligado — verificación, OCR de sus PDF, anexos MITECO, paquete ZIP, firmados, peticiones, factura | `.claude/rules/lotes.md` · 57,9 KB | 21 |
 | `oportunidades` | Oportunidades — estados, IDs, funnel, nueva simulación, aceptación y alta desde WhatsApp | `.claude/rules/oportunidades.md` · 40,5 KB | 14 |
 | `placas-catalogos` | Placas y catálogos — lectura de placas, nº de serie, aerotermia (EPREL, conjuntos), ventanas, fichas técnicas | `.claude/rules/placas-catalogos.md` · 33,8 KB | 11 |
-| `propuesta` | Propuesta — versiones, envío programado, presupuesto estimado/leído, portada, comisión y enlace de aceptación | `.claude/rules/propuesta.md` · 37,1 KB | 14 |
+| `propuesta` | Propuesta — versiones, envío programado, presupuesto estimado/leído, portada, comisión y enlace de aceptación | `.claude/rules/propuesta.md` · 37,5 KB | 14 |
 | `rite-app` | App RITE — rite.brokergy.es: la memoria RITE suelta de un instalador, rápida o extendida | `.claude/rules/rite-app.md` · 4,8 KB | 1 |
 | `seguimiento` | Seguimiento — parte diario, radar de bloques, enlaces de acción y envío en bloque | `.claude/rules/seguimiento.md` · 5,2 KB | 8 |
-| `transversal-backend` | Backend — lo que vale para CUALQUIER ruta o servicio | `.claude/rules/transversal-backend.md` · 14,6 KB | 4 |
+| `transversal-backend` | Backend — lo que vale para CUALQUIER ruta o servicio | `.claude/rules/transversal-backend.md` · 16,1 KB | 5 |
 | `transversal-frontend` | Frontend — lo que vale para CUALQUIER pantalla | `.claude/rules/transversal-frontend.md` · 17,5 KB | 7 |
 | `whatsapp` | WhatsApp — sesión, entrega (ACK), adjuntos, etiquetas, agenda y bot de clientes | `.claude/rules/whatsapp.md` · 50,4 KB | 22 |
 
@@ -351,6 +351,7 @@
 - **257** → `.claude/rules/clientes.md` — Si falta el JUSTIFICANTE de titularidad bancaria, el enlace `/firmar-anexos/{id}` lo pide aunque el IBAN ya …
 - **258** → `.claude/rules/firma.md` — La firma a mano se GUARDA (el PNG del trazo) y reutilizarla es una acción EXPLÍCITA del equipo que queda en …
 - **259** → `.claude/rules/propuesta.md` — La letra pequeña del IRPF del bono es la NOTA 2 de la portada, y la fila que toca la cita
+- **260** → `.claude/rules/transversal-backend.md` — El MARGEN de Brokergy (precio al S.O., comisión del partner, beneficio, `via_fm`) es SOLO de ADMIN: ni TRABA…
 
 ## Documentos por área
 
@@ -777,6 +778,7 @@
 ### transversal-backend
 
 - `docs/conocimiento/transversal-backend/cors-la-web-publica-lee-el-marketplace.md` — El CORS: la web pública (brokergy.es) lee el marketplace, y un origen desconocido recibe un 403, no un 500 (2026-11-21)
+- `docs/conocimiento/transversal-backend/el-margen-solo-lo-ve-el-admin.md` — El margen de Brokergy solo lo ve el ADMIN (2026-12-02)
 - `docs/conocimiento/transversal-backend/historial-del-expediente-siempre-una-lista.md` — El historial del expediente es siempre una lista (2026-11-23)
 - `docs/conocimiento/transversal-backend/rutas-publicas-solo-lo-de-esa-obra.md` — Rutas públicas por enlace: el token vale para UNA obra, y lo que escriben en `documentacion` va clave a clave (2026-11-21)
 - `docs/conocimiento/transversal-backend/tabla-nueva-en-supabase-grant-y-rls.md` — Tabla nueva en Supabase: GRANT a `service_role` y RLS en el mismo script (2026-10-20)

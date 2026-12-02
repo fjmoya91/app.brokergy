@@ -236,7 +236,11 @@ reenviarla: «se le da el valor con FM al cliente».
 **REGLA — la decide `fmEsPrincipal(fm, inputs)`** ([logic/fmPropuesta.js](implementation/frontend/src/features/calculator/logic/fmPropuesta.js)):
 - SÍ con UNA sola opción que sube por FM, el ACS por la bomba (`sinAcs` falso), una cifra que no es
   estimación (RES080_FM sin sus CEE simulados) y que no depende de acreditar el consumidor vulnerable.
+  **Con aerotermia (RES060FC, también la hibridación), además, que la obra cambie una caldera de
+  GASÓLEO o de GAS** (desde el 02/12/2026, abajo).
 - NO con dos opciones (aerotermia y reforma): la portada compara las dos con la vigente.
+- Por qué no sale, lo dice `motivoVigente(o, inputs)`, que la pantalla del equipo enseña tras «Sale la
+  vigente: …».
 - `inputs.via_principal` = `fm` | `vigente` la fuerza; sin valor, automática. La pantalla para elegirla
   es de la fase 2 del rediseño de la oportunidad.
 
@@ -254,6 +258,20 @@ Qué cambia con la FM principal:
   qué tu bono es de X €», las fechas de presentación (15/01 – 31/12/2027) y «si no entra… cobras Y €».
 
 Medido en OP381 (RES060, Madridejos): portada con 161 px de margen y hoja 2 con 25 px.
+
+### La FM principal, solo si cambia una caldera de gasóleo o gas (2026-12-02)
+
+Fran: «si se aporta un presupuesto en el que lleva ACS, podría optarse ya directamente por la vía FM. Y
+tiene que ser un cambio de caldera de gasóleo o de gas».
+
+**REGLA — con aerotermia, la FM va de principal SOLO si la obra cambia una caldera de GASÓLEO o de GAS.**
+El combustible lo da `contextoCalderaFc(inputs)` ([logic/res060fc.js](implementation/frontend/src/features/calculator/logic/res060fc.js)),
+el mismo que usa el aviso de la ficha: manda la fila de la caldera (`boilerId`) y `boilerHeatingType`
+solo cuenta sin fila. Una caldera ELÉCTRICA solo da un aviso en el motor (la opción FM existe), pero no
+se promete de principal: «la caldera es eléctrica, no de gasóleo o gas». Sin calefacción, biomasa o
+sólido, tampoco. La opción de REFORMA (RES080_FM) no mira el combustible: allí manda la envolvente.
+`via_principal: 'fm'` lo sigue forzando (es una decisión de la persona). Pruebas en
+`test_fm_propuesta.mjs` («principal: …eléctrica / gasóleo / gas natural / biomasa…»).
 
 ### Al cliente final, el mensaje del FM CORTO (2026-12-01)
 

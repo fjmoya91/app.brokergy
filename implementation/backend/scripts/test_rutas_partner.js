@@ -21,6 +21,9 @@ const DB = {
       datos_calculo: { estado: 'PTE ENVIAR', drive_folder_id: 'drive-A', historial: [] } },
     { id: '22222222-2222-2222-2222-222222222222', id_oportunidad: '26RES060_OP901', ref_catastral: 'RC-B', creador_id: 'u-otro', prescriptor_id: 'p-2', prescriptor: 'P2', cliente_id: 'c-ajeno', instalador_asociado_id: null,
       datos_calculo: { estado: 'PTE ENVIAR', drive_folder_id: 'drive-B', historial: [] } },
+    // Para la ficha del cliente: lleva el MARGEN (precio al S.O., beneficio), que es solo de ADMIN.
+    { id: '33333333-3333-3333-3333-333333333333', id_oportunidad: '26RES060_OP902', ref_catastral: 'RC-MARGEN', creador_id: 'u-partner', prescriptor_id: 'p-1', prescriptor: 'P1', cliente_id: 'c-suyo', instalador_asociado_id: null,
+      datos_calculo: { estado: 'ENVIADA', historial: [], inputs: { caePriceSO: 175, caePriceClient: 95 }, result: { financials: { caeBonus: 1000, profitBrokergy: 640 } } } },
   ],
   clientes: [
     { id_cliente: 'c-suyo', prescriptor_id: 'p-1', id_usuario: 'u-partner', nombre_razon_social: 'SUYO' },
@@ -79,6 +82,7 @@ for (const [mod, exp] of [['services/supabaseClient.js', fakeSb], ['services/dri
 const express = require(path.join(B, 'node_modules/express'));
 const app = express(); app.use(express.json({ limit: '5mb' }));
 app.use('/api/oportunidades', require(path.join(B, 'routes/oportunidades')));
+app.use('/api/clientes', require(path.join(B, 'routes/clientes')));
 
 const srv = app.listen(0, async () => {
   const base = `http://127.0.0.1:${srv.address().port}`;
@@ -102,6 +106,15 @@ const srv = app.listen(0, async () => {
   await t('admin', 'GET', '/api/oportunidades/26RES060_OP901', 200);
   await t('partner', 'GET', '/api/oportunidades/22222222-2222-2222-2222-222222222222/docs', 404);
   await t('partner', 'GET', '/api/oportunidades/26RES060_OP901/propuesta/versiones', 404);
+  console.log('— Ficha del cliente: el margen es SOLO de ADMIN (02/12/2026)');
+  const opMargen = (js) => (js?.oportunidades_vinculadas || []).find(o => o.id_oportunidad === '26RES060_OP902')?.datos_calculo;
+  await t('partner', 'GET', '/api/clientes/c-suyo', 200, null, (js) => {
+    const dc = opMargen(js); if (!dc) return 'sin la oportunidad';
+    if (dc.inputs?.caePriceSO !== undefined || dc.result?.financials?.profitBrokergy !== undefined) return 'llega el margen ' + JSON.stringify(dc);
+    return dc.result?.financials?.caeBonus === 1000 || 'se perdió el bono';
+  });
+  await t('admin', 'GET', '/api/clientes/c-suyo', 200, null,
+    (js) => (opMargen(js)?.inputs?.caePriceSO === 175 && opMargen(js)?.result?.financials?.profitBrokergy === 640) || 'al ADMIN le falta el margen');
   console.log('— Cambiar de partner');
   await t('partner', 'PATCH', '/api/oportunidades/26RES060_OP900/asignar', 403, { prescriptor_id: 'p-2' });
   await t('admin', 'PATCH', '/api/oportunidades/26RES060_OP901/asignar', 200, { prescriptor_id: 'p-1', prescriptor_name: 'P1' });

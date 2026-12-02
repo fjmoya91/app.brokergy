@@ -894,7 +894,10 @@ export const COLUMNAS = [
         ),
         render: (exp, ctx) => {
             const fin = ctx.fin(exp);
-            if (fin.savingsKwh === null && fin.cae === null && fin.profit === null) return <Vacio />;
+            // El ▲ (margen) es SOLO de ADMIN (Fran, 02/12/2026); la columna la ve también el
+            // TRABAJADOR, que se queda con el ahorro y el bono.
+            const verMargen = ctx.rol === 'ADMIN';
+            if (fin.savingsKwh === null && fin.cae === null && (!verMargen || fin.profit === null)) return <Vacio />;
             const fila = (icono, color, texto) => (
                 <div className="flex items-center gap-2">
                     <span className={`text-[8px] ${color}/50 w-3 text-center shrink-0`}>{icono}</span>
@@ -905,7 +908,7 @@ export const COLUMNAS = [
                 <div className="flex flex-col gap-0.5">
                     {fila('⚡', 'text-blue-400', fmtMwh(fin.savingsKwh))}
                     {fila('€', 'text-emerald-400', fmtEur(fin.cae))}
-                    {fila('▲', 'text-cyan-400', fmtEur(fin.profit))}
+                    {verMargen && fila('▲', 'text-cyan-400', fmtEur(fin.profit))}
                 </div>
             );
         },

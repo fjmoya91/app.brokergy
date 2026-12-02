@@ -1427,6 +1427,7 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
 
             {/* Popup de desglose RES060FC (estilo prototipo) */}
             <Res060FCModal
+                verMargen={showBrokergy && user?.rol?.toUpperCase() === 'ADMIN'}
                 isOpen={showRes060FCDetail}
                 onClose={() => setShowRes060FCDetail(false)}
                 result={result}
@@ -1435,6 +1436,7 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
 
             {/* Popup de desglose RES080_FM: el mismo, con la forma que espera */}
             <Res060FCModal
+                verMargen={showBrokergy && user?.rol?.toUpperCase() === 'ADMIN'}
                 isOpen={showRes080FMDetail && !!result?.res080fm}
                 onClose={() => setShowRes080FMDetail(false)}
                 result={result?.res080fm ? {

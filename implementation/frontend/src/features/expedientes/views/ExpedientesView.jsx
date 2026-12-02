@@ -1762,7 +1762,7 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
             {showStats && (
                 <div className="animate-in fade-in slide-in-from-top-4 duration-500 mb-8">
                     {!isCertificador && (
-                        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-4">
+                        <div className={`grid grid-cols-1 sm:grid-cols-2 ${canSeeMargin ? 'lg:grid-cols-3' : ''} gap-4 mb-4`}>
                             {/* Bono CAE Card */}
                             <div className="relative overflow-hidden p-4 rounded-xl border border-emerald-500/15"
                                 style={{ background: 'linear-gradient(135deg, rgba(0,200,83,0.05) 0%, rgba(0,200,83,0.01) 100%)' }}>
@@ -1787,7 +1787,11 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
                                 </div>
                             </div>
 
-                            {/* Beneficio Brokergy Card */}
+                            {/* Beneficio Brokergy Card — el MARGEN es SOLO de ADMIN (Fran, 02/12/2026:
+                                «el rol trabajador no debe ver el margen, ni tampoco el distribuidor, ni el
+                                instalador»). Sin precio al S.O. (el backend se lo quita), aquí salía una
+                                cifra calculada con el precio por defecto. */}
+                            {canSeeMargin && (
                             <div className="relative overflow-hidden p-4 rounded-xl border border-cyan-500/15"
                                 style={{ background: 'linear-gradient(135deg, rgba(41,182,246,0.05) 0%, rgba(41,182,246,0.01) 100%)' }}>
                                 <div className="relative flex justify-between items-center">
@@ -1810,6 +1814,7 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
                                     </div>
                                 </div>
                             </div>
+                            )}
 
                             {/* Ahorro Card */}
                             <div className="relative overflow-hidden p-4 rounded-xl border border-blue-500/15"
@@ -2313,7 +2318,7 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
                             </div>
 
                             {/* Métricas (no certificador) */}
-                            {userRole !== 'CERTIFICADOR' && (fin.savingsKwh !== null || fin.cae !== null || fin.profit !== null) && (
+                            {userRole !== 'CERTIFICADOR' && (fin.savingsKwh !== null || fin.cae !== null || (canSeeMargin && fin.profit !== null)) && (
                                 <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] font-mono tabular-nums">
                                     {fin.savingsKwh !== null && (
                                         <span className="inline-flex items-center gap-1 text-blue-400 font-black">
@@ -2325,7 +2330,7 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
                                             <span className="text-emerald-400/50 text-[9px]">€</span>{fin.cae.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}
                                         </span>
                                     )}
-                                    {fin.profit !== null && (
+                                    {canSeeMargin && fin.profit !== null && (
                                         <span className="inline-flex items-center gap-1 text-cyan-400 font-black">
                                             <span className="text-cyan-400/50 text-[9px]">▲</span>{fin.profit.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })}
                                         </span>

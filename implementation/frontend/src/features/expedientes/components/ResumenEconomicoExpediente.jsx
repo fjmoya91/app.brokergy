@@ -620,6 +620,7 @@ export function ResumenEconomicoExpediente({ results, proposal, onUpdatePrice, o
 
             {/* Popup de desglose vía FM (mismo que la calculadora) */}
             <Res060FCModal
+                verMargen
                 isOpen={showFcModal}
                 onClose={() => setShowFcModal(false)}
                 result={fcModalResult}

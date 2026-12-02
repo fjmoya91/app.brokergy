@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useModal } from '../../../../context/ModalContext';
 import { CSS_OPORTUNIDAD_EQUIPO } from './estiloOportunidadEquipo';
-import { fmPropuesta, fmEsPrincipal, principalFmPropuesta, plazoFm } from '../../logic/fmPropuesta';
+import { fmPropuesta, fmEsPrincipal, principalFmPropuesta, plazoFm, motivoVigente } from '../../logic/fmPropuesta';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La OPORTUNIDAD vista por el EQUIPO (ADMIN y TRABAJADOR), arriba de la
@@ -316,8 +316,8 @@ export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, isAdmin
                                     : modoPrincipal !== 'auto'
                                         ? 'Elegida a mano para esta oportunidad; se guarda con «Guardar».'
                                         : autoFm
-                                            ? 'Sale la FM: la bomba da también el ACS y la cifra ya está calculada.'
-                                            : `Sale la vigente${fmOp.sinAcs ? ': falta el ACS por la aerotermia' : fmOp.estimada ? ': la cifra FM aún es estimada' : fmOp.vulnerable ? ': falta acreditar el consumidor vulnerable' : ''}.`}
+                                            ? (soloReforma ? 'Sale la FM: la cifra ya está calculada con los CEE.' : 'Sale la FM: la bomba da también el ACS, sustituye una caldera de gasóleo o gas y la cifra ya está calculada.')
+                                            : `Sale la vigente${motivoVigente(fmOp, inputs) ? `: ${motivoVigente(fmOp, inputs)}` : ''}.`}
                             </p>
                             <div className="oe-tram-fila oe-tram-sep">
                                 <span className="oe-tram-t">Al aceptar, se tramita por</span>

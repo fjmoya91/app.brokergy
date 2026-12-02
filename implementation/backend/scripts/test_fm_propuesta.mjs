@@ -184,6 +184,15 @@ ok(/^19 % en la base/.test(nIrpf.filaImpuestoIrpf({ caeBonus: 3000 }, 2)) && /^1
     ok(fmEsPrincipal(fm(op(), op({ clave: 'reforma' }))) === null, 'principal: dos opciones → la vigente');
     ok(fmEsPrincipal(fm(op()), { via_principal: 'vigente' }) === null, 'principal: forzada a vigente');
     ok(fmEsPrincipal(fm(op({ sinAcs: true })), { via_principal: 'fm' })?.fm === 5318, 'principal: forzada a FM');
+    // Solo cambiando una caldera de gasóleo o gas (Fran, 02/12/2026).
+    ok(fmEsPrincipal(fm(op()), { boilerId: 'electric' }) === null, 'principal: caldera eléctrica → la vigente');
+    ok(fmEsPrincipal(fm(op()), { boilerHeatingType: 'Electricidad' }) === null, 'principal: calefacción eléctrica (tipo) → la vigente');
+    ok(fmEsPrincipal(fm(op()), { boilerId: 'sin_calefaccion' }) === null, 'principal: sin caldera → la vigente');
+    ok(fmEsPrincipal(fm(op()), { boilerHeatingType: 'Biomasa' }) === null, 'principal: biomasa → la vigente');
+    ok(fmEsPrincipal(fm(op()), { boilerHeatingType: 'Gasóleo' })?.fm === 5318, 'principal: gasóleo con ACS → la FM');
+    ok(fmEsPrincipal(fm(op()), { boilerHeatingType: 'Gas Natural' })?.fm === 5318, 'principal: gas con ACS → la FM');
+    ok(fmEsPrincipal(fm(op({ clave: 'reforma' })), { boilerId: 'electric' })?.fm === 5318, 'principal: RES080_FM no mira la caldera');
+    ok(fmEsPrincipal(fm(op()), { boilerId: 'electric', via_principal: 'fm' })?.fm === 5318, 'principal: eléctrica forzada a FM');
     const t = textosHojaFm(fm(op()), { principal: true });
     ok(/La cifra de esta propuesta/.test(t.tarjetaFm.b) && /Si no entra/.test(t.tarjetaActual.b), 'hoja 2: las tarjetas dicen cuál es la cifra');
     ok(/va por la vía actual: 2\.015 €/.test(t.linea(op())), 'portada: la vigente en pequeño bajo la FM');

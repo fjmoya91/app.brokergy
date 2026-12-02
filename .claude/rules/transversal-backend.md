@@ -31,11 +31,14 @@ Guardianes de las rutas, Supabase (JSONB, listados, escrituras atómicas) y BD c
 
 242. **Una entrada al historial del expediente se añade con `anadirAlHistorial` ([utils/historialExpediente.js](implementation/backend/utils/historialExpediente.js)), que va por la RPC `expediente_historial_append` y deja SIEMPRE una lista; nunca con `set_expediente_doc_field`** (2026-11-23). Tres servicios (`aceptacionAgente.registrarPedido`, `expedienteService.cambiarViaFm`, `loteVerificados.anotarHistorialExpediente`) creaban el historial que aún no existía con `set_expediente_doc_field(…, 'historial', [entrada])`, y esa RPC hace `to_jsonb(p_value text)`: la lista quedaba guardada como TEXTO y la pestaña del CEE caía con «((intermediate value) || []).filter is not a function» (26RES060_303 y siete más, enderezados ese día). La RPC añade a la lista que haya, convierte la que quedó como texto y crea la que falta (`merge_expediente_doc_json` sobre una clave ausente dejaría un `{}` delante). El frontend lee el historial con `Array.isArray` (ComunicacionesCertificador, HistorialModal, el modal de ExpedientesView). SQL: `implementation/backend/scripts/expediente_historial_append.sql` (solo `service_role`). Comprobación: ninguna fila con `jsonb_typeof(documentacion->'historial') <> 'array'`. Ver "El historial del expediente es siempre una lista".
 
+260. **El MARGEN de Brokergy (precio al S.O., comisión del partner, beneficio, `via_fm`) es SOLO de ADMIN: ni TRABAJADOR, ni distribuidor, ni instalador, ni certificador; y lo corta el BACKEND, la pantalla solo lo esconde además** (2026-12-02, Fran: «el rol trabajador no debe ver el margen, ni tampoco el distribuidor, ni el instalador… es muy importante»). Cada ruta que devuelve un `datos_calculo`, un expediente o un lote lo pasa por [utils/financialScrub.js](implementation/backend/utils/financialScrub.js) cuando `!isAdmin(req)`; `GET /api/clientes/:id` mandaba el `datos_calculo` entero de cada oportunidad del cliente y ahora va por `stripDatosCalculoMargin`. En el frontend, `canSeeMargin` ([utils/roleFlags.js](implementation/frontend/src/utils/roleFlags.js)): sin el precio al S.O. el navegador calcula el beneficio con el de por defecto y lo pinta como bueno, así que toda cifra de beneficio va detrás de esa bandera (listado de expedientes, columna «⚡ € ▲», «Ganancia Brokergy» de `Res060FCModal` con `verMargen`). El bono, el presupuesto y el ahorro no son margen. Tras tocarlo: `node implementation/backend/scripts/test_rutas_partner.js`. Ver "El margen de Brokergy solo lo ve el ADMIN".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
 
 - `docs/conocimiento/transversal-backend/cors-la-web-publica-lee-el-marketplace.md` — El CORS: la web pública (brokergy.es) lee el marketplace, y un origen desconocido recibe un 403, no un 500 (2026-11-21) · 2,9 KB
+- `docs/conocimiento/transversal-backend/el-margen-solo-lo-ve-el-admin.md` — El margen de Brokergy solo lo ve el ADMIN (2026-12-02) · 3,1 KB
 - `docs/conocimiento/transversal-backend/historial-del-expediente-siempre-una-lista.md` — El historial del expediente es siempre una lista (2026-11-23) · 3,0 KB
 - `docs/conocimiento/transversal-backend/rutas-publicas-solo-lo-de-esa-obra.md` — Rutas públicas por enlace: el token vale para UNA obra, y lo que escriben en `documentacion` va clave a clave (2026-11-21) · 7,5 KB
 - `docs/conocimiento/transversal-backend/tabla-nueva-en-supabase-grant-y-rls.md` — Tabla nueva en Supabase: GRANT a `service_role` y RLS en el mismo script (2026-10-20) · 3,3 KB
@@ -47,6 +50,9 @@ Guardianes de las rutas, Supabase (JSONB, listados, escrituras atómicas) y BD c
 - `docs/conocimiento/transversal-backend/cors-la-web-publica-lee-el-marketplace.md`
   - **REGLA — el CORS de la API lo decide `crearCors` en [utils/corsOrigenes.js](implementation/backend/utils/corsOrigenes.js),
 y brokergy.es solo LEE el marketplace: GET/HEAD, sin credenciales y solo bajo `/api/public/marketplace/`.**
+- `docs/conocimiento/transversal-backend/el-margen-solo-lo-ve-el-admin.md`
+  - **REGLA — el backend no le manda el margen a quien no es ADMIN; la pantalla lo esconde además, pero la
+pantalla no es el control.**
 - `docs/conocimiento/transversal-backend/historial-del-expediente-siempre-una-lista.md`
   - **REGLA — Una entrada al historial del expediente se añade con `anadirAlHistorial(supabase, expedienteId,
 entrada)` ([utils/historialExpediente.js](implementation/backend/utils/historialExpediente.js)), que llama a

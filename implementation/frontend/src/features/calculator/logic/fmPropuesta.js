@@ -30,6 +30,7 @@ import { estadoFc, estadoFm080 } from './avisoFc.js';
 import {
     FM_INICIO_ACTUACIONES, FM_FIN_FACTURAS, FM_FIN_FACTURAS_CCPP,
     FM_PRESENTACION_DESDE, FM_PRESENTACION_HASTA, FM_PRESENTACION_HASTA_CCPP, tipologiaFM,
+    contextoCalderaFc,
 } from './res060fc.js';
 import { esBloque } from './tipoInmueble.js';
 import { bonoConKwh } from './viaFm.js';
@@ -131,7 +132,8 @@ export function fmPropuesta(result, inputs = {}) {
  * FM y la vigente en pequeño»; «se le da el valor con FM al cliente»).
  *
  * REGLA — automática: SÍ cuando hay UNA sola opción que sube por FM, la obra ya
- * cumple lo que la ficha pide (el ACS por la bomba: `sinAcs` falso), la cifra no
+ * cumple lo que la ficha pide (el ACS por la bomba: `sinAcs` falso; con aerotermia,
+ * cambia una caldera de gasóleo o gas: `motivoVigente`), la cifra no
  * es una estimación (RES080_FM sin sus CEE simulados) y no depende de acreditar el
  * consumidor vulnerable. Con dos opciones (aerotermia y reforma) la portada sigue
  * con la vigente. `inputs.via_principal` = 'fm' | 'vigente' la fuerza (por script;
@@ -145,8 +147,31 @@ export function fmEsPrincipal(fm, inputs = {}) {
     const forzada = String(inputs?.via_principal || '').toLowerCase();
     if (forzada === 'vigente') return null;
     if (forzada === 'fm') return o;
-    if (o.sinAcs || o.estimada || o.vulnerable) return null;
-    return o;
+    return motivoVigente(o, inputs) ? null : o;
+}
+
+/**
+ * Por qué la regla automática deja la VIGENTE de principal, o null si sale la FM.
+ *
+ * REGLA — con aerotermia, la FM solo va de principal si la obra cambia una caldera
+ * de GASÓLEO o de GAS (Fran, 02/12/2026: «si se aporta un presupuesto en el que
+ * lleva ACS, podría optarse ya directamente la vía FM. Y claro, tiene que ser un
+ * cambio de caldera de gasoil o de gas»). La eléctrica la admite la ficha pero el
+ * cuerpo de la Resolución habla de fósiles (solo un aviso en `res060fc.js`): no se
+ * promete de principal. Sin caldera o de sólido ya la bloquea el motor.
+ */
+export function motivoVigente(o, inputs = {}) {
+    if (!o) return 'no hay opción por el factor multiplicador';
+    if (o.sinAcs) return 'falta el ACS por la aerotermia';
+    if (o.clave === 'aero') {
+        const c = contextoCalderaFc(inputs);
+        if (c.sinCalefaccion || c.solido || c.combustible !== 'fosil') {
+            return c.combustible === 'electrica' ? 'la caldera es eléctrica, no de gasóleo o gas' : 'no cambia una caldera de gasóleo o gas';
+        }
+    }
+    if (o.estimada) return 'la cifra FM aún es estimada';
+    if (o.vulnerable) return 'falta acreditar el consumidor vulnerable';
+    return null;
 }
 
 /**
