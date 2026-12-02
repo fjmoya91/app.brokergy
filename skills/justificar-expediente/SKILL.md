@@ -104,6 +104,13 @@ Entonces la hace BROKERGY para que el instalador la presente en Industria (decis
 22/10/2026). Mira antes `estado`: si ya hay `memoria_rite_docx_link` (se generó otra vez) no se
 repite; si el instalador mandó la suya, no se genera ninguna. Es la MISMA cadena que el botón
 «Memoria RITE» de Documentación, y ningún paso se salta:
+0. **El emisor, el que confirmó el cliente** (regla 261). Si `instalacion.confirmacion_cliente.emisor`
+   (`suelo`, `radiadores`…) no coincide con `instalacion.tipo_emisor`, se cambia ANTES de nada, como
+   en la pantalla: el emisor, y el SCOP de calefacción del catálogo a su temperatura (suelo 35 °C,
+   radiadores 55 °C). El SCOP del ACS no se toca. Un emisor que diga el instalador también manda.
+   **Con suelo radiante (o splits/conductos) la memoria declara calefacción Y refrigeración**, con
+   el frío del catálogo. Es la regla de la casa: no se le pregunta al instalador si da frío
+   (26RES060_328, 02/12/2026).
 1. `api GET api/expedientes/<id>/memoria-rite/check` → `missing` (datos que faltan: se arreglan
    por su ruta o van a las preguntas), `fechaPruebas` (si no es null, la fecha es ambigua: se
    pregunta con su propuesta y se guarda en `documentacion.fecha_pruebas_cert_instalacion`),
@@ -125,7 +132,8 @@ repite; si el instalador mandó la suya, no se genera ninguna. Es la MISMA caden
    `borrador_cert_rite_link`. **Nunca en `cert_rite_drive_link`**: ese es el CERTIFICADO que
    devuelve el instalador, y llenarlo con nuestra memoria da el RITE por recibido (y deja emitir el
    CIFO sin él).
-5. Revisa el PDF (`bajar`): titular, emplazamiento, equipos y series, potencias, fechas y firmante
+5. Revisa el PDF (`bajar`): titular, emplazamiento, EMISOR de la tabla de cargas y casillas
+   calefacción/refrigeración/ACS del borrador, equipos y series, potencias, fechas y firmante
    (el habilitado; si es otra empresa que la que factura, la habilitada, regla 26.b). Si el carné
    del técnico firmante sale «--», **sácalo de las MEMORIAS técnicas RITE de esa empresa en otros
    expedientes** («instalador/a con carné: NNN»; el certificado de eDICE lo trae siempre como «--»),

@@ -28,7 +28,7 @@
 | `informes` | Informes técnicos — `{AAAA}INF_{n}`: memorias, legalizaciones, todo lo que no es CAE ni CEE | `.claude/rules/informes.md` · 4,7 KB | 1 |
 | `infra` | Infraestructura — Gemini (nivel de pago), lectores con IA, Drive, email y servidor | `.claude/rules/infra.md` · 2,6 KB | 2 |
 | `instalador-app` | App del instalador — la app nueva del rol INSTALADOR (beta): obras en 5 pasos, Inicio, Obras y Clientes | `.claude/rules/instalador-app.md` · 39,7 KB | 11 |
-| `instalador-rite` | Instalador y RITE — envío conjunto, re-firma del CIFO, lectura del certificado RITE, memoria y estancias | `.claude/rules/instalador-rite.md` · 20,4 KB | 7 |
+| `instalador-rite` | Instalador y RITE — envío conjunto, re-firma del CIFO, lectura del certificado RITE, memoria y estancias | `.claude/rules/instalador-rite.md` · 22,1 KB | 8 |
 | `lotes` | Lotes y Sujeto Obligado — verificación, OCR de sus PDF, anexos MITECO, paquete ZIP, firmados, peticiones, factura | `.claude/rules/lotes.md` · 57,9 KB | 21 |
 | `oportunidades` | Oportunidades — estados, IDs, funnel, nueva simulación, aceptación y alta desde WhatsApp | `.claude/rules/oportunidades.md` · 40,5 KB | 14 |
 | `placas-catalogos` | Placas y catálogos — lectura de placas, nº de serie, aerotermia (EPREL, conjuntos), ventanas, fichas técnicas | `.claude/rules/placas-catalogos.md` · 33,8 KB | 11 |
@@ -352,6 +352,7 @@
 - **258** → `.claude/rules/firma.md` — La firma a mano se GUARDA (el PNG del trazo) y reutilizarla es una acción EXPLÍCITA del equipo que queda en …
 - **259** → `.claude/rules/propuesta.md` — La letra pequeña del IRPF del bono es la NOTA 2 de la portada, y la fila que toca la cita
 - **260** → `.claude/rules/transversal-backend.md` — El MARGEN de Brokergy (precio al S.O., comisión del partner, beneficio, `via_fm`) es SOLO de ADMIN: ni TRABA…
+- **261** → `.claude/rules/instalador-rite.md` — Con SUELO RADIANTE la Memoria RITE lleva CALEFACCIÓN y REFRIGERACIÓN, siempre y sin preguntárselo al instala…
 
 ## Documentos por área
 
@@ -681,6 +682,7 @@
 ### instalador-rite
 
 - `docs/conocimiento/instalador-rite/al-instalador-se-le-pide-todo-de-una-vez.md` — Al instalador se le pide TODO de una vez (2026-08-27)
+- `docs/conocimiento/instalador-rite/con-suelo-radiante-la-memoria-rite-lleva-calefaccion-y-refrigeracion.md` — Con suelo radiante la Memoria RITE lleva calefacción y refrigeración, y el emisor es el que confirmó el cliente (2026-12-02)
 - `docs/conocimiento/instalador-rite/el-certificado-rite-se-lee-al-subirlo.md` — El Certificado RITE se LEE al subirlo (2026-09-03)
 - `docs/conocimiento/instalador-rite/el-consejo-de-factura-al-instalador.md` — El consejo de factura al instalador (2026-11-11)
 - `docs/conocimiento/instalador-rite/la-memoria-rite-de-una-cascada.md` — La Memoria RITE de una CASCADA: todo cabe en su casilla y los litros se suman (2026-11-13)

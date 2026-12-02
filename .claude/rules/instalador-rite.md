@@ -31,11 +31,14 @@ paths:
 
 228. **La Memoria RITE declara el ACS con `cambio_acs` VACÍO si hay un equipo de ACS declarado, y el backend y el generador lo deciden con la misma función y su espejo** (2026-11-20, 26RES080_41: salió sin ACS teniendo una bomba de calor de ACS de 185 L; había 23 expedientes así). `null`, sin la clave o `''` → con ACS si `aerotermia_acs` trae `modelo` o `aerotermia_db_id`; `true`/`'SI'` → con ACS; `false`/`'NO'` → sin ACS. Fuentes: `acsEnAlcanceRite` ([utils/riteValidation.js](implementation/backend/utils/riteValidation.js)) y `_acs_en_alcance` (`rite-generator/lib/supabase_client.py`). Los litros sacados del NOMBRE del modelo solo valen si parecen un volumen (con «L», o entre 80 y 1000 y sin empezar por 0): «ecoAIR+ 3-12 PRO» ya no da 12 L. Tras tocarlo: `PYTHONIOENCODING=utf-8 node implementation/backend/scripts/test_acs_alcance_rite.js`; en producción, desplegar backend y contenedor del rite-generator. Ver "La Memoria RITE declara el ACS aunque cambio_acs esté vacío".
 
+261. **Con SUELO RADIANTE la Memoria RITE lleva CALEFACCIÓN y REFRIGERACIÓN, siempre y sin preguntárselo al instalador; y antes de generarla, el emisor del expediente es el que CONFIRMÓ el cliente** (Fran, 02/12/2026, 26RES060_328). El suelo radiante refresca en verano; splits y conductos climatizan; con radiadores no hay frío. El frío es la `potencia_frigorifica` del MODELO en el catálogo: si falta, la pide `memoria-rite/check` y sale de su ficha. Fuentes: `emisorLlevaFrio` ([utils/riteValidation.js](implementation/backend/utils/riteValidation.js)) y su espejo `_EMISORES_FRIO` (`rite-generator/lib/supabase_client.py`). Si `instalacion.confirmacion_cliente.emisor` no coincide con `tipo_emisor`, primero se aplica como `handleTipoEmisorChange`, con el SCOP a la temperatura del emisor (regla 8) y el del ACS intacto (regla 49); luego se genera. 26RES060_328 salió con radiadores y SCOP 4,07 teniendo «suelo» confirmado (5,75). Tras tocarlo: generar 26RES060_328 y ver «Refrigeración» y el frío en el borrador; `test_locales_rite.mjs`. Ver "Con suelo radiante la Memoria RITE lleva calefacción y refrigeración".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
 
 - `docs/conocimiento/instalador-rite/al-instalador-se-le-pide-todo-de-una-vez.md` — Al instalador se le pide TODO de una vez (2026-08-27) · 11,1 KB
+- `docs/conocimiento/instalador-rite/con-suelo-radiante-la-memoria-rite-lleva-calefaccion-y-refrigeracion.md` — Con suelo radiante la Memoria RITE lleva calefacción y refrigeración, y el emisor es el que confirmó el cliente (2026-12-02) · 3,0 KB
 - `docs/conocimiento/instalador-rite/el-certificado-rite-se-lee-al-subirlo.md` — El Certificado RITE se LEE al subirlo (2026-09-03) · 5,5 KB
 - `docs/conocimiento/instalador-rite/el-consejo-de-factura-al-instalador.md` — El consejo de factura al instalador (2026-11-11) · 29,6 KB
 - `docs/conocimiento/instalador-rite/la-memoria-rite-de-una-cascada.md` — La Memoria RITE de una CASCADA: todo cabe en su casilla y los litros se suman (2026-11-13) · 4,5 KB
@@ -61,6 +64,10 @@ paths:
   - **REGLA — la superficie de cada tarea es la MISMA que la de su página suelta.**
   - **REGLA — lo que se revisa es LO QUE SALE, byte a byte.**
   - **REGLA — si en el visor se ve algo mal, se SALE a corregirlo.**
+- `docs/conocimiento/instalador-rite/con-suelo-radiante-la-memoria-rite-lleva-calefaccion-y-refrigeracion.md`
+  - **REGLA — con suelo radiante, la Memoria RITE y el borrador del certificado declaran CALEFACCIÓN y
+REFRIGERACIÓN, siempre, y no se le pregunta al instalador.**
+  - **REGLA — antes de generar la Memoria RITE, el emisor del expediente es el que CONFIRMÓ el cliente.**
 - `docs/conocimiento/instalador-rite/el-certificado-rite-se-lee-al-subirlo.md`
   - **REGLA — solo se envían a leer las DOS PRIMERAS PÁGINAS.**
   - **REGLA — el modelo solo LEE; el juicio es del código.**
