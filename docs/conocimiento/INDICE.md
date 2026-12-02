@@ -23,7 +23,7 @@
 | `expedientes` | Expedientes — ciclo de vida, listado y columnas, rechazo, carpetas de Drive por estado | `.claude/rules/expedientes.md` · 17,1 KB | 5 |
 | `facturacion` | Facturación — presupuestos con partidas, catálogo de artículos y facturas propias | `.claude/rules/facturacion.md` · 19,8 KB | 6 |
 | `facturas` | Facturas — OCR e incidencias de las facturas de obra, PDF único, facturación del certificador | `.claude/rules/facturas.md` · 5,0 KB | 2 |
-| `firma` | Firma — Autofirma, firma a mano con el móvil, QR, integridad de la firma | `.claude/rules/firma.md` · 12,3 KB | 4 |
+| `firma` | Firma — Autofirma, firma a mano con el móvil, QR, integridad de la firma | `.claude/rules/firma.md` · 14,1 KB | 5 |
 | `general` | _(sin regla de nivel 2: lo que vale siempre está en CLAUDE.md)_ | — | 8 |
 | `informes` | Informes técnicos — `{AAAA}INF_{n}`: memorias, legalizaciones, todo lo que no es CAE ni CEE | `.claude/rules/informes.md` · 4,7 KB | 1 |
 | `infra` | Infraestructura — Gemini (nivel de pago), lectores con IA, Drive, email y servidor | `.claude/rules/infra.md` · 2,6 KB | 2 |
@@ -349,6 +349,7 @@
 - **255** → `.claude/rules/cee.md` — Donde la comunidad lo pide, el PROPIETARIO firma con el dedo en el móvil los papeles para REGISTRAR el CEE, …
 - **256** → `.claude/rules/documentacion-fotos.md` — Con el CEE inicial que APORTÓ el cliente (y con el que se calculó la propuesta) no se le piden fachada, pati…
 - **257** → `.claude/rules/clientes.md` — Si falta el JUSTIFICANTE de titularidad bancaria, el enlace `/firmar-anexos/{id}` lo pide aunque el IBAN ya …
+- **258** → `.claude/rules/firma.md` — La firma a mano se GUARDA (el PNG del trazo) y reutilizarla es una acción EXPLÍCITA del equipo que queda en …
 
 ## Documentos por área
 
@@ -636,6 +637,7 @@
 ### firma
 
 - `docs/conocimiento/firma/autofirma-no-falla-igual-en-todos-los-ordenadores.md` — Autofirma no falla igual en todos los ordenadores (2026-09-16)
+- `docs/conocimiento/firma/la-firma-a-mano-se-guarda-para-reutilizarla.md` — La firma a mano se GUARDA (el PNG del trazo) para poder reutilizarla (2026-12-02)
 - `docs/conocimiento/firma/la-firma-a-mano-se-hace-con-el-movil.md` — La firma A MANO se hace CON EL MÓVIL (2026-09-06)
 - `docs/conocimiento/firma/una-firma-que-se-ve-no-siempre-cubre-el-documento.md` — Una firma que se VE no siempre CUBRE el documento (2026-09-18)
 - `docs/conocimiento/firma/y-si-se-esta-en-el-ordenador-la-firma-se-pasa-al-movil-con-un-qr.md` — Y si se está en el ORDENADOR, la firma se pasa al MÓVIL con un QR

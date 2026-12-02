@@ -4123,6 +4123,10 @@ router.post('/anexos-upload/:expedienteId',
         ]),
         // Vía FM: los documentos generados que firma el cliente (fm_informado_fg…).
         ...CAMPOS_FM_CLIENTE.map(k => ({ name: `fm_${k}`, maxCount: 1 })),
+        // El TRAZO de la firma a mano (PNG transparente, recortado), del titular y
+        // de cada cedente, para poder reutilizarlo en un requerimiento (regla 258).
+        { name: 'firma_png', maxCount: 1 },
+        ...[1, 2, 3, 4].map(i => ({ name: `firma_png_${i}`, maxCount: 1 })),
     ]),
     async (req, res) => {
         try {
@@ -4337,6 +4341,27 @@ router.post('/anexos-upload/:expedienteId',
 
             res.json({ success: true, recibido });
 
+            // El TRAZO de la firma (PNG) de cada firmante, a «6. ANEXOS CAE» para poder
+            // reutilizarlo en un requerimiento (regla 258). Solo la firmada con el dedo
+            // en el asistente; aparte, y un fallo no toca lo ya guardado.
+            if (firmaOrigen === 'asistente') {
+                const pngs = [0, 1, 2, 3, 4]
+                    .map(i => ({ i, f: req.files?.[i ? `firma_png_${i}` : 'firma_png']?.[0] }))
+                    .filter(x => x.f?.buffer);
+                if (pngs.length) setImmediate(async () => {
+                    let cedentes = [];
+                    try { cedentes = (await loadCedentes()).cedentesDe(exp.clientes || {}); } catch (_) { /* sin nombres */ }
+                    const firmasGuardadas = require('../services/firmasGuardadas');
+                    for (const { i, f } of pngs) {
+                        await firmasGuardadas.guardar(expedienteId, {
+                            buffer: f.buffer, indice: i, nombre: cedentes[i]?.nombre || '',
+                            origen: 'anexos', documento: recibido.join(' + ') || 'Anexos',
+                            driveFolderId, numero: numexpte,
+                        }).catch(e => console.warn(`[anexos-upload] firma PNG ${i}:`, e.message));
+                    }
+                });
+            }
+
             // Si contesta una INEXACTITUD abierta, va solo a su E{n} y al requerimiento
             // (la incidencia sigue abierta). Aparte: el cliente no espera a Drive.
             setImmediate(() => require('../services/inexactitudesLote')
@@ -4503,6 +4528,7 @@ router.post('/registro-ccaa/:id',
     upload.fields([
         { name: 'delegacion', maxCount: 1 }, { name: 'acta', maxCount: 1 }, { name: 'anexo_ii', maxCount: 1 },
         { name: 'dni_frontal', maxCount: 1 }, { name: 'dni_trasero', maxCount: 1 }, { name: 'dni_pdf', maxCount: 1 },
+        { name: 'firma_png', maxCount: 1 },
     ]),
     async (req, res) => {
         if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Enlace no válido' });
@@ -4524,6 +4550,18 @@ router.post('/registro-ccaa/:id',
                 trasero: f.dni_trasero?.[0] || null,
             }, { origen: req.body?.firma_origen === 'asistente' ? 'asistente' : 'papel' });
             res.json({ ok: true, recibido: out.recibido });
+
+            // El trazo (PNG) de la firma con el dedo, para reutilizarlo (regla 258).
+            const png = f.firma_png?.[0]?.buffer;
+            if (png && req.body?.firma_origen === 'asistente') setImmediate(() => {
+                const documento = ctx.docs.filter(d => firmados[d.clave]).map(d => d.corto || d.titulo).join(' + ') || 'Registro del CEE';
+                require('../services/firmasGuardadas').guardar(ctx.exp?.id || req.params.id, {
+                    buffer: png, indice: 0, nombre: ctx.cli?.es_empresa
+                        ? [ctx.cli?.representante_nombre, ctx.cli?.representante_apellidos].filter(Boolean).join(' ')
+                        : [ctx.cli?.nombre_razon_social, ctx.cli?.apellidos].filter(Boolean).join(' '),
+                    origen: 'registro_ccaa', documento, numero: ctx.numero,
+                }).catch(e => console.warn('[registro-ccaa] firma PNG:', e.message));
+            });
         } catch (e) {
             console.error('[registro-ccaa upload]', e.message);
             res.status(e.status || 500).json({ error: e.status ? e.message : 'No se pudo guardar. Inténtalo de nuevo.' });

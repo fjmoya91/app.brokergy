@@ -29,6 +29,7 @@ import { SLOTS_INCIDENCIA, incidenciasDeSlot, resumenSlot } from '../logic/incid
 import { incidenciasFechasCifo } from '../logic/cifoFechas';
 import { IncidenciasSlotPanel } from './IncidenciasSlotPanel';
 import { HitosActuacionModal } from './HitosActuacionModal';
+import { FirmasGuardadasModal } from './FirmasGuardadasModal';
 import { hitosActuacion, avisosHitos } from '../logic/hitosActuacion';
 import { aplicaInerciaFm, inerciaFm, anexoInerciaVigente } from '../logic/inerciaFm';
 import { useInerciaCatalogo } from '../utils/useInerciaCatalogo';
@@ -1421,6 +1422,8 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
     // Popup «Hitos de la actuación»: las fechas del CIFO con todo lo que las rodea,
     // qué facturas no abren la obra y la aclaración que se imprime.
     const [showHitos, setShowHitos] = useState(false);
+    // Firmas a mano guardadas (regla 258): solo el equipo interno las reutiliza.
+    const [showFirmasGuardadas, setShowFirmasGuardadas] = useState(false);
     const [showCertificadoRes080, setShowCertificadoRes080] = useState(false);
     const [showAnexoFotografico, setShowAnexoFotografico] = useState(false);
     const [showFacturasModal, setShowFacturasModal] = useState(false);
@@ -3695,6 +3698,20 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
                                                 </button>
                                             );
                                         })()}
+                                        {/* Firmas a mano guardadas (regla 258): para volver a ponerlas
+                                            en un documento de un requerimiento sin pedirlas otra vez. */}
+                                        {['ADMIN', 'TRABAJADOR'].includes(user?.rol)
+                                            && local.firmas_guardadas && typeof local.firmas_guardadas === 'object'
+                                            && Object.keys(local.firmas_guardadas).length > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => setShowFirmasGuardadas(true)}
+                                                title="Firmas hechas con el dedo, guardadas para reutilizarlas en un requerimiento"
+                                                className="h-9 px-3 rounded-xl border text-[9px] font-black uppercase tracking-widest transition-all whitespace-nowrap bg-white/[0.03] border-white/10 text-white/45 hover:text-white hover:border-white/25"
+                                            >
+                                                ✍ Firmas
+                                            </button>
+                                        )}
                                     </div>
 
                                     <div className="flex items-center gap-6 max-md:w-full max-md:justify-between max-md:gap-3">
@@ -4050,6 +4067,9 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
                     onGuardar={(cambios) => commitFields(cambios)}
                     onClose={() => setShowHitos(false)}
                 />
+            )}
+            {showFirmasGuardadas && (
+                <FirmasGuardadasModal expedienteId={expediente?.id} onClose={() => setShowFirmasGuardadas(false)} />
             )}
             {/* MODAL GESTIÓN FIRMADOS */}
             {/* Incidencias de un slot SIN documento que enseñar (aún no se ha subido,

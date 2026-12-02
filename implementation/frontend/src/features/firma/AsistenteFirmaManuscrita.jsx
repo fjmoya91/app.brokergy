@@ -34,6 +34,18 @@ import { cajaConvenioCedente, anexoISignBoxCedente, cajaFirmaFmPt } from '../exp
  * hecho que había terminado.
  */
 
+/** `data:image/png;base64,…` → Blob PNG (null si no lo es). */
+function pngDeDataUrl(url) {
+    try {
+        const m = /^data:image\/png;base64,(.+)$/.exec(String(url || ''));
+        if (!m) return null;
+        const bin = atob(m[1]);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        return new Blob([bytes], { type: 'image/png' });
+    } catch { return null; }
+}
+
 const PAPEL = 'bg-bkg-surface border border-white/[0.06] rounded-[2rem]';
 const BOTON = 'w-full py-4 bg-gradient-to-r from-brand to-brand-700 hover:from-brand-400 hover:to-brand-600 text-bkg-deep font-black rounded-xl transition-all shadow-lg shadow-brand/20 disabled:opacity-30 disabled:cursor-not-allowed flex items-center justify-center gap-3 text-sm uppercase tracking-widest';
 
@@ -204,6 +216,10 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
     const [vertical, setVertical] = useState(false);
     const [firmarIgual, setFirmarIgual] = useState(false);
     const pdfRef = useRef(null);
+    // El trazo de cada firmante (PNG transparente y recortado de `ink.js`), el
+    // último que aceptó: viaja con el envío para guardarlo y poder reutilizarlo
+    // ante un requerimiento sin volver a pedir la firma (regla 258).
+    const trazosRef = useRef([]);
 
     const doc = docs[idx] || null;
 
@@ -281,6 +297,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
         const nuevas = [...tintas];
         nuevas[firmante] = ink.dataUrl;
         setTintas(nuevas);
+        trazosRef.current[firmante] = ink.dataUrl;
         // Con varios cedentes, cada uno firma su casilla; el documento se compone
         // UNA vez, cuando ha firmado el último (escanearlo tras cada firma lo
         // rasterizaría dos veces).
@@ -335,6 +352,13 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
             // Deja constancia de que la firma se trazó AQUÍ, sobre el borrador que
             // servimos, y no es el escaneo de un papel que anduvo por ahí.
             form.append('firma_origen', 'asistente');
+            // El trazo de cada firmante, para guardarlo (regla 258). El registro del
+            // CEE solo admite el del titular.
+            const maxPng = config ? 1 : 5;
+            trazosRef.current.slice(0, maxPng).forEach((url, i) => {
+                const png = pngDeDataUrl(url);
+                if (png) form.append(i ? `firma_png_${i}` : 'firma_png', png, 'firma.png');
+            });
             // El del titular con los nombres de siempre; los demás, con su índice.
             for (let i = 0; i < nCed; i++) {
                 const dd = dnis[i] || {};

@@ -7822,6 +7822,68 @@ router.post('/:id/registro-ccaa/enviar', staffOClaveInterna, async (req, res) =>
     }
 });
 
+// ─── Firmas guardadas (regla 258) ─────────────────────────────────────────
+// El trazo PNG de quien firmó a mano (Convenio/anexos o registro del CEE), para
+// reutilizarlo ante un requerimiento. Solo el equipo; el enlace de Drive, solo
+// ADMIN (regla 1). Ver la firma no cuenta como uso; DESCARGARLA o ESTAMPARLA sí,
+// y exige decir en qué documento (queda en el historial).
+const firmaPdfUpload = require('multer')({
+    storage: require('multer').memoryStorage(),
+    limits: { fileSize: 30 * 1024 * 1024, files: 1 },
+});
+const usuarioDe = (req) => req.user?.nombre || req.user?.email || 'Equipo';
+
+router.get('/:id/firmas-guardadas', staffOnly, async (req, res) => {
+    try {
+        const r = await require('../services/firmasGuardadas').listar(req.params.id);
+        const admin = req.user?.rol_nombre === 'ADMIN';
+        res.json({ ...r, firmas: r.firmas.map(({ link, drive_id, ...f }) => (admin ? { ...f, link } : f)) });
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+router.get('/:id/firmas-guardadas/:clave/png', staffOnly, async (req, res) => {
+    try {
+        const { buffer } = await require('../services/firmasGuardadas').leerPng(req.params.id, req.params.clave);
+        res.set('Content-Type', 'image/png').set('Cache-Control', 'private, no-store').send(buffer);
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+router.post('/:id/firmas-guardadas/:clave/reutilizar', staffOnly, async (req, res) => {
+    try {
+        const fg = require('../services/firmasGuardadas');
+        const { buffer, ficha } = await fg.leerPng(req.params.id, req.params.clave);
+        await fg.registrarReuso(req.params.id, { clave: req.params.clave, documento: req.body?.documento, usuario: usuarioDe(req) });
+        res.set('Content-Type', 'image/png')
+            .set('Content-Disposition', `attachment; filename="${encodeURIComponent(ficha.fichero || 'firma.png')}"`)
+            .send(buffer);
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
+router.post('/:id/firmas-guardadas/:clave/estampar', staffOnly, firmaPdfUpload.single('pdf'), async (req, res) => {
+    try {
+        const fg = require('../services/firmasGuardadas');
+        if (!req.file?.buffer?.length) return res.status(400).json({ error: 'Falta el PDF' });
+        let caja = req.body?.caja;
+        try { caja = typeof caja === 'string' ? JSON.parse(caja) : caja; } catch { caja = null; }
+        const { buffer } = await fg.leerPng(req.params.id, req.params.clave);
+        if (!String(req.body?.documento || '').trim()) return res.status(400).json({ error: 'Falta en qué documento se va a usar' });
+        const pdf = await fg.estamparEnPdf(req.file.buffer, buffer, caja);
+        await fg.registrarReuso(req.params.id, { clave: req.params.clave, documento: req.body.documento, usuario: usuarioDe(req) });
+        const nombre = (req.file.originalname || 'documento.pdf').replace(/\.pdf$/i, '') + '_firmado.pdf';
+        res.set('Content-Type', 'application/pdf')
+            .set('Content-Disposition', `attachment; filename="${encodeURIComponent(nombre)}"`)
+            .send(pdf);
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.message });
+    }
+});
+
 // El borrador para presentar el CEE en el Registro Autonómico: qué va en cada
 // casilla del formulario telemático. Devuelve además el HTML, para que el popup
 // pueda pedir el PDF a /api/pdf/generate sin volver a componerlo — así el
