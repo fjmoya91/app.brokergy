@@ -37,7 +37,7 @@ paths:
 
 - `docs/conocimiento/instalador-rite/al-instalador-se-le-pide-todo-de-una-vez.md` — Al instalador se le pide TODO de una vez (2026-08-27) · 11,1 KB
 - `docs/conocimiento/instalador-rite/el-certificado-rite-se-lee-al-subirlo.md` — El Certificado RITE se LEE al subirlo (2026-09-03) · 5,5 KB
-- `docs/conocimiento/instalador-rite/el-consejo-de-factura-al-instalador.md` — El consejo de factura al instalador (2026-11-11) · 28,1 KB
+- `docs/conocimiento/instalador-rite/el-consejo-de-factura-al-instalador.md` — El consejo de factura al instalador (2026-11-11) · 29,2 KB
 - `docs/conocimiento/instalador-rite/la-memoria-rite-de-una-cascada.md` — La Memoria RITE de una CASCADA: todo cabe en su casilla y los litros se suman (2026-11-13) · 4,5 KB
 - `docs/conocimiento/instalador-rite/la-memoria-rite-declara-el-acs-con-cambio-acs-vacio.md` — La Memoria RITE declara el ACS aunque `cambio_acs` esté vacío, si hay equipo de ACS (2026-11-20) · 2,9 KB
 - `docs/conocimiento/instalador-rite/presentar-la-memoria-rite-en-edice.md` — Presentar nosotros la Memoria RITE en eDICE-Térmicas (2026-10-25) · 5,3 KB
@@ -91,6 +91,9 @@ concepto lo lleva ADJUNTO, pre-relleno, y un recuadro «Tu factura, ya preparada
   - **REGLA — al copiar la fila de cuerpo, las de
   concepto van SIN alto y la última (inmueble y observaciones) se queda con lo que falta hasta ese
   mínimo**
+  - **REGLA — lo que la plantilla lleva ESCRITO en la columna
+  CONCEPTO de su fila de cuerpo es suyo y se conserva: va tal cual en una fila FINAL que cierra el
+  cuadro, y la que se estira hasta el alto mínimo pasa a ser la del inmueble**
   - **REGLA — PRECIO TOTAL (`modo: 'total'`): un solo precio sin IVA para toda la obra, que va en la
 PRIMERA línea (la bomba de calor) con cantidad 1; las demás salen sin importe.**
   - **REGLA — los CONCEPTOS se pueden cambiar, quitar (menos el primero) y añadir (hasta 12, de 700
