@@ -127,6 +127,25 @@ duplicar), como mucho 6 obras por ronda y 3 sesiones trabajando a la vez (el PC 
 medido el 08/11/2026), y le lleva a Fran en UN mensaje todos los «sí» pendientes con su borrador
 entero. Apunta lo encargado en `backend/scratch/equipo/rondas.jsonl` (fuera de git).
 
+**REGLA — el encargo de una obra va a su SESIÓN, nunca a un subagente, y una obra no se encarga dos
+veces a la vez (2026-12-02).** El 02/12, DIRECCIÓN repartió la mini-ronda con la herramienta `Agent`.
+Pasaron tres cosas:
+
+- Al acabar el subagente no quedó ninguna sesión de la obra con el borrador, donde Fran pudiera
+  contestar «sí, mándalo». Un «sí» solo vale en la sesión que actúa.
+- En la OP496 dos encargos a la vez subieron las mismas 13 fotos dos veces, en el Drive y en la BD.
+- Las fotos de la OP502 y la OP503 acabaron cruzadas.
+
+Lo encargado y todavía sin resultado en `rondas.jsonl` se le manda a esa misma sesión, a continuación.
+La única excepción es reclamar lo vencido del parte, que no es trabajo de una obra. Está en la ficha
+`.claude/agents/director.md`, pasos 3 y 7 y la mini-ronda.
+
+Probablemente por eso DIRECCIÓN acababa usando subagentes: en un turno automático la app rechaza
+`start_session`. Automáticos son la ronda de las 8:30, la mini-ronda y el mensaje de otra sesión.
+En ese turno, la obra que ya tiene sesión recibe el encargo con `SendMessage`. Para la obra sin
+sesión se propone su tarjeta (3 por turno como mucho) y Fran la arranca con un clic o con
+«arráncalas» en DIRECCIÓN. El subagente no vale como plan B.
+
 ### Por qué así y no de otra forma (verificado en la documentación el 26/11/2026)
 
 - **Fichas de subagente (`.claude/agents/`)**: es la pieza estable del ecosistema. Cada una fija su
@@ -156,6 +175,31 @@ Obras con algo pendiente: comercial 286 (60 propuestas sin enviar, 194 enviadas 
 leads), técnico 172, responsable técnico 54 (35 CEE entregados sin revisar, 5 migrados, 14 listos
 para auditar), dirección 14 (completos y sin lotear).
 
+### El relevo del contestador al equipo (26/11/2026, caso Paloma)
+
+**REGLA — lo que el contestador guarda, da de alta o promete tiene dueño en el equipo en menos de
+una hora.** Paloma (oficina de José Vicente Ruiz) mandó a las 10:44–11:17 dos presupuestos
+modificados, un cliente nuevo con dos presupuestos y la respuesta a una pregunta nuestra. El
+contestador lo hizo bien: guardó los presupuestos en OP462 y OP468, dio de alta OP475 y OP476 (dos
+opciones para la misma casa) y le contestó a las 11:33. Pero nadie del equipo se enteró: la ronda
+era a las 8:30 y el contestador no avisa a DIRECCIÓN. `equipo.js entradas` es ese aviso: el turno
+del contestador que pide trabajo (un alta, algo guardado, adjuntos SIN guardar, un ESCALAR, una
+respuesta a un seguimiento, una respuesta en captación) con su dueño. Lo lee la mini-ronda.
+
+Medido del 23 al 26/11/2026 (`wa_contestador`): ~60 respuestas al día, la mediana a los 18 min del
+primer mensaje (p90: 43 min); 25 altas lanzadas por el contestador; **53 mensajes que prometen algo**
+(«lo vamos a revisar y te pasamos la propuesta», «lo confirmo y te digo») sin que nadie lleve la
+cuenta; **192 adjuntos guardados y 279 sin guardar**: 110 de una obra que aún no existía (los
+recoge el alta), y ~150 que se quedan en el chat (69 «el repartidor no sabe el apartado», 22
+«otro documento», 20 «fuera del tope», más justificantes, DNI, firmados y CEE, que no guarda solo).
+**Ojo con esa cifra:** el lote técnico de la mini-ronda del 26/11, que revisó una por una las de
+ocho obras, encontró casi todo ya colocado, porque el cliente lo había vuelto a subir por su
+enlace. El turno del contestador no se entera y lo sigue marcando «sin guardar». Lo que de verdad
+falta se mira en la obra, no en ese contador;
+29 ESCALAR, un tercio «que me llame». De las altas automáticas desde el 23/11, las propuestas
+enviadas salieron entre 0 y 60 h (la mayoría ~9 h, en la tanda de la noche) y 10 seguían en PTE
+ENVIAR el 26/11 a mediodía, la más antigua del 23/11.
+
 ### Fases
 
 | Fase | Qué | Estado |
@@ -163,7 +207,8 @@ para auditar), dirección 14 (completos y sin lotear).
 | 0 | Fichas de los cuatro papeles, reparto por código, tablero, resumen y prueba | hecho el 26/11/2026 (80bee34e) |
 | 1 | Sesión fija «DIRECCIÓN» en el PC, con Remote Control, y su primera ronda | arrancada el 26/11/2026 |
 | 2 | El Claude del WhatsApp del VPS trabaja con las fichas y el tablero (`asistente_instrucciones.md`) | en el VPS desde el 26/11/2026. Bastó el `git pull`: el commit no toca código del backend ni del frontend, y el vigilante lee las instrucciones en cada trabajo. Probado en el contenedor `brokergy-asistente`: `equipo.js obra` y `resumen` |
-| 3 | La ronda de dirección como tarea programada de la app (hora y tamaño) | pendiente de Fran |
+| 3 | La ronda de dirección como tarea programada de la app | creada el 26/11/2026 («Sí, 8:30 L-V»): `direccion-ronda-diaria`, de lunes a viernes sobre las 8:30 (la app añade unos minutos; salió 8:42). No hace la ronda: le manda el encargo a la sesión DIRECCIÓN, y si no llega avisa al móvil. Solo corre con la app abierta y el PC encendido. Primera ejecución real: 27/11/2026 |
+| 3b | La MINI-RONDA DE ENTRADAS, cada hora de 9 a 20 h, L-V: el relevo del contestador al equipo | creada el 26/11/2026 («Sí, las dos cosas»): tarea `direccion-mini-ronda-entradas`. Corre `equipo.js entradas --nuevas` y solo le escribe a DIRECCIÓN si hay algo; DIRECCIÓN lo reparte con la sección de su ficha |
 | 4 | Cola de decisiones compartida PC ↔ VPS, para contestar los «sí» por WhatsApp | por construir |
 | 5 | La escalera de recordatorios de propuestas, de copia a real | lo lleva la sesión «CHATBOT WHATSAPP», con el «sí» de Fran |
 
@@ -173,8 +218,8 @@ Tomadas el 26/11/2026: (1) el visto bueno del CEE lo da el responsable técnico 
 «solo lo dudoso»; (2) APTO → DOC. COMPLETA, automático; (3) reclamar firmas, reclamar al
 certificador y recordar propuestas enviadas salen sin su «sí».
 
-Abierta: **la ronda** — a qué hora y cuántas obras al día (cuenta para los límites de la
-suscripción). Mientras no lo diga, 6 obras por ronda y 3 sesiones a la vez, lanzada a mano.
+(4) **la ronda**, de lunes a viernes a las 8:30; el tamaño no lo cambió: 6 obras por ronda y 3
+sesiones a la vez (cuenta para los límites de la suscripción).
 
 **Tras tocarlo:** `node implementation/backend/scripts/test_equipo_roles.js`,
 `node implementation/backend/scripts/equipo.js tablero` y `equipo.js obra <nº>` con un expediente

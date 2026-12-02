@@ -14,6 +14,12 @@
 //   node scripts/equipo.js obra 26RES060_245 | 26RES060_OP318 [--json]
 //        De quién es ESA obra ahora y qué tiene pendiente. Lo usa la sesión de una
 //        obra al empezar, para saber con qué papel trabaja.
+//   node scripts/equipo.js entradas [--horas N | --nuevas [--marcar]] [--json]
+//        Lo que el contestador del VPS ha guardado, dado de alta, pasado a Fran o
+//        contestado en una obra en captación, con su dueño. Es la entrada de la
+//        MINI-RONDA de cada hora. `--nuevas` desde la última marcada; `--marcar` guarda
+//        hasta dónde se ha visto (scratch/equipo/entradas.json, fuera de git): la ÚNICA
+//        escritura de este script, y es local.
 //
 // El criterio de lo pendiente es el del RADAR del parte (services/seguimientoRadar.js),
 // no uno propio: aquí solo se le pone dueño a cada fila (utils/equipoRoles.js).
@@ -211,6 +217,11 @@ async function obra() {
         const { data } = await supabase.from('expedientes').select('id, numero_expediente, estado, lote_id, oportunidad_id').eq('numero_expediente', ref).maybeSingle();
         exp = data;
         if (!exp) throw new Error(`No existe el expediente ${ref}.`);
+        if (exp.oportunidad_id) {
+            const { data: o } = await supabase.from('oportunidades')
+                .select('id, id_oportunidad, referencia_cliente').eq('id', exp.oportunidad_id).maybeSingle();
+            opp = o;
+        }
     }
 
     let res;
@@ -230,11 +241,16 @@ async function obra() {
             else if (eq.ESTADOS_TRAS_EL_TECNICO.includes(String(exp.estado).toUpperCase())) { rol = 'DIRECCION'; nota = 'Completo y sin lotear dentro de plazo.'; }
             else { rol = 'TECNICO'; nota = 'Sin nada vencido ni pendiente en el radar: el expediente sigue su curso.'; }
         }
-        res = { obra: exp.numero_expediente, estado: exp.estado, rol,
+        // La OP de origen va en la salida: la sesión de una obra suele seguir titulada con su
+        // OP aunque ya sea expediente (26RES060_327 era la sesión «…_OP45», 02/12/2026), y
+        // DIRECCIÓN la busca por los dos números antes de crear otra.
+        res = { obra: exp.numero_expediente, oportunidad: opp?.id_oportunidad || null,
+            cliente: opp?.referencia_cliente || null, estado: exp.estado, rol,
             pendientes: filas.map(f => ({ rol: f.rol, bloque: f.bloque, que: f.que, dias: f.dias, vencida: f.vencida, detalle: f.detalle })), nota };
     }
     if (flag('--json')) { console.log(JSON.stringify(res, null, 1)); return; }
     console.log(`${res.obra}${res.cliente ? ` — ${res.cliente}` : ''} · estado ${res.estado}`);
+    if (res.oportunidad) console.log(`Viene de la oportunidad ${res.oportunidad}: su sesión se busca por los dos números.`);
     console.log(`Dueño ahora: ${res.rol ? `${eq.ROLES[res.rol].titulo} (.claude/agents/${eq.ROLES[res.rol].agente}.md)` : 'nadie'}`);
     for (const p of res.pendientes) console.log(`  - ${p.rol && p.rol !== res.rol ? `[${eq.ROLES[p.rol].titulo}] ` : ''}${p.que}${p.dias != null ? ` · ${p.dias} d` : ''}${p.detalle ? ` · ${String(p.detalle).replace(/\s+/g, ' ').slice(0, 200)}` : ''}`);
     if (res.nota) console.log(res.nota);
@@ -391,11 +407,105 @@ async function resumen() {
     }
 }
 
+// ─── Las ENTRADAS: lo que ha llegado por WhatsApp y el contestador ya ha tocado ──
+// El contestador del VPS guarda, da de alta y contesta, pero no avisa al equipo: sin
+// esto, una obra nueva se queda en PTE ENVIAR hasta que Fran pregunta (Paloma,
+// 26/11/2026). La mini-ronda de cada hora lo lee y lo reparte. Solo lo que pide
+// trabajo: un alta, algo guardado, un ESCALAR, una respuesta a un seguimiento o una
+// respuesta en una obra en captación. La cortesía sin nada guardado, fuera.
+const fs = require('fs');
+const VISTO = path.join(__dirname, '..', 'scratch', 'equipo', 'entradas.json');
+const leerVisto = () => { try { return JSON.parse(fs.readFileSync(VISTO, 'utf8')); } catch { return {}; } };
+
+async function rolDeObraLigero(ref) {
+    if (!ref || ref === 'NUEVA') return null;
+    const r = String(ref).toUpperCase();
+    if (/_OP\d+$/.test(r)) {
+        const { data } = await supabase.from('oportunidades').select('id, estado:datos_calculo->>estado').eq('id_oportunidad', r).maybeSingle();
+        if (!data) return null;
+        const { data: e } = await supabase.from('expedientes').select('numero_expediente').eq('oportunidad_id', data.id).maybeSingle();
+        if (e) return { rol: 'TECNICO', obra: e.numero_expediente };
+        return { rol: eq.rolDeOportunidad(String(data.estado || '').toUpperCase()), estado: String(data.estado || '').toUpperCase() };
+    }
+    const { data } = await supabase.from('expedientes').select('estado').eq('numero_expediente', r).maybeSingle();
+    return data ? { rol: 'TECNICO', estado: data.estado } : null;
+}
+
+async function entradas() {
+    const visto = leerVisto();
+    const horas = parseFloat(opt('--horas')) || 1;
+    const nuevas = flag('--nuevas');
+    let q = supabase.from('wa_contestador')
+        .select('id, nombre, tel9, accion, motivo, obra, texto, acuse, enviado_at, copia_at, updated_at, detalle')
+        .eq('estado', 'HECHA').order('id', { ascending: true }).limit(200);
+    q = nuevas && visto.ultimo_id ? q.gt('id', visto.ultimo_id) : q.gte('updated_at', new Date(Date.now() - horas * 3600_000).toISOString());
+    const { data, error } = await q;
+    if (error) throw new Error(`wa_contestador: ${error.message}`);
+    const filas = data || [];
+    const out = [];
+    for (const f of filas) {
+        const d = f.detalle || {};
+        const guardado = (d.guardar || []).filter(x => x.hecho).map(x => ({ obra: x.obra, que: x.que, destino: x.destino }));
+        const sinGuardar = (d.guardar || []).filter(x => !x.hecho).map(x => ({ obra: x.obra, que: x.que, motivo: x.motivo }));
+        const dueno = await rolDeObraLigero(f.obra);
+        // Lo que el contestador le ha PROMETIDO a alguien (`detalle.promesa`, lo escribe él
+        // cuando el mensaje sale: PROPUESTA | CONFIRMAR | COLOCAR, con su `vence` a las 24 h).
+        // Aquí solo se lee lo guardado; si está cumplida lo dice `contestador.js promesas`.
+        const promesa = d.promesa && d.promesa.tipo ? d.promesa : null;
+        const pide = !!d.alta_at || guardado.length > 0 || f.accion === 'ESCALAR' || (d.seguimiento || []).length > 0
+            || !!promesa || (f.accion === 'RESPONDER' && dueno?.rol === 'COMERCIAL');
+        if (!pide) continue;
+        out.push({
+            id: `C${f.id}`, quien: [f.nombre, d.titulo && `(${d.titulo})`].filter(Boolean).join(' '), tel9: f.tel9,
+            hora: f.enviado_at || f.copia_at || f.updated_at, accion: f.accion, obra: f.obra, dueno: dueno?.rol || null,
+            escribio: (d.pendientes || []).slice(-8), alta: d.alta_at ? (d.alta || true) : null,
+            guardado, sin_guardar: sinGuardar, seguimiento: d.seguimiento || [], llamada: !!d.llamada,
+            promesa: promesa ? { tipo: promesa.tipo, que: promesa.que || null, obra: promesa.obra || null, vence: promesa.vence || null,
+                vencida: !promesa.cumplida && !!promesa.vence && new Date(promesa.vence) < new Date() } : null,
+            contestado: f.accion === 'RESPONDER' ? f.texto : (f.acuse || null), motivo: f.motivo, aviso: d.aviso || null,
+        });
+    }
+    // Las oportunidades nacidas en la ventana (las altas que ha hecho el contestador o
+    // cualquiera): son del comercial hasta que se envíe su propuesta.
+    const desde = nuevas && visto.hasta ? visto.hasta : new Date(Date.now() - horas * 3600_000).toISOString();
+    const { data: ops } = await supabase.from('oportunidades')
+        .select('id_oportunidad, referencia_cliente, created_at, estado:datos_calculo->>estado, bono:datos_calculo->result->financials->>caeBonus')
+        .gte('created_at', desde).order('created_at');
+    const altas = (ops || []).map(o => ({ obra: o.id_oportunidad, cliente: o.referencia_cliente, estado: o.estado,
+        bono: Number.isFinite(parseFloat(o.bono)) ? Math.round(parseFloat(o.bono)) : null, creada: o.created_at }));
+
+    if (flag('--marcar')) {
+        fs.mkdirSync(path.dirname(VISTO), { recursive: true });
+        const ultimo = filas.length ? filas[filas.length - 1].id : visto.ultimo_id || null;
+        fs.writeFileSync(VISTO, JSON.stringify({ ultimo_id: ultimo, hasta: new Date().toISOString() }, null, 1));
+    }
+    if (flag('--json')) { console.log(JSON.stringify({ entradas: out, altas }, null, 1)); return; }
+    if (!out.length && !altas.length) { console.log('Nada nuevo que repartir.'); return; }
+    for (const e of out) {
+        console.log(`\n${e.id} · ${e.quien} · ${e.obra || 'sin obra'} · ${e.accion} · dueño ${e.dueno ? eq.ROLES[e.dueno].titulo : '¿?'}`);
+        if (e.escribio.length) console.log(`   Escribió:\n${e.escribio.map(l => `     ${String(l).slice(0, 220)}`).join('\n')}`);
+        for (const g of e.guardado) console.log(`   Guardado en ${g.obra}: ${g.que} → ${g.destino}`);
+        const porMotivo = new Map();
+        for (const g of e.sin_guardar) { const k = g.motivo || 'sin motivo'; porMotivo.set(k, [...(porMotivo.get(k) || []), g.que]); }
+        for (const [motivo, ques] of porMotivo) console.log(`   SIN guardar ${ques.length} — ${motivo}: ${ques.slice(0, 4).join(' · ')}${ques.length > 4 ? ' …' : ''}`);
+        if (e.alta) console.log('   Ha lanzado un ALTA de oportunidad');
+        if (e.seguimiento.length) console.log(`   Respuesta a seguimiento: ${JSON.stringify(e.seguimiento).slice(0, 200)}`);
+        if (e.contestado) console.log(`   Le contestó: «${String(e.contestado).replace(/\s+/g, ' ').slice(0, 240)}»`);
+        if (e.promesa) console.log(`   PROMETIDO (${e.promesa.tipo}${e.promesa.vencida ? ', VENCIDA' : ''}): ${e.promesa.que || 'sin detalle'}${e.promesa.vence ? ` — hasta ${new Date(e.promesa.vence).toLocaleString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}`);
+        if (e.accion === 'ESCALAR') console.log(`   Pasado a Fran${e.llamada ? ' (pide que le llame)' : ''}: ${e.motivo}`);
+    }
+    if (altas.length) {
+        console.log('\nOportunidades nuevas en la ventana:');
+        for (const a of altas) console.log(`   ${a.obra} · ${a.cliente || ''} · ${a.estado}${a.bono != null ? ` · bono ${a.bono.toLocaleString('es-ES')} €` : ''}`);
+    }
+}
+
 (async () => {
     if (ORDEN === 'tablero') await tablero();
     else if (ORDEN === 'obra') await obra();
     else if (ORDEN === 'resumen') await resumen();
-    else console.log('Uso: node scripts/equipo.js resumen [--rol …] [--buscar "instalador, cliente o pueblo"] [--urgentes] [--top N | --todo] [--json]\n     node scripts/equipo.js tablero [--rol comercial|tecnico|responsable|direccion] [--vencidas] [--json]\n     node scripts/equipo.js obra <nº de expediente | nº de oportunidad> [--json]');
+    else if (ORDEN === 'entradas') await entradas();
+    else console.log('Uso: node scripts/equipo.js resumen [--rol …] [--buscar "instalador, cliente o pueblo"] [--urgentes] [--top N | --todo] [--json]\n     node scripts/equipo.js tablero [--rol comercial|tecnico|responsable|direccion] [--vencidas] [--json]\n     node scripts/equipo.js obra <nº de expediente | nº de oportunidad> [--json]\n     node scripts/equipo.js entradas [--horas N | --nuevas [--marcar]] [--json]');
 })().catch(err => { console.error(`✖ ${err.message}`); process.exitCode = 1; })
     // Salir en el acto con una conexión cerrándose tumba node en Windows (aserción de libuv).
     .finally(() => setTimeout(() => process.exit(process.exitCode || 0), 150));

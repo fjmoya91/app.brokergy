@@ -45,10 +45,11 @@ paths:
 
 ## Documentos del área (nivel 3)
 
+- `docs/conocimiento/claude-automatizacion/consumo-de-tokens-donde-se-va.md` — Consumo de tokens: dónde se va y qué se recortó (2026-12-01) · 3,9 KB
 - `docs/conocimiento/claude-automatizacion/el-asistente-de-fran-por-whatsapp-canal-siempre-abierto.md` — El ASISTENTE de Fran por WhatsApp — canal siempre abierto (2026-10-05) · 15,0 KB
 - `docs/conocimiento/claude-automatizacion/el-asistente-dentro-de-la-app.md` — El ASISTENTE dentro de la app — botón flotante, API de Anthropic y encargos al Claude del WhatsApp (2026-10-19) · 13,5 KB
 - `docs/conocimiento/claude-automatizacion/el-cee-inicial-por-la-api-banco-de-pruebas-y-coste.md` — El CEE inicial por la API de Claude: banco de pruebas y coste medido (2026-10-19) · 4,1 KB
-- `docs/conocimiento/claude-automatizacion/el-equipo-de-agentes-roles-y-relevos.md` — El EQUIPO DE AGENTES: cuatro papeles, un dueño por fase y un tablero (2026-11-26) · 13,5 KB
+- `docs/conocimiento/claude-automatizacion/el-equipo-de-agentes-roles-y-relevos.md` — El EQUIPO DE AGENTES: cuatro papeles, un dueño por fase y un tablero (2026-11-26) · 17,3 KB
 - `docs/conocimiento/claude-automatizacion/justificar-un-expediente-al-terminar-la-obra.md` — JUSTIFICAR un expediente al terminar la obra — skill `justificar-expediente` (2026-10-08) · 9,1 KB
 - `docs/conocimiento/claude-automatizacion/presentar-desde-el-whatsapp-con-el-pc.md` — «Preséntalo» por WhatsApp: el Claude del servidor pregunta, el PC de Fran presenta (2026-10-19) · 20,4 KB
 - `docs/conocimiento/claude-automatizacion/tras-la-aceptacion-el-agente-revisa-y-pide-lo-que-falta.md` — Tras la ACEPTACIÓN, el agente revisa la documentación y pide lo que falta, o hace el CEE inicial (2026-10-22) · 13,5 KB
@@ -57,6 +58,9 @@ paths:
 
 > Son sus frases en negrita, copiadas tal cual. El porqué y los casos, en el documento.
 
+- `docs/conocimiento/claude-automatizacion/consumo-de-tokens-donde-se-va.md`
+  - **REGLA — las sesiones compactan a 250.000 tokens, no al llenarse la ventana.**
+  - **REGLA — comercial y técnico con Sonnet también en la sesión que ya existe.**
 - `docs/conocimiento/claude-automatizacion/el-asistente-de-fran-por-whatsapp-canal-siempre-abierto.md`
   - **REGLA — con el WhatsApp caído, lo de la APP se atiende igual y nada de lo que se dice se pierde**
   - **REGLA — nada sale a un tercero sin el «envíala» de Fran para ESA oportunidad.**
@@ -92,6 +96,10 @@ APTO.**
   - **REGLA — cuando algo es de Fran, se le AVISA; no se espera a que entre a mirar.**
   - **REGLA — a Fran una obra se le cuenta con su gente y su fecha, nunca con el número solo**
   - **REGLA — dirección no produce.**
+  - **REGLA — el encargo de una obra va a su SESIÓN, nunca a un subagente, y una obra no se encarga dos
+veces a la vez (2026-12-02).**
+  - **REGLA — lo que el contestador guarda, da de alta o promete tiene dueño en el equipo en menos de
+una hora.**
 - `docs/conocimiento/claude-automatizacion/justificar-un-expediente-al-terminar-la-obra.md`
   - **REGLA — por la MISMA ruta que la pantalla, con la cuenta de CLAUDE.**
   - **REGLA — nada sale a terceros.**

@@ -55,6 +55,12 @@ docker compose build cee-engine
 docker compose build xml2cert
 docker compose up -d backend mcp rite-generator cee-engine xml2cert
 echo "    OK"
+# nginx se queda con la IP de cada contenedor al cargarse: con el backend y el MCP recreados, la API
+# da 502 hasta que se recarga. Se recarga AQUÍ y no solo al final, porque lo que viene (el motor de
+# CE3X y el asistente) tarda minutos: el 02/12/2026 la app estuvo 2 min en 502 mientras se construía
+# el asistente.
+echo "    Recargando nginx para que apunte al backend nuevo..."
+docker compose exec nginx nginx -s reload
 
 # ── 3a. El motor de CE3X (ce3x-engine), solo si CE3X está subido al VPS ───
 # CE3X no va en el repo: su carpeta instalada vive en /opt/brokergy-ce3x (README de
@@ -89,6 +95,7 @@ if docker ps --format '{{.Names}}' | grep -qx brokergy-asistente; then
 fi
 
 # ── 4. Recargar nginx ──────────────────────────
+# Otra vez, ya con todo recreado (lo que nginx resuelve es el backend y el MCP; recargar no corta).
 echo "[4/4] Recargando nginx..."
 docker compose exec nginx nginx -s reload
 echo "    OK"
