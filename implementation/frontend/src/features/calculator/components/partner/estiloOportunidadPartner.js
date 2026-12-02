@@ -241,6 +241,10 @@ export const CSS_OPORTUNIDAD_PARTNER = `
 .po-enprop-fila b{display:block;font-size:14px}
 .po-enprop-fila small{display:block;font-size:12.5px;color:var(--gris)}
 .po-sw{position:relative;flex:none;width:50px;height:30px;border-radius:999px;border:0;padding:0;cursor:pointer;background:#e3e0da}
+/* Zona táctil de 44 px en el móvil sin cambiar cómo se ven. */
+.po-sw::after{content:'';position:absolute;inset:-7px -2px}
+.po-link-in{position:relative}
+.po-link-in::after{content:'';position:absolute;inset:-12px -4px}
 .po-sw span{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(20,17,17,.25);transition:left .15s}
 .po-sw.on{background:var(--naranja)}
 .po-sw.on span{left:23px}

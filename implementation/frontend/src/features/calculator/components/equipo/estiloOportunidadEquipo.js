@@ -44,6 +44,10 @@ export const CSS_OPORTUNIDAD_EQUIPO = `
 .oe-sw.on{background:var(--naranja)}
 .oe-sw.on span{left:23px}
 .oe-sw:disabled{cursor:not-allowed;opacity:.55}
+/* Zona táctil de 44 px en el móvil sin cambiar cómo se ven (interruptor de 30 px, enlaces de 19 px). */
+.oe-sw::after{content:'';position:absolute;inset:-7px -2px}
+.oe-link{position:relative}
+.oe-link::after{content:'';position:absolute;inset:-12px -4px}
 .oe-portada{margin-top:12px!important;padding:12px 14px;border-radius:16px;background:#f4f2ee;font-size:13px;color:#33363c}
 .oe-portada b{color:var(--tinta)}
 .oe-margen-card{padding:16px 22px}
