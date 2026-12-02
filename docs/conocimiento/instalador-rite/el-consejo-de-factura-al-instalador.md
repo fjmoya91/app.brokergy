@@ -24,6 +24,12 @@ factura (una frase por código, `correccion`). **20/11/2026: `UNIDADES_TERMINALE
 ya admite cambiar los emisores desde el 11/11/2026; Fran) y la regla «Nada de radiadores, suelo radiante ni otros
 emisores nuevos» del consejo pasa a «Si se cambian o añaden emisores, en líneas aparte con su marca, modelo e importe».
 
+- **«Falta la factura» no cuenta las que están ENTERAS fuera del CAE** (`computa_cae: false`), ni
+  registradas ni en el apartado `DOC_FACTURAS` (02/12/2026, 26RES060_314: la del electricista,
+  fuera por decisión de Fran, hacía creer que ya teníamos factura y el consejo y el Word de RCA no
+  salían). Una mixta (con partidas fuera) sí cuenta. Es `facturasAportadas`, la misma que usa el
+  barrido de lo que falta (`facturaOk`).
+
 - Las GRAVES se leen de las incidencias **registradas** (`documentacion.incidencias[]`,
   `severidad GRAVE`, `estado ABIERTA`, `tipo` = el código, `slot` vacío o `facturas`), no del
   OCR: el OCR de `facturaIncidencias.js` no se guarda. Una LEVE, una subsanada, una de otro
@@ -291,6 +297,17 @@ PRECIO e IMPORTE); una plantilla sin tabla sigue por `rellenarDocumento` (la de 
   cuadro acaba en el mismo sitio que la plantilla (700 pt); si un concepto ocupa más de lo estimado,
   Word estira la fila y los totales bajan un poco (hay hoja de sobra). Fondo `fondo_v3.pdf`; totales
   a 765,5 pt y límite del texto (`tabla.fondo`) a 692 pt.
+- **El nº de cuenta de RCA, al pie del cuadro** (Fran, 02/12/2026: «en el Word de RCA y el PDF hay
+  que poner el número de cuenta, revísalo de otras facturas»). Sus facturas lo llevan abajo de la
+  columna CONCEPTO, en Segoe UI negrita. **REGLA — lo que la plantilla lleva ESCRITO en la columna
+  CONCEPTO de su fila de cuerpo es suyo y se conserva: va tal cual en una fila FINAL que cierra el
+  cuadro, y la que se estira hasta el alto mínimo pasa a ser la del inmueble** (`rellenarDocumentoTabla`
+  → `cambios.pie`; `filasLineas`). Así el IBAN vive solo en su plantilla de Drive, nunca en el código
+  (el repo es público). En el PDF va pintado en el fondo: `fondo_v4.pdf` (el v3 con la línea a
+  x 110, base 692 pt, 10 pt) y `tabla.fondo` baja a 676 pt para que el texto no la pise. Copias de
+  lo anterior en su carpeta: `plantilla_v3_antes_cuenta.json` / `.docx`. Medido con Word
+  (`ExportAsFixedFormat`) sobre 26RES060_314: una hoja, la cuenta a 685 pt dentro del marco; el
+  Word solo la lleva con este código desplegado (antes, la fila de cuerpo se descartaba entera).
 - **Pruebas en local** (escribe en PRODUCCIÓN): `FACTURA_INSTALADOR_EN_SECO=true` hace que «Guardar
   la factura» la componga y la devuelva sin guardar nada (lo lleva la configuración
   `factura-obra-5177` de `.claude/launch.json`).

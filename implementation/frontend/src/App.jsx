@@ -42,6 +42,7 @@ import { SubirRiteView } from './features/public/views/SubirRiteView';
 import { SubirInstaladorView } from './features/public/views/SubirInstaladorView';
 import { SubirCeeView } from './features/public/views/SubirCeeView';
 import { FirmarAnexosView } from './features/public/views/FirmarAnexosView';
+import { FirmarRegistroCeeView } from './features/public/views/FirmarRegistroCeeView';
 import FirmaMovilView from './features/firma/FirmaMovilView';
 import CroquisMovilView from './features/cee-envolvente/views/CroquisMovilView';
 import EncargoTecnicoView from './features/encargo/EncargoTecnicoView';
@@ -361,6 +362,14 @@ function App() {
   const [firmarAnexosId] = useState(() => {
     const path = window.location.pathname;
     if (path.startsWith('/firmar-anexos/')) return path.split('/firmar-anexos/')[1] || null;
+    return null;
+  });
+
+  // Papeles del propietario para registrar el CEE en su comunidad (regla 255):
+  // /firmar-registro-cee/:expedienteId
+  const [firmarRegistroCeeId] = useState(() => {
+    const path = window.location.pathname;
+    if (path.startsWith('/firmar-registro-cee/')) return path.split('/firmar-registro-cee/')[1]?.split(/[/?#]/)[0] || null;
     return null;
   });
 
@@ -1275,8 +1284,8 @@ function App() {
 
   // Rutas públicas con su propio layout full-bleed → sin red decorativa y
   // sin padding del contenedor padre (el componente cubre 100% del viewport).
-  const isPublicRoute = !!(landingRoute || reformaDocsData || ceeDocsData || firmaOportunidadId || ofertaCeeToken || informeToken || certAckData || enlaceCorto || cobroData || facturaAhorroData || consejoFacturaData || facturaObraData || cifoUploadId || riteUploadId || instaladorId || presentarCeeData || presentarEncargoData || presentarPendientesToken || ceeUploadData || ceeDirectoUploadData || ceeAckData || firmarAnexosId || firmaMovilToken || croquisMovilToken || encargoData || firmarLoteId || soPublicoToken || portalRoute);
-  const isLoggedDashboard = user && !firmaOportunidadId && !ofertaCeeToken && !informeToken && !ceeDocsData && !resetToken && !certAckData && !enlaceCorto && !cobroData && !facturaAhorroData && !consejoFacturaData && !facturaObraData && !cifoUploadId && !riteUploadId && !instaladorId && !presentarCeeData && !presentarEncargoData && !presentarPendientesToken && !ceeUploadData && !ceeDirectoUploadData && !ceeAckData && !firmarAnexosId && !firmaMovilToken && !croquisMovilToken && !encargoData && !soPublicoToken && !reformaDocsData && !landingRoute && !portalRoute && !envolventeId;
+  const isPublicRoute = !!(landingRoute || reformaDocsData || ceeDocsData || firmaOportunidadId || ofertaCeeToken || informeToken || certAckData || enlaceCorto || cobroData || facturaAhorroData || consejoFacturaData || facturaObraData || cifoUploadId || riteUploadId || instaladorId || presentarCeeData || presentarEncargoData || presentarPendientesToken || ceeUploadData || ceeDirectoUploadData || ceeAckData || firmarAnexosId || firmarRegistroCeeId || firmaMovilToken || croquisMovilToken || encargoData || firmarLoteId || soPublicoToken || portalRoute);
+  const isLoggedDashboard = user && !firmaOportunidadId && !ofertaCeeToken && !informeToken && !ceeDocsData && !resetToken && !certAckData && !enlaceCorto && !cobroData && !facturaAhorroData && !consejoFacturaData && !facturaObraData && !cifoUploadId && !riteUploadId && !instaladorId && !presentarCeeData && !presentarEncargoData && !presentarPendientesToken && !ceeUploadData && !ceeDirectoUploadData && !ceeAckData && !firmarAnexosId && !firmarRegistroCeeId && !firmaMovilToken && !croquisMovilToken && !encargoData && !soPublicoToken && !reformaDocsData && !landingRoute && !portalRoute && !envolventeId;
   const wrapperPadding = (isLoggedDashboard || isPublicRoute || (user && envolventeId)) ? 'p-0' : 'px-4 py-8';
   const wrapperHeight = isLoggedDashboard ? 'h-screen overflow-hidden' : '';
 
@@ -1465,6 +1474,8 @@ function App() {
           <EncargoTecnicoView id={encargoData.id} token={encargoData.token} phase={encargoData.phase} origen={encargoData.origen} />
         ) : firmarAnexosId ? (
           <FirmarAnexosView expedienteId={firmarAnexosId} />
+        ) : firmarRegistroCeeId ? (
+          <FirmarRegistroCeeView expedienteId={firmarRegistroCeeId} />
         ) : firmarLoteId ? (
           <FirmarLoteView loteId={firmarLoteId} />
         ) : soPublicoToken ? (

@@ -64,11 +64,14 @@ paths:
 
 244. **Varios INSTALADORES pueden pedir la MISMA obra: la oportunidad sigue siendo UNA y el bono CAE es el MISMO para todos** (Fran, 25/11/2026, 26RES060_OP360: SANTOS y después ISM). Tabla `oportunidad_solicitudes` ([oportunidad_solicitudes_schema.sql](implementation/backend/scripts/oportunidad_solicitudes_schema.sql)) con el orden, la fecha, el presupuesto y el nº de cada uno; rutas `staffOnly` en [routes/solicitudesPartner.js](implementation/backend/routes/solicitudesPartner.js) y el chip de la cabecera de la calculadora ([SolicitudesPartner.jsx](implementation/frontend/src/features/solicitudes/SolicitudesPartner.jsx)), solo ADMIN y TRABAJADOR. La oportunidad sigue colgando de su `prescriptor_id` (el 1º, que no se quita). «Preparar la propuesta para este» pone `inputs.partner_propuesta_id` y SU presupuesto: la propuesta lleva SU marca y va a SUS personas, la comisión no se toca y a otro no se le dice la línea de comisión. `POST /:id/propuesta/version` sella `partner_id` en la versión y responde **409 `BONO_DISTINTO`** si el bono no casa (±1 €, opción con opción) con la última versión de CADA otro instalador; solo sale si se confirma (`bonoDistintoConfirmado`, queda sellado). Lo que tiene cada uno se calcula de `propuesta_versiones`, no se guarda aparte. Ver "Varios INSTALADORES piden la MISMA obra".
 
+253. **Al aceptar, el cliente NUEVO se crea sin `id_cliente`: el uuid lo pone la BD; y si el alta falla, la aceptación se PARA con un aviso** (01/12/2026, 26RES060_OP45 Ignacio, OP11 Elpidio, OP184). `POST /aceptar/:id` ([routes/public.js](implementation/backend/routes/public.js)) inventaba `'CL' + 6 cifras`; la columna es `uuid` (error 22P02), el fallo solo iba al log y la aceptación seguía: oportunidad ACEPTADA **sin cliente ni expediente**, y el DNI, email e IBAN tecleados, perdidos. Ahora el insert va como en cualquier alta (`routes/clientes.js`) y, si no devuelve fila, responde 500 **antes** de marcar ACEPTADA, para que el cliente reintente con sus datos aún en la página. Ver "Al aceptar, el cliente nuevo se crea sin id".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
 
 - `docs/conocimiento/oportunidades/al-aceptar-el-cliente-confirma-sus-emisores-placas-y-aires.md` — Al ACEPTAR, el cliente confirma sus EMISORES, PLACAS y AIRES (2026-09-29) · 13,0 KB
+- `docs/conocimiento/oportunidades/al-aceptar-el-cliente-nuevo-se-crea-sin-id.md` — Al aceptar, el cliente nuevo se crea sin id (2026-12-01) · 1,8 KB
 - `docs/conocimiento/oportunidades/alta-de-oportunidad-desde-whatsapp-skill-alta-oportunidad.md` — Alta de OPORTUNIDAD desde WhatsApp — skill `alta-oportunidad` (2026-10-01) · 21,3 KB
 - `docs/conocimiento/oportunidades/bono-por-debajo-de-3000-se-hace-el-cee-al-dar-de-alta.md` — Bono por debajo de 3.000 € al dar de alta: se hace el CEE con CE3X y su XML va a la oportunidad (2026-10-23) · 3,1 KB
 - `docs/conocimiento/oportunidades/el-alta-del-partner-con-la-foto-de-la-placa.md` — El alta del PARTNER: la caldera desde la FOTO de su placa, y la oportunidad simplificada (2026-11-16) · 29,6 KB
@@ -97,6 +100,10 @@ paths:
 vale mientras no ha contestado, y se dice de dónde sale.**
   - **REGLA — el bono social NO viaja al certificador.**
   - **REGLA — solo se marca vulnerable lo que lo es sin duda; lo dudoso se enseña, no se adivina.**
+- `docs/conocimiento/oportunidades/al-aceptar-el-cliente-nuevo-se-crea-sin-id.md`
+  - **REGLA — el cliente nuevo se inserta sin `id_cliente`: lo pone la BD, como en cualquier otra alta
+(`routes/clientes.js`, `ceeOfertaService.js`).**
+  - **REGLA — si el alta del cliente falla, la aceptación se PARA antes de marcar ACEPTADA**
 - `docs/conocimiento/oportunidades/alta-de-oportunidad-desde-whatsapp-skill-alta-oportunidad.md`
   - **REGLA — el alta sale por las MISMAS funciones que el formulario.**
   - **REGLA — la conversación se LEE en el servidor, y solo se lee.**

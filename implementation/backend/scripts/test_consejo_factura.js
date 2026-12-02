@@ -191,6 +191,15 @@ prueba('facturas aportadas: registradas + subidas por el enlace, sin contar dos 
     assert.strictEqual(cf.facturasAportadas({ facturas: [{ drive_id: 'a' }] }, { DOC_FACTURAS: [{ driveId: 'a' }, { driveId: 'b' }] }), 2);
 });
 
+prueba('una factura ENTERA fuera del CAE (computa_cae: false) no cuenta como aportada (26RES060_314)', () => {
+    const doc = { facturas: [{ drive_id: 'elec', computa_cae: false }] };
+    assert.strictEqual(cf.facturasAportadas(doc, { DOC_FACTURAS: [{ driveId: 'elec' }] }), 0, 'ni registrada ni en el apartado');
+    assert.strictEqual(cf.facturasAportadas({ facturas: [...doc.facturas, { drive_id: 'inst' }] }, { DOC_FACTURAS: [{ driveId: 'elec' }, { driveId: 'inst' }] }), 1);
+    assert.strictEqual(cf.facturasAportadas(doc, { DOC_FACTURAS: [{ driveId: 'otra' }] }), 1, 'una subida sin link no se descarta por error');
+    assert.strictEqual(cf.facturasAportadas({ facturas: [{ drive_id: 'mixta', desglose: [{ computa: false, importe: 10 }] }] }, {}), 1, 'una mixta sí cuenta');
+    assert.strictEqual(cf.decidirConsejoFactura({ faltaFactura: cf.facturasAportadas(doc, {}) === 0 }).mandar, true);
+});
+
 prueba('INTERACUMULADOR calentado por la bomba: dentro de la actuación, «calefacción y ACS» y su línea (26RES060_283)', () => {
     const c = cf.construirConsejoFactura({ exp: expSustitucion({
         cambio_acs: true, misma_aerotermia_acs: false,

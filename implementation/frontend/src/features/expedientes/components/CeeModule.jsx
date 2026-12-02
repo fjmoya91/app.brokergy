@@ -20,6 +20,7 @@ import { useBotonCe3x } from '../../cee-ia/useBotonCe3x';
 import { esAgenteIa } from '../../../utils/agenteIa';
 import { Ce3xAyudasModal } from './Ce3xAyudasModal';
 import { BorradorCeeModal } from './BorradorCeeModal';
+import { RegistroCcaaModal } from './RegistroCcaaModal';
 import { SendActionOverlay } from '../../../components/SendActionOverlay';
 import { createPortal } from 'react-dom';
 import { telefonoDe, emailDe } from '../../../utils/contactoPrescriptor';
@@ -217,6 +218,19 @@ export function CeeModule({ expediente, instalacionViva = null, onSave, onLiveUp
     const unaFase = !secciones.includes('final');
     // Caja de herramientas del certificador (textos fijos de CE3X).
     const [ayudasCe3x, setAyudasCe3x] = useState(false);
+    const [registroCcaa, setRegistroCcaa] = useState(false);
+    // ¿La comunidad de la INSTALACIÓN pide papeles del propietario para registrar
+    // el CEE? (regla 255). Solo para enseñar el botón: quién, qué y a quién lo
+    // decide el backend (`utils/registroCeeCcaa.js`), que lo vuelve a mirar.
+    const pideRegistroCcaa = (() => {
+        const inst = expediente?.instalacion || {};
+        const cli = expediente?.clientes || {};
+        const misma = !(inst.misma_direccion === false || String(inst.misma_direccion ?? '').toUpperCase() === 'NO');
+        const cp = String((misma && cli.codigo_postal) || inst.codigo_postal || '').trim();
+        const prov = String((misma && cli.provincia) || inst.provincia || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+        if (/^\d{5}$/.test(cp)) return ['03', '12', '46', '04', '11', '14', '18', '21', '23', '29', '41'].includes(cp.slice(0, 2));
+        return /ALICANTE|ALACANT|CASTELL|VALENCIA|ALMERIA|CADIZ|CORDOBA|GRANADA|HUELVA|JAEN|MALAGA|SEVILLA/.test(prov);
+    })();
     // El borrador para presentar el CEE en el Registro, abierto DIRECTAMENTE desde
     // la barra del módulo (también se llega desde Ayudas CE3X).
     const [presentarCee, setPresentarCee] = useState(false);
@@ -1770,6 +1784,19 @@ export function CeeModule({ expediente, instalacionViva = null, onSave, onLiveUp
                         <span>🧰</span>
                         <span>Ayudas CE3X</span>
                     </button>
+                    {/* Valencia y Andalucía piden papeles del PROPIETARIO para
+                        registrar el CEE (regla 255): el enlace de firma con el móvil. */}
+                    {isStaff && apiBase === '/api/expedientes' && pideRegistroCcaa && (
+                        <button
+                            type="button"
+                            onClick={() => setRegistroCcaa(true)}
+                            title="Enviar el enlace para que el propietario firme los papeles del registro del CEE"
+                            className="flex items-center gap-2 px-3 py-2 rounded-xl border border-white/[0.06] bg-white/[0.03] text-[9px] font-black uppercase tracking-widest text-white/40 hover:text-brand hover:border-brand/40 transition-colors max-md:w-full max-md:justify-center max-md:py-3.5 max-md:text-[10px]"
+                        >
+                            <span>✍</span>
+                            <span>Firmas registro CEE</span>
+                        </button>
+                    )}
                     {/* De la referencia catastral al .cex con la envolvente ya
                         puesta. Va en ventana porque dentro hay planos: en la
                         columna del modulo no se distingue una pared de otra. */}
@@ -1867,6 +1894,7 @@ export function CeeModule({ expediente, instalacionViva = null, onSave, onLiveUp
                 popup necesita el expediente con su instalación VIVA (`instalacionViva`):
                 el autoguardado del detalle se confirma un render más tarde, y copiar
                 al CE3X un SCOP desfasado es justo lo que esto viene a evitar. */}
+            <RegistroCcaaModal isOpen={registroCcaa} onClose={() => setRegistroCcaa(false)} expediente={expediente} />
             <Ce3xAyudasModal
                 isOpen={ayudasCe3x}
                 onClose={() => setAyudasCe3x(false)}

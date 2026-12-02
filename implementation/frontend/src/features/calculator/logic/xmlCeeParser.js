@@ -369,6 +369,18 @@ export function parseCeeXml(xmlString) {
 }
 
 /**
+ * La superficie de un CEE v3.0 sobre la que van sus kWh/m²: `<AreaRef>`
+ * («Superficie para el cálculo de indicadores»). La útil del RD 390/2021
+ * (`<SuperficieUtil>`) es administrativa: casi siempre coincide, pero en
+ * 26RES060_289 era 235,32 frente a 106,78 y, multiplicada por la demanda,
+ * daba más del doble de ahorro (2026-11-16). Sin `<AreaRef>`, la útil.
+ */
+function superficieCalculoV30(x) {
+    const ok = (v) => (v !== null && v !== undefined && v > 0 && v < 99999 ? v : null);
+    return ok(x?.superficieCalculo) ?? ok(x?.superficieUtil);
+}
+
+/**
  * `parseCeeXml` para el esquema v3.0 (CE3X 3.1): el MISMO objeto, con las mismas
  * claves y en el mismo orden. De dónde sale cada dato:
  *
@@ -377,7 +389,8 @@ export function parseCeeXml(xmlString) {
  *                                   en 462 de 462; el v3.0 no lo escribe)
  *   emisiones por servicio          <Indicadores><Emisiones><Cal|Acs|Ref>
  *   emisiones por vector (m² y año) <Tablas><DesgloseEmisiones>
- *   superficieHabitable             <DatosEdificio><SuperficieUtil>
+ *   superficieHabitable             <DatosBalance><AreaRef> (la de los kWh/m²);
+ *                                   sin ella, <DatosEdificio><SuperficieUtil>
  *   tipoEdificio                    <Escala> + <Alcance>, con el nombre del v2.0
  *   identificacion.nombre           <DatosEdificio><Descripcion>
  *   fechaFirma                      <DatosCertificado><FechaCalificacion>
@@ -411,7 +424,7 @@ function parseCeeXmlV30(xmlString) {
     const acs = delServicio('ACS');
     const ref = delServicio('REF');
 
-    const sup = x.superficieUtil;
+    const sup = superficieCalculoV30(x);
     const litros = x.demandaDiariaAcs;
 
     const result = {
@@ -861,7 +874,7 @@ export function leerConsumoElectricoDeTexto(xmlString) {
         const e = (x.vectores || []).find((v) => /^ELECTRICIDAD/i.test(String(v.nombre || '')));
         // <AreaRef> es la superficie de CÁLCULO (la de los kWh/m²); la útil de la
         // RD 390/2021 puede ser otra (manual de la 3.2, 6.2 y 6.3).
-        const superficie = num(etiqueta(xmlString, 'AreaRef')) || x.superficieUtil || null;
+        const superficie = superficieCalculoV30(x);
         if (!superficie) return null;
         return { cal: e?.cal || 0, ref: e?.ref || 0, acs: e?.acs || 0, ilu: e?.ilu || 0,
                  superficie, zona, version: '3.0' };
@@ -918,7 +931,7 @@ export function leerConsumoDeMedidaDeTexto(xmlString, nombre = null, servicios =
     const ind = (elegido.match(/<Indicadores>([\s\S]*?)<\/Indicadores>/i) || [])[1] || '';
     const ef = (ind.match(/<EnergiaFinal>([\s\S]*?)<\/EnergiaFinal>/i) || [])[1];
     if (!ef) return null;
-    const superficie = num(etiqueta(xmlString, 'AreaRef')) || leerXmlCeeV30(xmlString).superficieUtil || null;
+    const superficie = superficieCalculoV30(leerXmlCeeV30(xmlString));
     if (!superficie) return null;
     const de = (k, tag) => (servicios.includes(k) ? num(etiqueta(ef, tag)) || 0 : 0);
     return {
@@ -949,7 +962,7 @@ export function leerDatosIrpfDeTexto(xmlString) {
         out.tipoEdificio = x.tipoEdificio;
         out.fechaFirma = x.fechas.calificacion;
         out.refCatastral = x.identificacion.refCatastral;
-        out.superficieHabitable = x.superficieUtil !== null && x.superficieUtil > 0 ? x.superficieUtil : null;
+        out.superficieHabitable = superficieCalculoV30(x);
         return out;
     }
 
@@ -1006,7 +1019,7 @@ export function parseEpnrFromXml(xmlString) {
     try {
         if (esXmlCeeV30(xmlString)) {
             const x = leerXmlCeeV30(xmlString);
-            const sup = x.superficieUtil;
+            const sup = superficieCalculoV30(x);
             return {
                 epnrConsumo: x.epnr.tot !== null && x.epnr.tot > 0 ? x.epnr.tot : null,
                 epnrLetra: x.calificacion.epnr,

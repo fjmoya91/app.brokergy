@@ -45,3 +45,5 @@ en la lista del popup para marcarlos a mano.
 **REGLA — mientras la obra no esté terminada, lo del DESPUÉS no se preselecciona.**
 El botón dice cuántas va a pedir, y ese número tiene que ser el de verdad: si
 contara 9 y la lista viniera con 4 marcadas, sería una promesa falsa.
+
+> **Desde el 02/12/2026 (regla 256):** si el CEE inicial lo aportó el cliente y la propuesta se calculó con él, ese es el CEE del expediente: no se encarga otro y no se piden fachada, patios, vídeo ni planos, sino el registro, el .xml y la etiqueta del inicial y del final. Ver [con el CEE del cliente no se piden las fotos para el CEE](docs/conocimiento/documentacion-fotos/con-el-cee-del-cliente-no-se-piden-fotos-para-el-cee.md).

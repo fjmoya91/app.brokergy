@@ -22,6 +22,12 @@
  * "3 incidencia(s) registrada(s)" y en el panel no había ninguna.
  */
 const CLAVES_PROTEGIDAS = [
+    // Los papeles del propietario para registrar el CEE en su comunidad (regla 255):
+    // solo los escribe services/registroCeeCcaa.js.
+    'registro_ccaa',
+    // Las firmas a mano guardadas en PNG para reutilizarlas (regla 258): solo las
+    // escribe services/firmasGuardadas.js.
+    'firmas_guardadas',
     'cifo_extra_annexes',
     'cifo_annex_prefs',
     'anexo_comentarios',

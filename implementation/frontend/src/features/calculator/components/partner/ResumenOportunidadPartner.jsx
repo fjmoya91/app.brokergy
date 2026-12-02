@@ -5,7 +5,7 @@ import { CSS_OPORTUNIDAD_PARTNER } from './estiloOportunidadPartner';
 import { RequisitosFmModal } from './RequisitosFmModal';
 import { ofrecerRevision } from '../../logic/revisionPartner';
 import { SolicitarRevisionModal } from './SolicitarRevisionModal';
-import { cifraPrincipal, plazoFm } from '../../logic/cifraPrincipal';
+import { plazoFm } from '../../logic/fmPropuesta';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La OPORTUNIDAD vista por el PARTNER (Fran, 16/11/2026: rediseño de Claude Design
@@ -26,10 +26,10 @@ import { cifraPrincipal, plazoFm } from '../../logic/cifraPrincipal';
 // con el precio FM al cliente (ya no se le quita, financialScrub). Ni MWh ni
 // `via_fm`. La comisión NO va aquí: sus claves son margen y no le llegan.
 //
-// 01/12/2026 (Fran, rediseño validado en Claude Design): «Tu cliente recibe». Con
-// la vía FM elegida (la cifra principal, logic/cifraPrincipal.js) el bono es el de
-// la FM, con sus fechas en una franja negra, y al lado «Si al final no cumple», la
-// vigente; nunca sumadas. Bajo las cuentas, que el bono tributa en el IRPF de su
+// 01/12/2026 (Fran, rediseño validado en Claude Design): «Tu cliente recibe». La
+// cifra es la VIGENTE, como en el PDF que descarga el partner (la hoja del FM solo
+// la genera el equipo, `fcVisible` de ProposalModal), y la FM va al lado, «en lugar
+// de», nunca sumada. Bajo las cuentas, que el bono tributa en el IRPF de su
 // cliente (no se descuenta). A la derecha, «En la propuesta»: el coste de la obra y,
 // si el titular no es particular, los precios con o sin IVA. El DISTRIBUIDOR elige
 // en la cabecera el instalador de la obra (`instalador_asociado_id`).
@@ -122,7 +122,6 @@ const ICO_FALTA = <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" /><pat
 const ICO_LUPA = <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>;
 const ICO_RELOJ = <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>;
 const ICO_FLECHA = <><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>;
-const ICO_CALENDARIO = <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>;
 
 const NOTA_IRPF_BONO = 'El bono tributa en el IRPF de tu cliente como ganancia patrimonial (no se descuenta aquí).';
 
@@ -150,10 +149,7 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
     // Con reforma, la opción que imprime la propuesta (regla 25): solo reforma, o las dos.
     const dual = !!(inputs.isReforma && result?.financialsRes080);
     const soloReforma = dual && inputs.comparativaReforma === false;
-    // Con la vía FM elegida, la cifra principal es la de la FM (la misma que la propuesta).
-    const principalFm = !!result && cifraPrincipal(result, inputs) === 'fm';
-    const vigente = (soloReforma ? result.financialsRes080 : result?.financials) || {};
-    const f = principalFm ? result.financialsRes060FC : vigente;
+    const f = (soloReforma ? result.financialsRes080 : result?.financials) || {};
     const plazo = plazoFm(inputs);
     const particular = !inputs.titularType || inputs.titularType === 'particular';
     const irpfSinDescontar = particular && String(inputs.sector || '').toLowerCase() !== 'terciario' && !(Number(f.irpfCaeAmount) > 0) && Number(f.caeBonus) > 0;
@@ -170,7 +166,7 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
     const fc = result?.res060fc || null;
     const fmEur = Math.round(Number(result?.financialsRes060FC?.caeBonus) || 0);
     const bloquea = fc?.elegible === false ? ((fc.avisos || []).find(a => a.tono === 'bloquea')?.texto || 'Esta obra no cumple los requisitos.') : null;
-    const conFm = !principalFm && !!fc && !inputs.isReforma && fmEur > Math.round(bono);
+    const conFm = !!fc && !inputs.isReforma && fmEur > Math.round(bono);
     const ratio = bono > 0 && fmEur > 0 ? fmEur / bono : 0;
     const ratioTexto = ratio >= 1.15 ? `×${num(ratio, 1)}` : null;
 
@@ -219,9 +215,8 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
     // La tarjeta de AL LADO del bono: la vía FM, la opción 2 de la reforma o, si no
     // hay ninguna, las cuentas del cliente (así el bono nunca se queda solo en una fila).
     const ladoFm = conFm;
-    const ladoVigente = principalFm;
-    const ladoOpcion2 = !ladoFm && !ladoVigente && !!segunda;
-    const ladoCuentas = !ladoFm && !ladoVigente && !ladoOpcion2 && !!cuentas;
+    const ladoOpcion2 = !ladoFm && !!segunda;
+    const ladoCuentas = !ladoFm && !ladoOpcion2 && !!cuentas;
 
     // ── «En la propuesta»: el coste de la obra y, sin ser particular, el IVA ──
     const cambiar = (fn) => onInputChange && onInputChange(fn);
@@ -288,18 +283,13 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                 <div className="po-grid">
                     <div className="po-col">
                         {/* ── Arriba, DOS tarjetas en paralelo: el bono y lo que va a su lado ── */}
-                        <div className={`po-par${ladoFm || ladoVigente || ladoOpcion2 || ladoCuentas ? '' : ' solo'}`}>
+                        <div className={`po-par${ladoFm || ladoOpcion2 || ladoCuentas ? '' : ' solo'}`}>
                             <div className="po-card po-bono">
                                 <p className="po-eti">{dual ? (soloReforma ? 'Bono CAE · con reforma' : 'Opción 1 · solo aerotermia') : 'Tu cliente recibe'}</p>
                                 <p className="po-cifra">{eur(bono)}</p>
                                 <p className="po-cifra-sub">
-                                    {principalFm
-                                        ? 'Por factor multiplicador · estimado'
-                                        : <>{conCee ? 'Con el CEE de la vivienda · ' : conFm ? 'Vía vigente · ' : ''}Se cobra al justificar la obra</>}
+                                    {conCee ? 'Con el CEE de la vivienda · ' : conFm ? 'Vía vigente · ' : ''}Se cobra al justificar la obra
                                 </p>
-                                {principalFm && (
-                                    <p className="po-fechas"><Ico d={ICO_CALENDARIO} size={18} /><span><b>Se solicita del {plazo.desde} al {plazo.hasta}</b>, por orden de presentación y con cupo.</span></p>
-                                )}
                                 {conCee && revision?.resuelta_at && (
                                     <p className="po-revisada"><Ico d={ICO_OK} size={14} />Revisado con el certificado · antes, {eur(revision.bono_antes)} estimado</p>
                                 )}
@@ -364,17 +354,6 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                                 </div>
                             )}
 
-                            {ladoVigente && (
-                                <div className="po-fm po-vig">
-                                    <p className="po-fm-eti">Si al final no cumple</p>
-                                    <p className="po-fm-cifra">{eur(vigente.caeBonus)}</p>
-                                    <p className="po-fm-enlugar">por la vía de siempre</p>
-                                    <p className="t">Si falla algún requisito, el expediente va por la vía vigente. No se suman: es una cifra u otra.</p>
-                                    <div className="po-fm-pie">
-                                        <button type="button" className="po-btn2" onClick={() => setVerFm(true)}>Ver los requisitos</button>
-                                    </div>
-                                </div>
-                            )}
 
                             {ladoOpcion2 && (
                                 <div className="po-card po-bono">

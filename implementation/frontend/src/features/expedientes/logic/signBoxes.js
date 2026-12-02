@@ -177,6 +177,22 @@ export function cajaFirmaFmPt(page = 1) {
 export const PAGINAS_ANEXO_A = 2;
 
 /**
+ * Dónde firma el PROPIETARIO los papeles del registro del CEE en su comunidad
+ * (regla 255), en pt. Medidos sobre las plantillas de
+ * `backend/assets/registro-cee/`: la delegación, en el hueco del campo de firma
+ * digital que se retira (`Firma18`); el acta, encima de «PROPIETARIO/PROMOTOR»
+ * (la columna de al lado lleva impresa la del técnico, `CAJA_TECNICO_ACTA` del
+ * backend); el Anexo II de la Junta, en la hoja 2, entre «LA PERSONA SOLICITANTE»
+ * y el «Fdo.». Si un organismo cambia su modelo, se mide otra vez aquí y en
+ * `utils/registroCeeCcaa.js`.
+ */
+export const CAJAS_REGISTRO_CCAA = {
+    delegacion: { page: 1, llx: 82, lly: 130, urx: 241, ury: 228 },
+    acta: { page: 1, llx: 82, lly: 74, urx: 282, ury: 160 },
+    anexo_ii: { page: 2, llx: 213, lly: 188, urx: 451, ury: 234 },
+};
+
+/**
  * La caja del Anexo I. El impreso OFICIAL tiene 4 páginas y firma en la última; la
  * maqueta anterior tiene 3. El ANEXO A de la vía FM (que lo sustituye en los
  * 26RES060FM_N / 26RES093FM_N) tiene 2 y firma en la segunda: viaja por el MISMO

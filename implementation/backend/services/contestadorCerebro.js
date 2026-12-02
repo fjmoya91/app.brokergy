@@ -884,6 +884,39 @@ function pareceRepetido(mensaje, dichos = []) {
     });
 }
 
+/**
+ * Las FRASES que ya le dijimos hace un rato, fuera (01/12/2026, Juan, 27/11 15:31 y 16:06: «la obra no se
+ * puede facturar hasta que el certificado inicial esté registrado» dos veces en 35 min, con otras palabras
+ * alrededor, y `pareceRepetido`, que mira el mensaje entero, no lo cogía). Una frase se va si TODAS sus
+ * palabras de 4 letras o más (al menos 5) ya estaban en UNA frase nuestra de esas horas. Pura.
+ * @returns {{ mensaje: string, quitadas: string[] }}
+ */
+function sinFrasesRepetidas(mensaje, dichos = []) {
+    const t = String(mensaje || '');
+    if (!(dichos || []).length) return { mensaje: t, quitadas: [] };
+    const pal = (s) => new Set(sinTildes(s).replace(/https?:\/\/\S+/g, ' ').split(/[^a-z0-9ñ]+/).filter(w => w.length >= 4));
+    const antes = dichos.flatMap(d => String(d).split(/(?<=[.!?])\s+|\n+/)).map(pal).filter(s => s.size >= 3);
+    const quitadas = [];
+    const parrafos = t.split(/\n{2,}/).map((p) => {
+        // Frases con su separador detrás: lo que queda se junta con el MISMO separador (una lista no se aplana).
+        const trozos = p.split(/((?<=[.!?])\s+)/);
+        let out = '';
+        for (let i = 0; i < trozos.length; i += 2) {
+            const f = trozos[i], sep = trozos[i + 1] || '';
+            let repetida = false;
+            // Una pregunta o un enlace (URL o marca {ENLACE_*}) se quedan siempre.
+            if (!/[¿?]/.test(f) && !/https?:\/\/|\{ENLACE_[A-Z_]+\}/.test(f)) {
+                const a = pal(f);
+                repetida = a.size >= 5 && antes.some(b => [...a].every(w => b.has(w)));
+            }
+            if (repetida) quitadas.push(f.trim());
+            else out += f + sep;
+        }
+        return out.trim();
+    }).filter(Boolean);
+    return quitadas.length ? { mensaje: parrafos.join('\n\n'), quitadas } : { mensaje: t, quitadas };
+}
+
 function ajustarRespuesta(r, llegado, extra = {}) {
     const audio = extra.audioSinOir;
     // Con una nota de voz que no se ha podido oír, el acuse no habla de ella.
@@ -932,6 +965,20 @@ function ajustarRespuesta(r, llegado, extra = {}) {
             return { ...r, accion: 'CALLAR', mensaje: '', motivo: `lo que iba a decirle ya se lo dijimos hace un rato${r.motivo ? ` (${r.motivo})` : ''}`, ajustes: [...ajustes, 'ya_dicho'] };
         }
         if (d.quitados) { mensaje = d.mensaje; ajustes.push('ya_dicho'); }
+        // Las frases que ya le dijimos, una a una (salvo que pregunte justo por lo pendiente).
+        if (!preguntaPorLoPendiente(extra.suyos)) {
+            const f = sinFrasesRepetidas(mensaje, extra.dichos);
+            if (f.quitadas.length) {
+                const queda = sinTildes(f.mensaje).split(/[^a-z0-9ñ]+/).filter(w => w.length >= 4).length;
+                if (queda < 5) {
+                    // No queda nada nuevo que decirle: lo ve Fran, con lo que iba a decir.
+                    return { ...r, accion: 'ESCALAR', mensaje: '', acuse: '', borrador: mensaje, por: 'SIN_DATOS', aviso: '',
+                        motivo: `iba a repetirle lo que le dijimos hace un rato${r.motivo ? ` (${r.motivo})` : ''}`, ajustes: [...ajustes, 'repetido'] };
+                }
+                mensaje = f.mensaje;
+                ajustes.push('frase_repetida');
+            }
+        }
         // Casi lo mismo que hace un rato: no se le manda dos veces (Alejandro, dos «te pasamos la propuesta» el mismo día).
         if (pareceRepetido(mensaje, extra.dichos) && !preguntaPorLoPendiente(extra.suyos)) {
             return { ...r, accion: 'ESCALAR', mensaje: '', acuse: '', borrador: mensaje, por: 'SIN_DATOS', aviso: '',
@@ -1316,5 +1363,5 @@ module.exports = {
     saludoDeLaHora, sinColetillaOtraObra, decisionTrasInvestigar, soloDeFran, POR_FRAN,
     sinSaludoInicial, sinNoFaltaNada, quedaAlgoPorMirar, ajustarRespuesta, sinYo, sinLoReviso, loQueNoLleva, sinLoQueNoLleva,
     sinFrasesVacias, sinLoYaDicho, preguntaPorLoPendiente, fmSinAcs, bloqueFmSinAcs, loQueNoSaleSolo,
-    sinTardanza, saludoSeguro, sinNegritas, pareceRepetido, quitarFrases,
+    sinTardanza, saludoSeguro, sinNegritas, pareceRepetido, sinFrasesRepetidas, quitarFrases,
 };

@@ -2,8 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import { useModal } from '../../../../context/ModalContext';
 import { CSS_OPORTUNIDAD_EQUIPO } from './estiloOportunidadEquipo';
-import { cifraPrincipal, plazoFm } from '../../logic/cifraPrincipal';
-import { fmPropuesta } from '../../logic/fmPropuesta';
+import { fmPropuesta, fmEsPrincipal, principalFmPropuesta, plazoFm } from '../../logic/fmPropuesta';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La OPORTUNIDAD vista por el EQUIPO (ADMIN y TRABAJADOR), arriba de la
@@ -16,7 +15,9 @@ import { fmPropuesta } from '../../logic/fmPropuesta';
 //   · «Qué ve el cliente en la propuesta»: los interruptores del PDF por grupos, con
 //     una línea de qué hace cada uno, y «La portada dirá: …» en vivo.
 //   · El margen, PLEGADO (solo ADMIN).
-//   · Las dos vías y «Al aceptar, se tramita por».
+//   · Las dos vías; la CIFRA PRINCIPAL (Auto · Vigente · FM → `inputs.via_principal`,
+//     lo que lee `fmEsPrincipal`, regla 252) y «Al aceptar, se tramita por», que es
+//     otra cosa (`ruta_fm`, regla 200): si no coinciden, aviso en ámbar.
 //
 // Los interruptores escriben los MISMOS `inputs` que «Datos económicos» (siguen
 // también allí): solo estado de la pantalla, se guardan con «Guardar». La única
@@ -68,12 +69,17 @@ export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, isAdmin
     const dual = cierto(inputs.isReforma) && !!result.financialsRes080;
     const soloReforma = dual && inputs.comparativaReforma === false;
 
-    // ── La cifra que MANDA en la propuesta (logic/cifraPrincipal.js) ──
-    const principalFm = cifraPrincipal(result, inputs) === 'fm';
+    // ── La cifra que MANDA en la propuesta: la misma regla que el PDF (`fmEsPrincipal`,
+    //    regla 252), con «Factor M.» encendido; la de la opción que se enseña aquí. ──
     const vig = soloReforma ? result.financialsRes080 : result.financials;
     const fmFin = soloReforma ? result.financialsRes080FM : result.financialsRes060FC;
-    const f = principalFm ? result.financialsRes060FC : vig;
+    const principalFm = !!fmFin && principalFmPropuesta(result, inputs)?.clave === (soloReforma ? 'reforma' : 'aero');
+    const f = principalFm ? fmFin : vig;
     const fmEst = fmPropuesta(result, inputs);
+    // Lo que decidiría sola, sin forzar: se dice junto a «Automática».
+    const autoFm = !!fmEsPrincipal(fmEst, { ...inputs, via_principal: '' });
+    const forzada = String(inputs.via_principal || '').toLowerCase();
+    const modoPrincipal = forzada === 'fm' || forzada === 'vigente' ? forzada : 'auto';
     const fmOp = fmEst.opciones.find((o) => o.clave === (soloReforma ? 'reforma' : 'aero')) || null;
     const conFm = !!fmOp && !!fmFin;
     const fc = (soloReforma ? result.res080fm : result.res060fc) || null;
@@ -138,10 +144,10 @@ export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, isAdmin
 
     // «La portada dirá: …», con lo que de verdad va a imprimir.
     const partes = [principalFm
-        ? `Bono ${eur(f.caeBonus)} por la vía FM (estimado), del ${plazo.desde} al ${plazo.hasta}`
+        ? `Bono ${eur(f.caeBonus)} por la vía FM (estimado), se pide desde el ${plazo.desde}`
         : `Bono ${eur(f.caeBonus)} (estimado)`];
     if (cierto(inputs.mostrarPrecioCae)) partes.push(`${num(f.savingsMwh)} MWh a ${num(f.finalPriceClient, 0)} €/MWh`);
-    if (principalFm) partes.push(`en el recuadro: ${eur(vig.caeBonus)} si no cumple la FM`);
+    if (principalFm) partes.push(`en pequeño: ${eur(vig.caeBonus)} por la vía actual, si la FM no se concede`);
     else if (otraFm && fmEnPropuesta) partes.push(`en pequeño: hasta ${eur(otraFm)} por la FM, con la hoja 2`);
     partes.push(cierto(inputs.hideBudget) ? 'sin coste de obra' : 'con coste de obra');
     if (particular && !terciario) partes.push(cierto(inputs.aplicarIrpfCae) ? 'IRPF del bono descontado' : 'aviso de que el bono tributa en el IRPF (nota 2)');
@@ -293,14 +299,45 @@ export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, isAdmin
 
                     {conFm && !bloqueaFm && (
                         <section className="oe-card oe-tram">
-                            <span className="oe-tram-t">Al aceptar, se tramita por</span>
-                            <div className="oe-seg" role="group" aria-label="Vía de tramitación">
-                                <span className={rutaFm ? '' : 'on'}>Vigente</span>
-                                <span className={rutaFm ? 'on' : ''}>Factor multiplicador</span>
+                            <div className="oe-tram-fila">
+                                <span className="oe-tram-t" id="oe-principal-t">Cifra principal de la propuesta</span>
+                                <div className="oe-seg" role="radiogroup" aria-labelledby="oe-principal-t">
+                                    {[['auto', `Auto · ${autoFm ? 'FM' : 'vigente'}`], ['vigente', 'Vigente'], ['fm', 'FM']].map(([v, t]) => (
+                                        <button key={v} type="button" role="radio" aria-checked={modoPrincipal === v}
+                                            className={modoPrincipal === v ? 'on' : ''}
+                                            disabled={!fmEnPropuesta}
+                                            onClick={() => set('via_principal', v === 'auto' ? null : v)}>{t}</button>
+                                    ))}
+                                </div>
                             </div>
-                            <p className="oe-nota" style={{ width: '100%' }}>
-                                Sigue a la cifra principal de la propuesta.{onVerVia && <> <button type="button" className="oe-link" onClick={onVerVia}>Cambiarla</button></>}
+                            <p className="oe-nota">
+                                {!fmEnPropuesta
+                                    ? 'Con la vía FM fuera de la propuesta, la principal es la vigente.'
+                                    : modoPrincipal !== 'auto'
+                                        ? 'Elegida a mano para esta oportunidad; se guarda con «Guardar».'
+                                        : autoFm
+                                            ? 'Sale la FM: con lo aportado, la obra cumple su ficha.'
+                                            : `Sale la vigente${fmOp.sinAcs ? ': falta el ACS por la aerotermia' : fmOp.estimada ? ': la cifra FM aún es estimada' : fmOp.vulnerable ? ': falta acreditar el consumidor vulnerable' : ''}.`}
                             </p>
+                            <div className="oe-tram-fila oe-tram-sep">
+                                <span className="oe-tram-t">Al aceptar, se tramita por</span>
+                                <div className="oe-seg" aria-label="Vía de tramitación">
+                                    <span className={rutaFm ? '' : 'on'}>Vigente</span>
+                                    <span className={rutaFm ? 'on' : ''}>Factor multiplicador</span>
+                                </div>
+                            </div>
+                            {rutaFm !== principalFm ? (
+                                <p className="oe-aviso">
+                                    {principalFm
+                                        ? 'La propuesta da la cifra FM, pero al aceptar se tramitaría por la vigente.'
+                                        : 'Se tramitaría por la FM, pero la propuesta da como principal la vigente.'}
+                                    {onVerVia && <> <button type="button" className="oe-link" onClick={onVerVia}>Cambiar la vía</button></>}
+                                </p>
+                            ) : (
+                                <p className="oe-nota">
+                                    Coincide con la cifra principal.{onVerVia && <> <button type="button" className="oe-link" onClick={onVerVia}>Cambiarla</button></>}
+                                </p>
+                            )}
                         </section>
                     )}
                 </aside>

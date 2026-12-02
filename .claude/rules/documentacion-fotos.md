@@ -29,10 +29,13 @@ paths:
 
 162. **Sin la foto de la caldera INSTALADA EN SU SALA y la de su PLACA legible, no hay CEE inicial ni expediente** (2026-10-23, Fran, «muy importante»). Dos fotos imprescindibles de la caldera que se sustituye o se hibrida: `FOTO_CALDERA_ANTES`, la caldera montada en su sala, **clara y no demasiado cerca**, que se vea ENTERA y su EMPLAZAMIENTO (el cuarto, tuberías, salida de humos; un primer plano del frontal no vale), y `FOTO_PLACA_CALDERA_ANTES`, la placa de características que se LEA (marca, modelo, potencia; la etiqueta con solo el código de artículo, el esquema de la tapa o una placa borrosa no valen). Sin las dos **no se genera el CEE inicial ni se encarga a un técnico**, y el expediente no avanza: el agente de la aceptación (158) las pide antes que nada, `justificar`/`rellenar` no dan la caldera por buena y `auditar-expediente` lo marca ERROR. En el ALTA la simulación se hace igual, pero el informe dice que faltan y se prepara el WhatsApp que las pide (en borrador); el CEE por bono bajo (161) **sí se hace** como borrador para la simulación (Fran, 23/10/2026, OP335/OP336), pero el que se FIRMA espera a tenerlas. Se MIRA cada foto: que haya un fichero en el apartado no basta. No aplica sin calefacción ni a un equipo que no se retira. Ver "Sin la foto de la caldera EN SU SALA y la de su PLACA".
 
+256. **Con el CEE inicial que APORTÓ el cliente (y con el que se calculó la propuesta) no se le piden fachada, patios, vídeo ni planos: se le pide el REGISTRO, el .XML y la ETIQUETA del inicial y del final** (2026-12-02, Fran, 26RES060_328: «las fotos y los vídeos van asociadas a que nosotros hagamos el certificado. Ya lo tenemos»). Lo decide `ceeAportadoDe` de [utils/ceeAportado.js](implementation/backend/utils/ceeAportado.js), espejo de `ceeAportadoUsado` (regla 254): manda la casilla «CEE del cliente válido» de la oportunidad (`inputs.cee_aportado_valido`, solo staff; al guardar una oportunidad con expediente se lleva a él con `sincronizarCeeAportado`); después, un `cee_decision` explícito; si no, cuenta `cee_previo` no propio con demanda no estimada. En el expediente manda `cee.cliente_aporta_cee` (`alcance.cee_aportado`). Al crear el expediente: `cee_decision 'usar_cee_aportado'`, `cliente_aporta_cee` y `cee_inicial` `PTE_REVISION`; el agente de la aceptación no encarga. `buildDocChecklist` quita `CEE_APORTADO_SOBRAN` y deja `DOC_CEE_EXISTENTE` (PDF/.xml/.cex, destino EXPEDIENTE) y `DOC_CEE_POSTERIOR` como OBLIGATORIOS; el acuse (email y WhatsApp) lo dice con `documentacionCeeAportado` de emailService. La caldera, las máquinas, la caldera retirada y las facturas se piden igual. Tras tocarlo: `test_fm_propuesta.mjs` y `aceptacion.js estado <nº>`. Ver "Con el CEE del cliente no se piden las fotos para el CEE".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
 
+- `docs/conocimiento/documentacion-fotos/con-el-cee-del-cliente-no-se-piden-fotos-para-el-cee.md` — Con el CEE del cliente no se piden las fotos para el CEE (2026-12-02) · 5,1 KB
 - `docs/conocimiento/documentacion-fotos/el-anexo-fotografico-de-un-res080-ve-la-envolvente.md` — El Anexo Fotográfico de un RES080 ve la ENVOLVENTE (2026-09-07) · 1,9 KB
 - `docs/conocimiento/documentacion-fotos/el-bloque-del-parte-sin-las-fotos-no-hay-certificado.md` — El bloque del parte: sin las fotos, no hay certificado · 1,7 KB
 - `docs/conocimiento/documentacion-fotos/el-boton-fotos-del-expediente-abre-el-gestor-de-documentacion.md` — El botón «Fotos» del expediente abre el gestor de DOCUMENTACIÓN · 0,9 KB
@@ -56,13 +59,16 @@ paths:
 - `docs/conocimiento/documentacion-fotos/modulo-documentacion-fotografica-superficie-unificada/endpoints.md` — Endpoints · 1,0 KB
 - `docs/conocimiento/documentacion-fotos/modulo-documentacion-fotografica-superficie-unificada/migracion-sql-ya-en-produccion.md` — Migración SQL (ya en producción) · 0,4 KB
 - `docs/conocimiento/documentacion-fotos/modulo-documentacion-fotografica-superficie-unificada/notificacion-de-rechazo.md` — Notificación de rechazo · 0,6 KB
-- `docs/conocimiento/documentacion-fotos/para-el-certificado-o-para-el-expediente-no-es-lo-mismo.md` — Para el CERTIFICADO o para el EXPEDIENTE: no es lo mismo (2026-09-21) · 3,1 KB
+- `docs/conocimiento/documentacion-fotos/para-el-certificado-o-para-el-expediente-no-es-lo-mismo.md` — Para el CERTIFICADO o para el EXPEDIENTE: no es lo mismo (2026-09-21) · 3,5 KB
 - `docs/conocimiento/documentacion-fotos/sin-la-caldera-en-su-sala-y-su-placa-no-hay-cee-ni-expediente.md` — Sin la foto de la caldera EN SU SALA y la de su PLACA, no hay CEE inicial ni expediente (2026-10-23) · 7,4 KB
 
 ## Las «REGLA —» que contienen esos documentos
 
 > Son sus frases en negrita, copiadas tal cual. El porqué y los casos, en el documento.
 
+- `docs/conocimiento/documentacion-fotos/con-el-cee-del-cliente-no-se-piden-fotos-para-el-cee.md`
+  - **REGLA — si el CEE inicial lo aportó el cliente y la propuesta se calculó con él, ese ES el CEE
+inicial del expediente.**
 - `docs/conocimiento/documentacion-fotos/el-anexo-fotografico-de-un-res080-ve-la-envolvente.md`
   - **REGLA — el alcance se resuelve en `syncEnvolventeAndReload`**
 - `docs/conocimiento/documentacion-fotos/el-bloque-del-parte-sin-las-fotos-no-hay-certificado.md`

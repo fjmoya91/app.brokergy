@@ -64,10 +64,15 @@ Sustituye a la insignia oscura del bono que iba fija arriba.
   - las DOS vías una al lado de la otra, la principal en tinta;
   - lo que le falta para la FM;
   - «Nunca se suman»;
-  - «Al aceptar, se tramita por…», solo lectura, con «Cambiarla» hacia «Vía de tramitación».
+  - la CIFRA PRINCIPAL de la propuesta: «Auto · Vigente · FM» (`inputs.via_principal`; «Auto» dice
+    qué saldría y por qué, con la misma `fmEsPrincipal` del PDF, regla 252). Se guarda con «Guardar».
+    Apagada la vía FM en la propuesta, no se puede tocar: la principal es la vigente;
+  - «Al aceptar, se tramita por…», solo lectura, con «Cambiarla» hacia «Vía de tramitación». Es OTRA
+    cosa (`ruta_fm`, regla 200): si no coincide con la cifra principal, aviso ámbar («La propuesta da
+    la cifra FM, pero al aceptar se tramitaría por la vigente»).
 
 El resto de pantallas internas siguen oscuras. Banco: `alta-partner-prueba.html?vista=equipo`
-(`&rol=trabajador`, `&ruta=fm`, `&fm=no|bloquea`, `&irpf=1`), con las cifras de `calculateFinancials`.
+(`&rol=trabajador`, `&ruta=fm`, `&principal=fm|vigente`, `&fm=no|bloquea`, `&irpf=1`), con las cifras de `calculateFinancials`.
 
 **Las páginas de referencia** (copiar de ahí, no reinventar):
 - [RecibidoCobroView.jsx](implementation/frontend/src/features/cobro/views/RecibidoCobroView.jsx):

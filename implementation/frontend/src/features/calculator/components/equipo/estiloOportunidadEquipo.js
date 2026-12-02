@@ -74,11 +74,18 @@ export const CSS_OPORTUNIDAD_EQUIPO = `
 .oe-aviso{margin-top:10px!important;font-size:12.5px;color:#5c4100;background:#fff3d6;border:1px solid #f0d08a;border-radius:12px;padding:8px 10px}
 .oe-req{margin:10px 0 0;padding:0 0 0 18px;font-size:12.5px;color:#33363c;display:flex;flex-direction:column;gap:4px}
 .oe-card>.oe-nota{margin-top:10px!important}
-.oe-tram{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:14px 18px}
+.oe-tram{display:flex;flex-direction:column;gap:8px;padding:16px 18px}
+.oe-tram-fila{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.oe-tram-sep{padding-top:12px;margin-top:4px;border-top:1px solid #ece8e1}
+.oe-tram .oe-nota,.oe-tram .oe-aviso{margin-top:0!important}
 .oe-tram-t{font-size:13px;font-weight:700}
 .oe-seg{display:inline-flex;gap:2px;padding:3px;border-radius:13px;background:#f1efea}
 .oe-seg span{min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:11px;font-size:12.5px;font-weight:700;color:var(--gris)}
-.oe-seg span.on{background:#fff;color:var(--tinta);box-shadow:0 1px 2px rgba(20,17,17,.12)}
+.oe-seg span.on,.oe-seg button.on{background:#fff;color:var(--tinta);box-shadow:0 1px 2px rgba(20,17,17,.12)}
+.oe-seg button{min-height:36px;padding:0 12px;border:0;border-radius:11px;background:transparent;font:inherit;font-size:12.5px;font-weight:700;color:var(--gris);cursor:pointer}
+.oe-seg button:hover:not(.on):not(:disabled){color:var(--tinta)}
+.oe-seg button:disabled{cursor:not-allowed;opacity:.55}
+.oe-seg button:focus-visible{outline:3px solid var(--naranja);outline-offset:1px}
 @media(max-width:600px){.oe-card{padding:16px}.oe-cifra-g{font-size:46px}.oe-vias{grid-template-columns:1fr}
   .oe-cifras{grid-template-columns:1fr 1fr;gap:8px}.oe-k{padding:12px 12px 10px}.oe-k .oe-cifra{font-size:26px}.oe-k .oe-cifra small{font-size:13px}.oe-k .oe-eti{font-size:9.5px;letter-spacing:.1em}.oe-k .oe-sub{font-size:11.5px}}
 `;

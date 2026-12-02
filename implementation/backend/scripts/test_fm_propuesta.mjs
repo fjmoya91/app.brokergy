@@ -154,26 +154,111 @@ ok(notaIrpfBono({ opciones: [{ fin: { isParticular: false, caeBonus: 5000 } }] }
 ok(notaIrpfBono({ opciones: [{ fin: part(5000) }], terciario: true }) === null, 'terciario: sin nota');
 ok(notaIrpfBono({ opciones: [{ fin: part(0) }] }) === null, 'bono 0: sin nota');
 
-// ── La CIFRA PRINCIPAL: FM o vigente (01/12/2026, logic/cifraPrincipal.js) ──
-const cp = await import('../../frontend/src/features/calculator/logic/cifraPrincipal.js');
-const resCp = { financials: { caeBonus: 2015.13, costeFinal: 12984.87 }, financialsRes060FC: { caeBonus: 4748.10, costeFinal: 10251.90 } };
-ok(cp.cifraPrincipal(resCp, {}) === 'vigente', 'sin vía FM elegida: manda la vigente');
-ok(cp.cifraPrincipal(resCp, { ruta_fm: true }) === 'fm', 'vía FM elegida: manda la FM');
-ok(cp.cifraPrincipal(resCp, { ruta_fm: true, isReforma: true }) === 'vigente', 'reforma: no se toca');
-ok(cp.cifraPrincipal({ financials: resCp.financials }, { ruta_fm: true }) === 'vigente', 'sin cifra FM: la vigente');
-const rCp = cp.resultConCifraPrincipal(resCp, { ruta_fm: 'true' });
-ok(rCp.financials.caeBonus === 4748.10 && rCp.financialsVigente.caeBonus === 2015.13, 'la propuesta va con la FM y guarda la vigente aparte (lo sellado es lo impreso)');
-ok(cp.resultConCifraPrincipal(resCp, {}) === resCp, 'sin FM: el mismo result');
-const rec = cp.recuadroFmPrincipal({ fm: rCp.financials, vigente: rCp.financialsVigente, conObra: true, inputs: {} });
-ok(/15 de enero al 31 de diciembre de 2027/.test(rec.titulo), 'recuadro: fechas de la solicitud');
-ok(/vía vigente: 2\.015,13 € de bono y la inversión neta final quedaría en 12\.984,87 €/.test(rec.parrafos[1]) && /No se suman/.test(rec.parrafos[1]), 'recuadro: la vigente aparte, nunca sumada');
-ok(rec.parrafos[1].startsWith(rec.fuerte), 'recuadro: la negrita es el principio del párrafo');
-ok(/28\/02\/2028/.test(cp.lineaFmPrincipal({ fm: 4748, vigente: 2015, inputs: { tipoInmueble: 'bloque' } })), 'comunidades: hasta el 28/02/2028');
-const msgCp = cp.lineaFmPrincipal({ fm: 4748.1, vigente: 2015.13, inputs: {} });
-ok(msgCp === 'Por la vía del factor multiplicador te corresponden unos 4.748 € (estimado). Se solicita del 15/01/2027 al 31/12/2027, por orden de presentación y con cupo. Si al final no se cumple algún requisito, irías por la vía vigente: 2.015 €. No se suman.', 'mensaje con la FM principal: el texto validado');
+// Nota 2 del IRPF (rediseño, 01/12/2026): la fila del bono y la de impuestos la citan.
 const nIrpf = await import('../../frontend/src/features/calculator/logic/notaIrpfBono.js');
 ok(nIrpf.filaBonoIrpf(2) === 'Tributa en su IRPF como ganancia patrimonial · no está descontado (nota 2)', 'fila del bono: cita la nota 2');
 ok(/^19 % en la base/.test(nIrpf.filaImpuestoIrpf({ caeBonus: 3000 }, 2)) && /^19 % y 21 %/.test(nIrpf.filaImpuestoIrpf({ caeBonus: 9000 }, 2)), 'fila de impuestos: 19 % (y 21 % por encima de 6.000 €)');
+
+// «Precio CAE y ahorro» (regla 251, 26RES060_OP381): las dos vías con su ahorro y su €/MWh.
+{
+    const { precioCae } = await import('../../frontend/src/features/calculator/logic/avisoFc.js');
+    const a = precioCae({ savingsMwh: 20.1512, finalPriceClient: 100 });
+    const f = precioCae({ savingsMwh: 47.481, finalPriceClient: 112.5, isParticular: false, includeIVA: true });
+    ok(a.mwh === '20,15 MWh' && a.precio === '100 €/MWh', 'precioCae: MWh a 2 decimales y precio entero');
+    ok(f.precio === '112,50 €/MWh + IVA', 'precioCae: decimales e IVA de empresa');
+    ok(precioCae({ savingsMwh: 0 }) === null, 'precioCae: sin ahorro, nada');
+    const m = lineaFactorCorreccion({ actual: 2015, fc: 5318, precios: { actual: a, fm: f } });
+    ok(/vía actual, un ahorro de \*20,15 MWh\* a \*100 €\/MWh\*; con el factor multiplicador, \*47,48 MWh\*/.test(m), 'mensaje FM con las dos vías en cifras');
+    ok(!/En cifras/.test(lineaFactorCorreccion({ actual: 2015, fc: 5318 })), 'sin precios: el mensaje de siempre');
+}
+
+// La FM como cifra PRINCIPAL (Fran, 01/12/2026, OP381).
+{
+    const { fmEsPrincipal } = await import('../../frontend/src/features/calculator/logic/fmPropuesta.js');
+    const op = (x = {}) => ({ clave: 'aero', actual: 2015, fm: 5318, sinAcs: false, estimada: false, vulnerable: false, ...x });
+    const fm = (...o) => ({ procede: o.length > 0, opciones: o, principal: o[0] });
+    ok(fmEsPrincipal(fm(op()))?.fm === 5318, 'principal: una opción que cumple → la FM');
+    ok(fmEsPrincipal(fm(op({ sinAcs: true }))) === null, 'principal: sin ACS → la vigente');
+    ok(fmEsPrincipal(fm(op({ estimada: true }))) === null, 'principal: cifra estimada → la vigente');
+    ok(fmEsPrincipal(fm(op({ vulnerable: true }))) === null, 'principal: vulnerable sin acreditar → la vigente');
+    ok(fmEsPrincipal(fm(op(), op({ clave: 'reforma' }))) === null, 'principal: dos opciones → la vigente');
+    ok(fmEsPrincipal(fm(op()), { via_principal: 'vigente' }) === null, 'principal: forzada a vigente');
+    ok(fmEsPrincipal(fm(op({ sinAcs: true })), { via_principal: 'fm' })?.fm === 5318, 'principal: forzada a FM');
+    const t = textosHojaFm(fm(op()), { principal: true });
+    ok(/La cifra de esta propuesta/.test(t.tarjetaFm.b) && /Si no entra/.test(t.tarjetaActual.b), 'hoja 2: las tarjetas dicen cuál es la cifra');
+    ok(/va por la vía actual: 2\.015 €/.test(t.linea(op())), 'portada: la vigente en pequeño bajo la FM');
+    const m = lineaFactorCorreccion({ actual: 2015, fc: 5318, principal: true });
+    ok(/Por qué tu bono es de 5\.318 €/.test(m) && /cobras \*2\.015 €\*\. No se suman/.test(m) && !/importe firme/.test(m), 'mensaje FM principal: por qué y la otra cifra');
+
+    // Al cliente final, la versión CORTA (Fran, 01/12/2026, OP381): lo que nos cubre, sin el resto.
+    const precios = { actual: { mwh: '20,15 MWh', precio: '100 €/MWh' }, fm: { mwh: '47,48 MWh', precio: '112 €/MWh' } };
+    const b = lineaFactorCorreccion({ actual: 2015, fc: 5318, principal: true, breve: true, hoja: true, precios });
+    ok(/Tu bono de 5\.318 €, por la vía del factor multiplicador/.test(b) && /47,48 MWh\* a \*112 €\/MWh/.test(b), 'breve: la cifra FM y su precio');
+    ok(/no está garantizada/.test(b) && /cobras \*2\.015 €\* \(20,15 MWh a 100 €\/MWh\)/.test(b) && /no se suman/.test(b), 'breve: sin garantía, la vigente y que no se suman');
+    ok(/15 de enero de 2027/.test(b) && /1 de diciembre de 2027/.test(b) && /vivienda habitual/.test(b), 'breve: calendario, facturas y vivienda habitual');
+    ok(!/tributa/.test(b), 'breve con la hoja 2: lo del IRPF ya va en «Sus firmas»');
+    const sinHoja = lineaFactorCorreccion({ actual: 2015, fc: 5318, principal: true, breve: true, hoja: false });
+    ok(/tributa en tu IRPF/.test(sinHoja) && /cómo funcione la bomba de calor/.test(sinHoja), 'breve sin la hoja 2: lo que firma en el Convenio');
+    ok(!/22 de marzo/.test(b) && b.length < m.length + 200, 'breve: sin las actuaciones desde el 22/03');
+    ok(lineaFactorCorreccion({ actual: 2015, fc: 5318, principal: false, breve: true }) === lineaFactorCorreccion({ actual: 2015, fc: 5318 }), 'breve solo con la FM principal');
+}
+
+// 8) El CEE que APORTÓ el cliente (Fran, 01/12/2026, OP381): en vez de «de presentar el
+//    CEE nos encargamos nosotros», se le nombra el suyo.
+{
+    const { ceeAportadoUsado, lineaAvisoCeeInicial } = await import('../../frontend/src/features/calculator/logic/avisoCeeInicial.js');
+    const cee = { source: 'ocr', fecha_certificado: '2026-10-06' };
+    ok(ceeAportadoUsado({ cee_previo: cee, demandMode: 'manual' })?.fecha === '06/10/2026', 'CEE aportado y usado: su fecha');
+    ok(ceeAportadoUsado({ cee_previo: cee, demandMode: 'estimated' }) === null, 'CEE aportado en comparativa: el aviso de siempre');
+    ok(ceeAportadoUsado({ cee_previo: { ...cee, origen: 'brokergy' }, demandMode: 'manual' }) === null, 'CEE propio: el aviso de siempre');
+    ok(ceeAportadoUsado({}) === null, 'sin CEE: el aviso de siempre');
+    const c = lineaAvisoCeeInicial({ tuteo: true, ceeAportado: { fecha: '06/10/2026' } });
+    ok(/el que nos has aportado, de fecha 06\/10\/2026/.test(c) && !/nos encargamos nosotros/.test(c), 'cliente: nombra su CEE, sin «nos encargamos»');
+    ok(/aportó el cliente/.test(lineaAvisoCeeInicial({ tuteo: false, ceeAportado: { fecha: null } })), 'instalador: el CEE que aportó el cliente');
+    ok(/nos encargamos nosotros/.test(lineaAvisoCeeInicial({ tuteo: true })), 'sin CEE aportado: el aviso de siempre');
+
+    // Regla 256: el backend (aceptación, checklist) decide lo MISMO que la propuesta.
+    const { ceeAportadoDe } = require('../utils/ceeAportado.js');
+    const casos = [
+        { cee_previo: cee, demandMode: 'manual' },
+        { cee_previo: cee, demandMode: 'estimated' },
+        { cee_previo: { ...cee, origen: 'brokergy' }, demandMode: 'manual' },
+        { cee_previo: { source: 'ocr' } },
+        {},
+        { cee_previo: cee, demandMode: 'estimated', cee_aportado_valido: true },
+        { cee_previo: cee, demandMode: 'manual', cee_aportado_valido: false },
+        { cee_aportado_valido: true },
+    ];
+    ok(casos.every((inputs) => JSON.stringify(ceeAportadoDe({ inputs })) === JSON.stringify(ceeAportadoUsado(inputs))),
+        'backend y propuesta: mismo criterio de CEE aportado (8 casos)');
+    ok(ceeAportadoUsado({ cee_previo: cee, demandMode: 'estimated', cee_aportado_valido: true })?.fecha === '06/10/2026', 'casilla «CEE válido» marcada: manda aunque sea comparativa');
+    ok(ceeAportadoUsado({ cee_previo: cee, demandMode: 'manual', cee_aportado_valido: false }) === null, 'casilla «CEE válido» desmarcada: se hace uno nuevo');
+    ok(ceeAportadoDe({ inputs: { cee_previo: cee, demandMode: 'manual', cee_aportado_valido: false }, cee_decision: 'usar_cee_aportado' }) === null, 'la casilla manda sobre cee_decision');
+    ok(ceeAportadoDe({ inputs: { cee_previo: cee, demandMode: 'estimated' }, cee_decision: 'usar_cee_aportado' })?.fecha === '06/10/2026', 'decisión explícita «usar»: manda');
+    ok(ceeAportadoDe({ inputs: { cee_previo: cee, demandMode: 'manual' }, cee_decision: 'calcular_cee_nuevo' }) === null, 'decisión explícita «nuevo»: manda');
+
+    // El acuse con el CEE aportado: ni fachadas ni vídeo, sí registro/XML/etiqueta.
+    const em = require('../services/emailService.js');
+    const ac = em.documentacionCeeAportadoTexto(true, { hay: true, esCaldera: true });
+    ok(/registro/.test(ac.ahora) && /\.xml/.test(ac.ahora) && /etiqueta/.test(ac.ahora), 'acuse: registro, .xml y etiqueta del inicial');
+    ok(!/fachada|vídeo|video/i.test(ac.ahora + ac.despues), 'acuse: sin fachadas ni vídeo');
+    ok(/CEE final/.test(ac.despues) && /placa/.test(ac.despues), 'acuse: al terminar, el CEE final y las placas');
+    ok(/de fecha 06\/10\/2026/.test(em.introCeeAportado(true, { fecha: '06/10/2026' })), 'acuse: nombra la fecha de su CEE');
+
+    // Y la lista del enlace: fuera el material de captación, dentro lo del expediente.
+    const ru = require('../services/reformaUploadService.js');
+    const dcAp = { estado: 'ACEPTADA', inputs: { cee_previo: cee, demandMode: 'manual' } };
+    const sl = ru.buildDocChecklist(dcAp);
+    const k = (key) => sl.find((s) => s.key === key);
+    ok(!k('FOTO_FACHADA_PRINCIPAL') && !k('VIDEO_VIVIENDA') && !k('DOC_PLANOS') && !k('FOTO_PATIOS_INTERIORES'), 'checklist: sin fachadas, patios, vídeo ni planos');
+    ok(k('DOC_CEE_EXISTENTE')?.required && k('DOC_CEE_EXISTENTE')?.destino === 'EXPEDIENTE', 'checklist: el CEE inicial, obligatorio y del expediente');
+    ok(k('DOC_CEE_POSTERIOR')?.required && !k('DOC_CEE_POSTERIOR')?.prescindible, 'checklist: el CEE final, obligatorio');
+    const slRegistrado = ru.buildDocChecklist({ ...dcAp, cee_inicial_registrado: true });
+    ok(slRegistrado.some((s) => s.key === 'DOC_CEE_EXISTENTE'), 'checklist: registrado, el CEE aportado sigue (se pide su registro)');
+    const slExpNo = ru.buildDocChecklist({ ...dcAp, alcance: { cee_aportado: false } });
+    ok(slExpNo.some((s) => s.key === 'FOTO_FACHADA_PRINCIPAL'), 'checklist: si el expediente dice que no, manda el expediente');
+    ok(ru.buildDocChecklist({ estado: 'ACEPTADA', inputs: {} }).some((s) => s.key === 'FOTO_FACHADA_PRINCIPAL'), 'checklist: sin CEE aportado, lo de siempre');
+}
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\n✓ todo correcto');
 process.exit(fallos ? 1 : 0);

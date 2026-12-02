@@ -634,6 +634,14 @@ router.post('/', enforceAuth, async (req, res) => {
             return res.status(500).json({ error: 'Error al guardar.', details: resultError.message });
         }
 
+        // REGLA 256: la casilla «CEE del cliente válido» se lleva al expediente, si ya lo hay.
+        if (existingData && isStaff(req)) {
+            try {
+                const s = await expedienteService.sincronizarCeeAportado(resultData?.id, resultData?.datos_calculo);
+                if (s) console.log(`[cee-aportado] ${s.numero}: cliente_aporta_cee=${s.aporta}`);
+            } catch (e) { console.warn('[cee-aportado] no se llevó al expediente:', e.message); }
+        }
+
         res.status(201).json(sinCiegaParaPartner(resultData, isStaff(req)));
     } catch (error) {
         console.error('Error fatal POST /:', error);
@@ -1477,7 +1485,7 @@ router.patch('/:id/estado', internalKeyOrAuth, suyaSiPartner, async (req, res) =
                     // la marca el equipo (services/aceptacionAgente.js): pide lo que
                     // falte o hace el CEE inicial. Aquí no sale acuse al cliente.
                     const agente = await require('../services/aceptacionAgente')
-                        .encargarTrasAceptacion(numeroExpediente, { ceeAportado: dc.cee_decision === 'usar_cee_aportado' });
+                        .encargarTrasAceptacion(numeroExpediente, { ceeAportado: require('../utils/ceeAportado').clienteAportaCee(dc) });
                     console.log(`[StatusUpdate] Revisión de la documentación por el agente: ${agente.ok ? 'encargada' : `no (${agente.motivo})`}`);
                     const adminMsg =
 `*${id} – ACEPTACIÓN DE EXPEDIENTE*

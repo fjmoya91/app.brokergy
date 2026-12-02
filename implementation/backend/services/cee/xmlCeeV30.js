@@ -562,6 +562,11 @@ function leerXmlCeeV30(xmlString) {
         escala: escalaCalif,
         tipoEdificio: tipoEdificioV20(escalaCalif, alcance),
         superficieUtil: numero(edificio, 'SuperficieUtil'),
+        // La superficie de CÁLCULO, la de los kWh/m² del certificado
+        // (<DatosBalance><AreaRef>, «Superficie para el cálculo de indicadores»
+        // del PDF). La útil del RD 390/2021 es administrativa y puede ser el
+        // doble: 26RES060_289, 235,32 frente a 106,78 (2026-11-16).
+        superficieCalculo: numero(uno(base, 'DatosBalance'), 'AreaRef'),
         // El v2.0 daba <VolumenEspacioHabitable>; el v3.0, <OtrosIndicadores><Volumen>
         // (en el par de 26RES093_9 son el mismo: 618,80 m³, la suma de sus espacios).
         volumen: numero(otros, 'Volumen') ?? (volumenEspacios > 0 ? redondea2(volumenEspacios) : null),

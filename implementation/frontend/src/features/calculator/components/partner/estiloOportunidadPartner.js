@@ -230,10 +230,7 @@ export const CSS_OPORTUNIDAD_PARTNER = `
 .po-corr-bts .po-btn2{min-height:54px;padding:0 22px;border-color:rgba(20,17,17,.14)}
 .po-corr-bts.solo{grid-template-columns:1fr;max-width:200px}
 @media(max-width:767px){.po-corr-pie{gap:6px;padding:10px 16px 14px}.po-corr-estado{font-size:12px}.po-corr-bts{flex-basis:100%;max-width:none}}
-/* 01/12/2026: la FM como cifra principal, «Si al final no cumple», «En la propuesta» y el instalador del distribuidor */
-.po-fechas{margin:12px 0 0;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--tinta);color:#fff;font-size:13px;line-height:1.4}
-.po-fechas svg{flex:none;color:var(--lima)}
-.po-vig{background:#eef4d8}
+/* 01/12/2026: «En la propuesta» y el instalador del distribuidor */
 .po-inst{margin-top:6px;font-size:13px;color:var(--gris)}
 .po-inst b{color:var(--tinta)}
 .po-inst select{min-height:40px;border-radius:10px;border:1px solid rgba(20,17,17,.18);background:#fff;color:var(--tinta);font:inherit;font-weight:600;padding:0 8px}

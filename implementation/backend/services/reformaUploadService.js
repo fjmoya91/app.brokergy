@@ -171,6 +171,15 @@ const CEE_CAPTACION_SLOTS = new Set([
     'DOC_PRESUPUESTO',
 ]);
 
+// Con el CEE que APORTA el cliente (regla 256) sobra el material con el que el
+// certificador levantaría el nuestro: ni fachadas, ni patios, ni vídeo, ni planos.
+const CEE_APORTADO_SOBRAN = new Set([
+    'FOTO_FACHADA_PRINCIPAL',
+    'FOTO_PATIOS_INTERIORES',
+    'VIDEO_VIVIENDA',
+    'DOC_PLANOS',
+]);
+
 // Slots cuya foto se sube SIEMPRE a resolución original: son primeros planos de la
 // PLACA DE CARACTERÍSTICAS, y de ahí se leen marca, modelo, potencia y nº de serie
 // (van al CIFO y al Anexo I). Reducirlas aunque sea un poco puede dejar el serial
@@ -743,9 +752,44 @@ function buildDocChecklist(datosCalculo = {}) {
     //
     // El flag lo pone `docsAlcance` (o el barrido) porque este servicio solo ve
     // la oportunidad, y el estado del CEE vive en el expediente.
+    // ── CEE APORTADO por el cliente (regla 256) ────────────────────────────
+    // Fran, 02/12/2026 (26RES060_328): «las fotos y los vídeos van asociados a que
+    // nosotros hagamos el certificado. Ya lo tenemos, no hay que aportarlo». Con
+    // su CEE no se piden fachadas, patios, vídeo ni planos; en cambio, del CEE
+    // inicial y del final hacen falta el registro, el .xml y la etiqueta (los pide
+    // el verificador), así que esos dos apartados pasan a ser del EXPEDIENTE y
+    // obligatorios una vez aceptada. Manda el expediente (`alcance.cee_aportado`);
+    // sin él, el mismo criterio que la propuesta (utils/ceeAportado.js).
+    const ceeAportado = typeof datosCalculo.alcance?.cee_aportado === 'boolean'
+        ? datosCalculo.alcance.cee_aportado
+        : (datosCalculo.inputs ? require('../utils/ceeAportado').clienteAportaCee(datosCalculo) : false);
+    const aceptada = datosCalculo.estado === 'ACEPTADA';
+    let base = slots;
+    if (ceeAportado) {
+        base = slots.filter(s => !CEE_APORTADO_SOBRAN.has(s.key));
+        for (const s of base) {
+            if (s.key === 'DOC_CEE_EXISTENTE') {
+                Object.assign(s, {
+                    optionalAlways: false, required: aceptada, accept: ACCEPT_CEE, ceeAportado: true,
+                    label: 'CEE inicial aportado: registro, XML y etiqueta',
+                    help: 'El certificado que aportó el cliente es el CEE inicial del expediente. Hacen falta el PDF, el justificante de registro en la Junta, el archivo .xml y la etiqueta energética.',
+                });
+            }
+            if (s.key === 'DOC_CEE_POSTERIOR') {
+                Object.assign(s, {
+                    optionalAlways: false, prescindible: false, required: aceptada, ceeAportado: true,
+                    label: 'CEE final: PDF, registro, XML y etiqueta',
+                    help: 'El CEE final que hace el técnico del cliente al terminar la obra: el PDF firmado, el justificante de registro, el archivo .xml y la etiqueta energética.',
+                });
+            }
+        }
+    }
+
     const podados = datosCalculo.cee_inicial_registrado === true
-        ? slots.filter(s => !CEE_CAPTACION_SLOTS.has(s.key))
-        : slots;
+        // Con el CEE aportado, su apartado es documentación del expediente: no
+        // se cierra al registrarse (es justo el registro lo que se pide en él).
+        ? base.filter(s => !CEE_CAPTACION_SLOTS.has(s.key) || (ceeAportado && s.key === 'DOC_CEE_EXISTENTE'))
+        : base;
 
     // El navegador reduce las fotos grandes antes de subirlas (una foto de móvil
     // ronda los 5-12 MB y por una línea normal tarda una eternidad). Los slots de
@@ -755,7 +799,7 @@ function buildDocChecklist(datosCalculo = {}) {
         // Para QUÉ sirve: el certificado o el expediente. Lo deciden las vistas
         // (dos bloques en el panel) y la petición al cliente (se le pide una cosa
         // o la otra, nunca las dos mezcladas).
-        s.destino = destinoDeSlot(s.key);
+        s.destino = s.ceeAportado ? DESTINO.EXPEDIENTE : destinoDeSlot(s.key);
     }
 
     // Nombre en lenguaje de cliente, junto al técnico (no lo sustituye).
@@ -785,6 +829,12 @@ function buildDocChecklist(datosCalculo = {}) {
     // en paralelo. Decirle ahí "La caldera vieja, ya quitada" le pediría una foto
     // de algo que no va a pasar. El texto técnico ya lo contempla; aquí hay que
     // repetir la excepción porque la tabla es plana, por clave de slot.
+    if (ceeAportado) {
+        reetiquetar('DOC_CEE_EXISTENTE', 'Tu certificado energético: registro, .xml y etiqueta',
+            'El certificado que nos diste es el que usamos. Para el expediente hacen falta también el justificante de registro en la Junta, el archivo .xml y la etiqueta energética. Si no los tienes, pídeselos al técnico que lo hizo.');
+        reetiquetar('DOC_CEE_POSTERIOR', 'El certificado energético final',
+            'El que hace tu técnico al terminar la obra: el PDF firmado, el justificante de registro, el archivo .xml y la etiqueta energética.');
+    }
     if (sel.hibridacion) {
         const s = podados.find(x => x.key === 'FOTO_CALDERA_DESMONTADA');
         if (s) {
@@ -1797,6 +1847,9 @@ async function calderaPendiente(opp) {
             // Con calefacción eléctrica el apartado no es una caldera (ver
             // buildDocChecklist): el mensaje no puede pedir "la caldera".
             esCaldera: !cal || /caldera/i.test(cal.label || ''),
+            // ¿Hay equipo antiguo? Sin calefacción no hay nada que retirar, y el acuse
+            // del CEE aportado no puede pedir la foto de la caldera quitada.
+            hay: !!cal,
         };
     } catch (e) {
         console.warn('[Docs] calderaPendiente:', e.message);

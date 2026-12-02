@@ -13,13 +13,15 @@
  *     el CEE cargado, `&corregir=1` con «Corregir datos» abierto —el formulario de
  *     verdad, en su tarjeta clara—, `&sucio=1` con cambios sin guardar), con «Pedir que
  *     vaya por FM» y «Solicitar revisión» SIMULADOS. `&ruta=fm`: con la vía FM elegida
- *     (la FM es la cifra principal); `&rol=distribuidor`: con el instalador de la obra;
+ *     para tramitar; `&rol=distribuidor`: con el instalador de la obra;
  *   · la OPORTUNIDAD vista por el EQUIPO (`?vista=equipo`, ADMIN; `&rol=trabajador`,
- *     `&ruta=fm`, `&fm=no|bloquea`, `&irpf=1` con el IRPF del bono descontado), con el
+ *     `&ruta=fm` vía de tramitación, `&principal=fm|vigente` la cifra principal forzada,
+ *     `&fm=no|bloquea`, `&irpf=1` con el IRPF del bono descontado), con el
  *     panel crema de arriba y el formulario de siempre en `.theme-light`.
  *   · la PROPUESTA (`?vista=propuesta`, ADMIN): el `ProposalModal` de verdad con el
  *     cálculo de la app (`computeFullCalculatorResult`) sobre una unifamiliar de prueba en
- *     zona D3; `&ruta=fm` (la FM como cifra principal), `&precio=1` (precio CAE y ahorro),
+ *     zona D3; `&principal=fm|vigente` (forzar la cifra principal; sin él decide
+ *     `fmEsPrincipal`), `&precio=1` (precio CAE y ahorro),
  *     `&irpf=1` (IRPF del bono descontado), `&obra=0` (sin coste de obra), `&fmoff=1` (sin
  *     la vía FM en la propuesta), `&presu=N` (presupuesto).
  * Las cifras salen de `calculateFinancials` (la de la app), con 20,15 MWh a 100 €/MWh
@@ -168,6 +170,7 @@ function PropuestaBanco() {
         sueloTipo: 'terreno', potenciaBomba: 12, savingsMode: 'real', guia_transmitancias: 'ce3x-3.2', calibracion_demanda: '2026-10',
         construcciones_elegidas: ['1/02/01', '1/00/01', '1/01/01'],
         ruta_fm: params.get('ruta') === 'fm',
+        ...(params.get('principal') ? { via_principal: params.get('principal') } : {}),
         mostrarPrecioCae: params.get('precio') === '1',
         aplicarIrpfCae: params.get('irpf') === '1',
         hideBudget: params.get('obra') === '0',
@@ -190,6 +193,7 @@ function OportunidadEquipo({ user }) {
         superficie: 144.6, superficieCalefactable: 144.6, zona: 'D3', presupuesto: 15000, changeAcs: true, demandMode: 'estimated', numOwners: 1,
         includeIrpf: true, caePriceSO: 170, titularType: 'particular', aplicarIrpfCae: params.get('irpf') === '1',
         ...(params.get('ruta') === 'fm' ? { ruta_fm: true } : {}),
+        ...(params.get('principal') ? { via_principal: params.get('principal') } : {}),
     }));
     const result = resultBanco(datos, { fm });
     const esAdmin = user.rol === 'ADMIN';

@@ -435,7 +435,7 @@ function start() {
 module.exports = {
     activo, acuseRevision, destinatarioCliente, destinatarioInstalador, instruccion,
     encargarTrasAceptacion, retomar, retomarTrasSubida, revisarPorSeguimiento, alMensajeEntrante,
-    registrarPedido, programar, sellar, vuelta, start,
+    registrarPedido, programar, sellar, vuelta, start, quitar,
     enHorario, siguienteApertura, sinEncargar,
     CLAVE_DOC, MAX_RONDAS,
 };

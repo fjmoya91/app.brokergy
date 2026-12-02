@@ -23,9 +23,21 @@ empresa o autónomo y el IVA va incluido.
 «estimados». El MWh va a dos decimales, así que el producto puede no cuadrar al euro con el bono:
 por eso no se escribe como una multiplicación.
 
-### El factor multiplicador
+### El factor multiplicador, también con su ahorro y su precio
 
-No hace falta nada nuevo: la hoja del FM ([la-hoja-del-factor-multiplicador.md](docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md),
+Fran, 01/12/2026, tras la primera prueba: «el factor multiplicador donde aparezcan los precios al que
+se le paga, que es lo que quiere el cliente». Con el mismo interruptor, la vía FM lleva su ahorro y su
+€/MWh, sacados de SUS financieros (`financialsRes060FC` o `financialsRes080FM`, con `caePriceClientFm`):
+- portada, bajo la línea del FM: «Por esa vía: ahorro de X MWh a Y €/MWh (estimados)»;
+- hoja 2, en cada tarjeta (vía actual y FM) o en cada celda de la tabla con dos opciones: «Ahorro de
+  X MWh a Y €/MWh (estimados)»;
+- el mensaje aparte del FM (`lineaFactorCorreccion`, parámetro `precios`): «En cifras estimadas: por la
+  vía actual, un ahorro de X MWh a Y €/MWh; con el factor multiplicador, X' MWh a Y' €/MWh».
+
+El formato lo da `precioCae(fin)` de `logic/avisoFc.js`, el mismo para el PDF y el mensaje. Medido en
+OP381: a la hoja 2 le quedan 25 px.
+
+El resto de la hoja del FM ([la-hoja-del-factor-multiplicador.md](docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md),
 regla 203) ya da las dos cifras, el calendario (solicitud desde el 15/01/2027, plazo hasta el
 31/12/2027), el cupo y los requisitos, y se apaga con «Factor M.» (203.b). El precio de la vía FM es
 su propia casilla, `caePriceClientFm` (regla 155).

@@ -372,17 +372,14 @@ almacén 65 y aparcamiento 40, y sale marcado 139 m².
 - `isAdminUser` de `ReformaSubFlow` trata al TRABAJADOR como no-admin (no puede validar en el
   `DocsManager` del alta).
 
-### El rediseño del 01/12/2026: la cifra principal, las fechas y «En la propuesta»
+### El rediseño del 01/12/2026: la nota del IRPF y «En la propuesta»
 
-Es el rediseño que Fran validó en Claude Design (26RES060_OP381). La página del partner
-(`ResumenOportunidadPartner`) sigue la cifra principal de la propuesta (regla 252).
-
-**Con la vía FM elegida (`ruta_fm`):**
-- La cifra grande es la de la FM: «Tu cliente recibe · Por factor multiplicador · estimado».
-- Debajo va una franja negra: «Se solicita del 15 de enero al 31 de diciembre de 2027, por orden de
-  presentación y con cupo».
-- Al lado va la tarjeta verde «Si al final no cumple»: la vigente, «por la vía de siempre», con
-  «Ver los requisitos».
+Es el rediseño que Fran validó en Claude Design (26RES060_OP381, v2). La página del partner
+(`ResumenOportunidadPartner`) da como cifra grande la VIGENTE, la misma que su PDF: la propuesta que
+genera un partner no lleva la vía FM (`fcVisible` es solo del equipo), así que la regla 252 no le
+cambia la cifra. La FM va al lado, «en lugar de», nunca sumada, con «Pedir que vaya por FM».
+(La primera versión de la fase 2 ponía la FM como cifra grande con la vía FM elegida, con una franja
+de fechas y la tarjeta «Si al final no cumple»; se quitó el 02/12/2026 al fusionar con main.)
 
 **Siempre:**
 - La nota del IRPF del bono va bajo las cuentas, en el ancho y en el estrecho.
@@ -404,7 +401,7 @@ en la oportunidad. La página del partner no tiene ficha del cliente, así que n
 - La vía FM del partner: `node implementation/backend/scripts/test_via_fm_precio.mjs` (precio FM
   visible, `via_fm` no; la petición sobrevive al guardado; mismo veredicto en popup y servidor).
 - El resumen y el popup: `?vista=oportunidad` en el banco (`&fm=no|bloquea`, `&acs=no`,
-  `&estado=ENVIADA`, `&ruta=fm` con la FM como cifra principal, `&rol=distribuidor` con el
+  `&estado=ENVIADA`, `&ruta=fm` con la vía FM elegida, `&rol=distribuidor` con el
   instalador de la obra), con «Pedir que vaya por FM» SIMULADO. Las cifras salen de
   `calculateFinancials`.
 - Pantallas sin sesión y sin escribir: `http://localhost:5173/alta-partner-prueba.html`

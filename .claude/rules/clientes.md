@@ -35,12 +35,15 @@ paths:
 
 194. **Un cliente EMPRESA (`clientes.es_empresa`) VENDE el ahorro: no cobra sin su FACTURA de venta** (Fran, 04/11/2026, 26RES080_60). O la expedimos NOSOTROS en su nombre —**autofactura**, art. 5 RD 1619/2012: acuerdo previo por escrito, serie propia `AF-{año}-{nnn}` correlativa POR CIF y la mención «Facturación por el destinatario» (art. 6.1.m)— o la emite él con el MODELO que se le manda; «no procede» (entidad sin actividad) se paga como a un particular. **Lo ELIGE la empresa en el formulario del cobro** (2026-11-05): pregunta obligatoria «¿Quién hace la factura?», con el porqué y los pasos de cada opción ANTES de seguir; al confirmar, el último paso (aceptar el acuerdo, o los datos para su factura y subirla en `/factura-ahorro`). La petición solo sale sola con `FACTURA_VENTA_ENVIO_AUTO=true` (apagado en local). **El orden legal está en el código: ACUERDO (nombre + DNI, sellado con hora, IP y navegador) → se EXPIDE → la ACEPTA**; no se numera nada antes del acuerdo, un número expedido no se tira («Rehacer» rehace la misma `AF-…` mientras no esté aceptada) y una ACEPTADA ya no se toca. **Base = lo que la remesa le iba a transferir** (bono verificado menos la gestión si eligió descontarla), en UNA línea, y **el IVA va ENCIMA** (21 % por defecto, como la factura de la Parroquia, 25TER100_1). **Sin factura ACEPTADA o RECIBIDA, la empresa NO entra en la remesa** (`paraRemesa` en `pagoDeExpediente`, con su motivo); con ella se transfiere el TOTAL con IVA. Fuente única: [logic/facturaVentaAhorro.js](implementation/frontend/src/features/lotes/logic/facturaVentaAhorro.js) + [services/facturaVentaAhorro.js](implementation/backend/services/facturaVentaAhorro.js); rutas internas `adminOnly`, la página pública `/factura-ahorro/:expId` valida el token del cobro. La cuenta va enmascarada también en el PDF. Tras tocarlo: `node implementation/backend/scripts/test_factura_venta_ahorro.mjs` y `test_remesa_sepa.js`. Ver «La EMPRESA factura la venta del ahorro».
 
+257. **Si falta el JUSTIFICANTE de titularidad bancaria, el enlace `/firmar-anexos/{id}` lo pide aunque el IBAN ya esté** (2026-12-02, 26RES060_328: «en el enlace no me deja subir el certificado de titularidad»). Antes la casilla solo salía con `falta_iban`: quien dio el IBAN al aceptar no tenía dónde subirlo, aunque el checklist y `datos_contacto_expediente` mandaban ahí. Ahora, con datos pendientes, va en «Completa tus datos» (obligatorio mientras `falta_justificante`); sin ellos, una tarjeta propia «Justificante de la cuenta» sobre la fase en curso, que sube solo el fichero. El servidor (`POST /anexos-datos/:id`) lo guarda con `set_expediente_doc_field` (nunca reescribiendo `documentacion`) y, sin carpeta o si falla Drive, da ERROR en vez de «guardado». Tras tocarlo: `/firmar-anexos/demo?justificante` y `?preparando&justificante`. Ver «El justificante de la cuenta se sube aunque ya esté el IBAN».
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
 
 - `docs/conocimiento/clientes/confirmacion-de-cobro-el-formulario-del-final.md` — Confirmación de cobro — el formulario del final (2026-09-07) · 48,3 KB
 - `docs/conocimiento/clientes/el-aviso-lo-recibe-el-comercial-o-el-tecnico.md` — El aviso lo recibe el COMERCIAL o el TÉCNICO (2026-09-09) · 13,6 KB
+- `docs/conocimiento/clientes/el-justificante-de-la-cuenta-se-sube-aunque-ya-este-el-iban.md` — El justificante de la cuenta se sube aunque ya esté el IBAN (2026-12-02) · 1,9 KB
 - `docs/conocimiento/clientes/el-mapa-del-escaparate-ensena-todas-las-obras.md` — El MAPA del escaparate enseña TODAS las obras (2026-10-19) · 5,6 KB
 - `docs/conocimiento/clientes/la-empresa-acepta-con-su-representante.md` — La empresa acepta la propuesta con su representante legal (2026-11-10) · 2,2 KB
 - `docs/conocimiento/clientes/la-empresa-factura-la-venta-del-ahorro-autofactura.md` — La EMPRESA factura la venta del ahorro: autofactura o su factura (2026-11-04) · 8,9 KB
@@ -129,6 +132,8 @@ vuelve a salir**
   - **REGLA — dos personas de la MISMA empresa reciben UN correo con copia real.**
   - **REGLA — el mensaje saluda a quien va en el "Para".**
   - **REGLA — el CANAL se elige POR DESTINATARIO, no solo para el envío entero.**
+- `docs/conocimiento/clientes/el-justificante-de-la-cuenta-se-sube-aunque-ya-este-el-iban.md`
+  - **REGLA — si falta el justificante, el enlace de anexos lo pide, aunque el IBAN ya esté.**
 - `docs/conocimiento/clientes/el-mapa-del-escaparate-ensena-todas-las-obras.md`
   - **REGLA — el nombre y el enlace del instalador solo salen si es VISIBLE (consentimiento).**
   - **REGLA — cero datos del cliente**

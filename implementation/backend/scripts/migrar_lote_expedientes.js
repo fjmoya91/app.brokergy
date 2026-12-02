@@ -193,7 +193,7 @@ function parseCeeXmlNodeV30(xmlString) {
   const primero = (s) => x.generadores.find((g) => !g.ficticio && g.servicio === s && g.vectorV20) || null;
   // Este mapa solo conoce la grafía del GENERADOR en el v2.0 («BiomasaPellete»).
   const combustible = (g) => (g ? mapVectorEnergetico(g.vectorV20 === 'BiomasaPellet' ? 'BiomasaPellete' : g.vectorV20) : null);
-  const sup = x.superficieUtil;
+  const sup = x.superficieCalculo > 0 ? x.superficieCalculo : x.superficieUtil;
   return {
     demandaCalefaccion: x.demanda.cal, demandaACS: x.demanda.acs, demandaRefrigeracion: x.demanda.ref,
     demandaGlobal: v30.sumaDemanda(x.demanda),

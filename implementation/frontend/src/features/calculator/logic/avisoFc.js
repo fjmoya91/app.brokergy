@@ -171,7 +171,60 @@ export function fcMejora(result, inputs) {
  * la cifra ya lo supone, que lo supone. Una cifra que cuenta un ACS que el
  * presupuesto no lleva, sin decirlo, es prometer el bono de otra instalación.
  */
-export function lineaFactorCorreccion({ actual = 0, fc = 0, tuteo = true, dosOpciones = false, acs = null, ficha = null, estimada = false, vulnerable = false, hoja = false } = {}) {
+/**
+ * El ahorro y el precio al que se paga, de UNOS financieros (`calculateFinancials`):
+ * los mismos `savingsMwh` × `finalPriceClient` de los que sale el bono. Con el
+ * interruptor «Precio CAE y ahorro» (regla 251) los usan la portada, la hoja 2 y el
+ * mensaje del FM — en las dos vías. null si no hay ahorro.
+ */
+const fmtDec = (v, d) => new Intl.NumberFormat('es-ES', {
+    minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: true,
+}).format(Number(v) || 0);
+export function precioCae(fin) {
+    if (!(Number(fin?.savingsMwh) > 0)) return null;
+    const p = Number(fin.finalPriceClient) || 0;
+    const iva = fin.isParticular === false && fin.includeIVA ? ' + IVA' : '';
+    return { mwh: `${fmtDec(fin.savingsMwh, 2)} MWh`, precio: `${fmtDec(p, Number.isInteger(p) ? 0 : 2)} €/MWh${iva}` };
+}
+
+/**
+ * El mensaje del FM PRINCIPAL al CLIENTE final, CORTO (Fran, 01/12/2026, 26RES060_OP381:
+ * «demasiada información que para un cliente final no es relevante… los datos necesarios
+ * para cubrirnos legalmente las espaldas y que también comercialmente venda»). Al
+ * instalador o al partner le sigue llegando el largo (`lineaFactorCorreccion`).
+ *
+ * REGLA — lo que NO se quita, porque es lo que nos cubre: que la cifra no está
+ * garantizada (cupo y requisitos, la vivienda habitual), la cifra de la vía actual si no
+ * entra y que no se suman, el calendario (cuándo se presenta y la fecha límite de las
+ * facturas) y lo que firmará en el Convenio (IRPF y funcionamiento de la bomba: por eso
+ * este texto ya lo lleva y `mensajeFm` no añade `lineaConsentimientoFm`). Se quita el
+ * «por qué» normativo largo y las actuaciones desde el 22/03/2026.
+ */
+function lineaFmBreve({ actual = 0, fc = 0, ficha = null, estimada = false, vulnerable = false, hoja = false, precios = null }) {
+    const reforma = String(ficha || '').startsWith('RES080');
+    const cambio = reforma ? 'la parte de la bomba de calor de una rehabilitación energética' : 'cambiar una caldera por una bomba de calor';
+    const pa = precios?.actual;
+    const pf = precios?.fm;
+    const ahorroFm = pf ? `: un ahorro estimado de *${pf.mwh}* a *${pf.precio}*` : '';
+    const ahorroVig = pa ? ` (${pa.mwh} a ${pa.precio})` : '';
+    const notas = [
+        estimada ? ' Es una estimación: la afinamos con dos certificados energéticos simulados, que hacemos nosotros.' : '',
+        vulnerable ? ' Cuenta el ×1,5 de consumidor vulnerable: habrá que acreditarlo con la factura del bono social.' : '',
+    ].join('');
+    const p1 = `📅 *Tu bono de ${fmt(fc)} €, por la vía del factor multiplicador.* Una resolución del Ministerio (BOE del 7 de noviembre de 2026) multiplica el ahorro reconocido al ${cambio}, y tu obra cumple lo que exige${ahorroFm}.${notas}`;
+    const puntos = [
+        `• Se presenta del ${FM_PRESENTACION_DESDE_TXT} al 31 de diciembre de 2027. La obra la puedes hacer cuando te venga bien, con las facturas antes del ${FM_FACTURAS_ANTES_DEL_TXT}.`,
+        `• Tiene un cupo limitado y requisitos propios (entre ellos, que sea tu vivienda habitual), así que esta cifra no está garantizada. Si no entrase, se tramita por la vía actual y cobras *${fmt(actual)} €*${ahorroVig}: es una cifra u otra, no se suman. Si prefieres cobrar antes, también se puede presentar ya por la vía actual.`,
+        // Lo que firma en el Convenio (IRPF y funcionamiento de la bomba) ya lo dice la hoja 2
+        // («Sus firmas»): con ella en el PDF no se repite (Fran, 01/12/2026).
+        ...(hoja ? [] : ['• En el Convenio de Cesión firmarás que te hemos informado de que el bono tributa en tu IRPF y de que el ahorro depende de cómo funcione la bomba de calor.']),
+    ].join('\n');
+    const verHoja = hoja ? '\n\nTodo el detalle, en la página 2 de la propuesta.' : '';
+    return `${p1}\n\nLo que tienes que saber:\n${puntos}${verHoja}`;
+}
+
+export function lineaFactorCorreccion({ actual = 0, fc = 0, tuteo = true, dosOpciones = false, acs = null, ficha = null, estimada = false, vulnerable = false, hoja = false, precios = null, principal = false, breve = false } = {}) {
+    if (breve && principal) return lineaFmBreve({ actual, fc, ficha, estimada, vulnerable, hoja, precios });
     const t = (a, b) => (tuteo ? a : b);
     const reforma = String(ficha || '').startsWith('RES080');
     const cual = reforma ? 'de la reforma' : dosOpciones ? 'de la Opción 1 (aerotermia)' : 'de la instalación de aerotermia';
@@ -206,13 +259,26 @@ export function lineaFactorCorreccion({ actual = 0, fc = 0, tuteo = true, dosOpc
         'Os recomendamos darle al cliente el presupuesto con el ACS incluido.');
     const p1 = sinAcs
         ? `📅 *Nueva normativa — con el ACS incluido, el bono sería mucho mayor.* El BOE del 7 de noviembre de 2026 ha publicado una resolución del Ministerio que ${que} (el «factor multiplicador»), y pide que la aerotermia dé también el agua caliente sanitaria (ACS). El presupuesto ${dosOpciones ? 'de la Opción 1 (aerotermia)' : `de ${t('tu', 'esta')} propuesta`} no la lleva, así que hay dos cifras:\n• Tal como viene el presupuesto, sin ACS: *${fmt(actual)} €*.\n• Añadiendo un aerotermo o un acumulador de ACS: unos *${fmt(fc)} €* (*${fmt(mas)} € más*${doble}).${acs === 'sin_scop' ? ' Esa cifra es solo la calefacción: con el ACS subiría algo más.' : ''}${vuln}\n${recomienda}`
+        : principal
+        ? `📅 *Por qué tu bono es de ${fmt(fc)} €.* El BOE del 7 de noviembre de 2026 ha publicado una resolución del Ministerio que ${que} (el «factor multiplicador»). ${t('Tu obra cumple', 'La obra cumple')} lo que exige, así que la propuesta va por esa vía: el bono ${cual} pasa de *${fmt(actual)} €* a unos *${fmt(fc)} €*.${vuln}${aprox}`
         : `📅 *Nueva normativa — el bono podría ser mayor.* El BOE del 7 de noviembre de 2026 ha publicado una resolución del Ministerio que ${que} (el «factor multiplicador»). Con ella, el bono ${cual} pasaría de *${fmt(actual)} €* a unos *${fmt(fc)} €*.${vuln}${aprox}${faltaAcs}`;
 
-    const p2 = `Se acogen las actuaciones iniciadas desde el ${FC_ACTUACIONES_DESDE}, con las facturas antes del ${FM_FACTURAS_ANTES_DEL_TXT}, y se presentan a partir del ${FM_PRESENTACION_DESDE_TXT}. Esta obra entra en ese supuesto, así que ${t('no tienes que esperar a nada: puedes ejecutarla cuando te venga bien', 'el cliente no tiene que esperar a nada: la obra puede ejecutarse cuando os venga bien')} y, si ${t('te', 'le')} resulta más beneficioso, ${t('tramitaríamos tu bono', 'tramitaríamos el bono')} a partir del ${FM_PRESENTACION_DESDE_TXT} por esa vía.`;
+    // Con «Precio CAE y ahorro» (regla 251): de dónde sale cada cifra, siempre estimado.
+    const pa = precios?.actual;
+    const pf = precios?.fm;
+    const enCifras = pa && pf
+        ? `\nEn cifras estimadas: por la vía actual, un ahorro de *${pa.mwh}* a *${pa.precio}*; con el factor multiplicador, *${pf.mwh}* a *${pf.precio}*.`
+        : '';
+
+    const p2 = principal
+        ? `Se acogen las actuaciones iniciadas desde el ${FC_ACTUACIONES_DESDE}, con las facturas antes del ${FM_FACTURAS_ANTES_DEL_TXT}, y se presentan del ${FM_PRESENTACION_DESDE_TXT} al 31 de diciembre de 2027. ${t('Puedes ejecutar la obra cuando te venga bien', 'La obra puede ejecutarse cuando os venga bien')}: el bono se tramitaría a partir del ${FM_PRESENTACION_DESDE_TXT}. Si ${t('prefieres', 'el cliente prefiere')} cobrar antes, se puede presentar ya por la vía actual.`
+        : `Se acogen las actuaciones iniciadas desde el ${FC_ACTUACIONES_DESDE}, con las facturas antes del ${FM_FACTURAS_ANTES_DEL_TXT}, y se presentan a partir del ${FM_PRESENTACION_DESDE_TXT}. Esta obra entra en ese supuesto, así que ${t('no tienes que esperar a nada: puedes ejecutarla cuando te venga bien', 'el cliente no tiene que esperar a nada: la obra puede ejecutarse cuando os venga bien')} y, si ${t('te', 'le')} resulta más beneficioso, ${t('tramitaríamos tu bono', 'tramitaríamos el bono')} a partir del ${FM_PRESENTACION_DESDE_TXT} por esa vía.`;
 
     // La hoja 2 del PDF lo explica entero: el mensaje remite a ella.
     const verHoja = hoja ? ` ${t('Te lo explicamos', 'Lo explicamos')} en la página 2 de la propuesta.` : '';
-    const p3 = `Tiene un cupo limitado que se reparte por orden de resolución, y requisitos propios (entre ellos, que sea la vivienda habitual), así que esa cifra no está garantizada. El importe firme de esta propuesta es el de *${fmt(actual)} €*.${verHoja}`;
+    const p3 = principal
+        ? `Tiene un cupo limitado que se reparte por orden de resolución, y requisitos propios (entre ellos, que sea la vivienda habitual), así que esa cifra no está garantizada: si no entra o falla algún requisito, se tramita por la vía actual ${t('y cobras', 'y el cliente cobra')} *${fmt(actual)} €*. No se suman: es una cifra u otra.${verHoja}`
+        : `Tiene un cupo limitado que se reparte por orden de resolución, y requisitos propios (entre ellos, que sea la vivienda habitual), así que esa cifra no está garantizada. El importe firme de esta propuesta es el de *${fmt(actual)} €*.${verHoja}`;
 
-    return `${p1}\n\n${p2}\n\n${p3}`;
+    return `${p1}${enCifras}\n\n${p2}\n\n${p3}`;
 }

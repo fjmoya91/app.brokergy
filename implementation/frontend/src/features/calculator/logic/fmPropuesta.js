@@ -126,6 +126,50 @@ export function fmPropuesta(result, inputs = {}) {
 }
 
 /**
+ * ¿Va la propuesta con la cifra del FM como PRINCIPAL? (Fran, 01/12/2026,
+ * 26RES060_OP381: «si con lo aportado se cumple el FM, la cifra principal es la
+ * FM y la vigente en pequeño»; «se le da el valor con FM al cliente»).
+ *
+ * REGLA — automática: SÍ cuando hay UNA sola opción que sube por FM, la obra ya
+ * cumple lo que la ficha pide (el ACS por la bomba: `sinAcs` falso), la cifra no
+ * es una estimación (RES080_FM sin sus CEE simulados) y no depende de acreditar el
+ * consumidor vulnerable. Con dos opciones (aerotermia y reforma) la portada sigue
+ * con la vigente. `inputs.via_principal` = 'fm' | 'vigente' la fuerza (por script;
+ * la pantalla, en la fase 2 del rediseño).
+ *
+ * Devuelve la opción (de `fm.opciones`) que va de principal, o null.
+ */
+export function fmEsPrincipal(fm, inputs = {}) {
+    if (!fm?.procede || fm.opciones.length !== 1) return null;
+    const o = fm.opciones[0];
+    const forzada = String(inputs?.via_principal || '').toLowerCase();
+    if (forzada === 'vigente') return null;
+    if (forzada === 'fm') return o;
+    if (o.sinAcs || o.estimada || o.vulnerable) return null;
+    return o;
+}
+
+/**
+ * La cifra principal TAL COMO LA IMPRIME la propuesta del equipo, para la pantalla
+ * de la oportunidad (rediseño, 02/12/2026): `fmEsPrincipal` sobre `fmPropuesta`, y
+ * nada con «Factor M.» apagado (`inputs.fm_en_propuesta === false`, el `includeFc`
+ * de ProposalModal). Así la pantalla y el PDF dan la MISMA cifra. Opción o null.
+ */
+export function principalFmPropuesta(result, inputs = {}) {
+    if (!result || inputs?.fm_en_propuesta === false) return null;
+    const fm = fmPropuesta(result, inputs);
+    return fm.procede ? fmEsPrincipal(fm, inputs) : null;
+}
+
+/** Las fechas de solicitud de la vía FM: del 15/01/2027 al 31/12/2027 (28/02/2028 en comunidades). */
+export function plazoFm(inputs = {}) {
+    return {
+        desde: fechaEs(FM_PRESENTACION_DESDE),
+        hasta: fechaEs(esBloque(inputs) ? FM_PRESENTACION_HASTA_CCPP : FM_PRESENTACION_HASTA),
+    };
+}
+
+/**
  * Las DOS cifras de una propuesta SIN ACS (Fran, 24/11/2026: «si no se tiene en cuenta
  * un aerotermo o un acumulador de ACS, tanto; y si se tiene en cuenta, cuánto»).
  *
@@ -183,7 +227,7 @@ export function lineaAcsSinFm({ tuteo = true } = {}) {
  * Los textos de la hoja, ya resueltos para ESTA propuesta. Al cliente se le habla
  * de usted, como en el resto del PDF.
  */
-export function textosHojaFm(fm) {
+export function textosHojaFm(fm, { principal = false } = {}) {
     if (!fm?.procede) return null;
     const p = fm.principal;
     const finFact = fm.comunidad ? FM_FIN_FACTURAS_CCPP : FM_FIN_FACTURAS;
@@ -277,7 +321,9 @@ export function textosHojaFm(fm) {
 
     const riesgos = [
         'No está garantizado: hay un cupo (el 15 % de la obligación de ahorro de 2026) que se reparte por orden de resolución, y requisitos propios.',
-        `Si no entra o no se cumple algún requisito, se tramita por la vía actual con el mismo Convenio y cobra los ${fmt(p.actual)} € de esta propuesta: no pierde la ayuda.`,
+        principal
+            ? `Si no entra o no se cumple algún requisito, se tramita por la vía actual con el mismo Convenio y cobra ${fmt(p.actual)} €: no pierde la ayuda.`
+            : `Si no entra o no se cumple algún requisito, se tramita por la vía actual con el mismo Convenio y cobra los ${fmt(p.actual)} € de esta propuesta: no pierde la ayuda.`,
         'Se cobra más tarde: no se puede presentar antes del 15 de enero de 2027 y el pago llega cuando se resuelve.',
     ];
     if (p.estimada) {
@@ -286,11 +332,14 @@ export function textosHojaFm(fm) {
 
     // Sin ACS (24/11/2026): las dos cifras con su rótulo y la recomendación de añadirlo.
     const dosAcs = cifrasSinAcs(p);
-    const decision = dosAcs
+    const decision = principal && !dosAcs
+        ? `Su obra cumple lo que exige esta vía, así que la cifra de esta propuesta es la del factor multiplicador. Antes de presentar el expediente le confirmaremos por qué vía va. Si prefiere cobrar antes, se presenta ya por la vía actual, por ${fmt(p.actual)} €.`
+        : dosAcs
         ? `Le recomendamos pedir el presupuesto con el ACS incluido: son unos ${fmt(dosAcs.mas)} € más de bono. Puede aceptar esta propuesta igual y antes de presentar el expediente le confirmaremos por qué vía va. Sin el ACS, se presenta por la vía actual, por ${fmt(p.actual)} €.`
         : `Usted decide. Puede aceptar esta propuesta igual: la obra y casi toda la documentación son las mismas, y antes de presentar el expediente le confirmaremos por qué vía va. Si prefiere cobrar antes, se presenta ya por la vía actual, por ${fmt(p.actual)} €.`;
 
     return {
+        principal,
         titular: `${aprox}${fmt(p.fm)} €`,
         // El titular de la hoja: con la cifra FM dice de qué depende si falta el ACS.
         titularPre: dosAcs ? 'Con el ACS incluido, su bono puede llegar a' : 'Su bono puede llegar a',
@@ -299,12 +348,16 @@ export function textosHojaFm(fm) {
         // `b` va en negrita y `resto` detrás.
         tarjetaActual: dosAcs
             ? { rotulo: ROTULO_SIN_ACS, b: 'Vía actual: se puede pedir ya.', resto: 'Sin el agua caliente por la aerotermia no se puede pedir el factor multiplicador.' }
-            : { rotulo: 'Vía actual', b: 'Se puede pedir ya.', resto: 'Es el importe firme de esta propuesta.' },
+            : principal
+                ? { rotulo: 'Vía actual', b: 'Si no entra en el cupo', resto: 'o falla algún requisito: se cobra esta cifra. No se suman.' }
+                : { rotulo: 'Vía actual', b: 'Se puede pedir ya.', resto: 'Es el importe firme de esta propuesta.' },
         // Alto fijo (medido en 26RES060_OP346, D3): el rótulo largo partía en dos líneas
         // y la hoja pisaba el pie 19 px. En la tarjeta, el corto; el largo, en el resto.
         tarjetaFm: dosAcs
             ? { rotulo: 'Con aerotermo o acumulador de ACS', b: 'Recomendado.', resto: 'Se pide desde el 15/01/2027; estimado y sujeto a cupo.', sinChipFecha: true }
-            : { rotulo: 'Con el factor multiplicador', b: 'Estimado', resto: 'y sujeto a cupo: ver los riesgos más abajo.' },
+            : principal
+                ? { rotulo: 'Con el factor multiplicador', b: 'La cifra de esta propuesta.', resto: 'Estimada y sujeta a cupo: ver los riesgos más abajo.' }
+                : { rotulo: 'Con el factor multiplicador', b: 'Estimado', resto: 'y sujeto a cupo: ver los riesgos más abajo.' },
         intro,
         noDoble,
         calendario,
@@ -314,6 +367,7 @@ export function textosHojaFm(fm) {
         // La línea de la fila del bono de la portada, por opción.
         linea: (o) => {
             const a = cifrasSinAcs(o);
+            if (principal && !a) return `Por la vía del factor multiplicador: se pide del 15/01/2027 al ${fechaEs(finPres)}, por orden y con cupo. Si no entra o falla algún requisito, va por la vía actual: ${fmt(o.actual)} € (no se suman; ver página 2)`;
             return a
                 ? `Esta cifra es sin ACS. ${ROTULO_CON_ACS}, con el factor multiplicador (desde el 15/01/2027): ${fmt(o.fm)} €, ${fmt(a.mas)} € más (ver página 2)`
                 : `Con el factor multiplicador, pidiéndolo desde el 15/01/2027: ${o.estimada ? '≈ ' : ''}${fmt(o.fm)} € (ver página 2)`;

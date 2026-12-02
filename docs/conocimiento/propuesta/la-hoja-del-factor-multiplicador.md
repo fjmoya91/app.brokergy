@@ -175,8 +175,8 @@ propuesta. La fila que toca la cita:
   descontado (nota 2)»;
 - descontado, la de impuestos: «19 % en la base del ahorro… (nota 2)».
 
-La hoja 4 la cita también junto al neto. El texto y los casos están en «La cifra principal (FM o
-vigente) y la NOTA 2 del IRPF en la propuesta» (regla 252).
+La hoja 4 la cita también junto al neto. El texto y los casos están en «La NOTA 2 del IRPF en la propuesta»
+(regla 259).
 
 ## Consumidor vulnerable: × 1,5 en la oportunidad (09/11/2026)
 
@@ -225,3 +225,56 @@ tarjetas de requisitos se estiraban a la más alta de su fila y dejaban 1 px. Po
 que se rellenan solas (`column-count`).
 
 Pruebas: `node implementation/backend/scripts/test_fm_propuesta.mjs`.
+
+### La FM como cifra PRINCIPAL (2026-12-01)
+
+Fran, con 26RES060_OP381: si con lo aportado (el ACS por la aerotermia, la inercia del fabricante…) la obra
+cumple la ficha FM, la cifra principal de la propuesta es la del FM y la vigente va en pequeño; si falta
+algo, la vigente es la principal y el FM queda como «podría llegar a» (lo de siempre). Y luego, al
+reenviarla: «se le da el valor con FM al cliente».
+
+**REGLA — la decide `fmEsPrincipal(fm, inputs)`** ([logic/fmPropuesta.js](implementation/frontend/src/features/calculator/logic/fmPropuesta.js)):
+- SÍ con UNA sola opción que sube por FM, el ACS por la bomba (`sinAcs` falso), una cifra que no es
+  estimación (RES080_FM sin sus CEE simulados) y que no depende de acreditar el consumidor vulnerable.
+- NO con dos opciones (aerotermia y reforma): la portada compara las dos con la vigente.
+- `inputs.via_principal` = `fm` | `vigente` la fuerza; sin valor, automática. La pantalla para elegirla
+  es de la fase 2 del rediseño de la oportunidad.
+
+Qué cambia con la FM principal:
+- **Portada**: la cifra grande es la FM, rotulada «· vía factor multiplicador» y «se pide desde el
+  15/01/2027». La tabla usa los financieros FM (`financialsRes060FC` / `financialsRes080FM`): el bono, el
+  IRPF del cobro y, con «Precio CAE y ahorro», su ahorro y su €/MWh. Debajo, en pequeño: «Por la vía del
+  factor multiplicador: se pide del 15/01/2027 al 31/12/2027, por orden y con cupo. Si no entra o falla
+  algún requisito, va por la vía actual: X € (no se suman)», con el ahorro y el precio de la vigente.
+- **Hoja 2**: las mismas dos tarjetas, pero la FM dice «La cifra de esta propuesta» y la vigente «Si no
+  entra en el cupo o falla algún requisito: se cobra esta cifra. No se suman». «¿Por qué vía vamos?»
+  dice que la obra cumple y que, si prefiere cobrar antes, se presenta ya por la vigente.
+- **WhatsApp**: el bono del texto es el FM, con una línea en cursiva (desde el 15/01/2027; si no entrase
+  en el cupo, la vigente; no se suman). El mensaje aparte del FM ya no dice «podría ser mayor», sino «Por
+  qué tu bono es de X €», las fechas de presentación (15/01 – 31/12/2027) y «si no entra… cobras Y €».
+
+Medido en OP381 (RES060, Madridejos): portada con 161 px de margen y hoja 2 con 25 px.
+
+### Al cliente final, el mensaje del FM CORTO (2026-12-01)
+
+Fran, al ver el de la OP381: «hay demasiada información que para un cliente final no es relevante. Quizá
+para el instalador sí… Hay que dar los datos necesarios para cubrirnos legalmente las espaldas y que
+también comercialmente venda».
+
+**REGLA — con la FM principal, al CLIENTE el mensaje aparte va corto** (`lineaFactorCorreccion({ principal,
+breve })` → `lineaFmBreve` en [logic/avisoFc.js](implementation/frontend/src/features/calculator/logic/avisoFc.js);
+`breve` = FM principal y tuteo). Al instalador o al partner, el largo de siempre.
+
+- Lo que vende: «Tu bono de X €, por la vía del factor multiplicador», que la obra cumple y, con «Precio CAE
+  y ahorro», su ahorro y su €/MWh.
+- Lo que nos cubre, en dos puntos: cuándo se presenta (15/01 – 31/12/2027) y las facturas antes del
+  01/12/2027; y cupo y requisitos (vivienda habitual), la cifra no está garantizada, si no entra la vigente
+  (con su ahorro y precio) y no se suman, y que se puede cobrar antes por la vía actual.
+- Lo que firma en el Convenio (que el bono tributa en su IRPF y que el ahorro depende del funcionamiento
+  de la bomba) NO va en el mensaje: ya lo dice la hoja 2, en «Sus firmas» (Fran: «lo de tributar quítalo
+  del mensaje si ya aparece en la propuesta»). Tampoco se añade `lineaConsentimientoFm`. Sin la hoja 2 en
+  el PDF, va como tercer punto.
+- Se quita: el «por qué» normativo largo y «se acogen las actuaciones iniciadas desde el 22/03/2026».
+- La línea en cursiva bajo el bono del texto principal, también más corta: «Por la nueva vía del factor
+  multiplicador. Si no entrase en su cupo, serían X € por la vía actual (no se suman). Te lo explico en el
+  último mensaje.»

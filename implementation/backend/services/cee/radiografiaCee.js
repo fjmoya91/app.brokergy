@@ -571,7 +571,7 @@ function radiografiaXmlV30(xml) {
             anio_construccion: x.identificacion.anioConstruccion,
         },
         geometria: {
-            superficie_habitable: x.superficieUtil,
+            superficie_habitable: x.superficieCalculo > 0 ? x.superficieCalculo : x.superficieUtil,
             volumen: x.volumen,
             plantas: x.identificacion.plantasSobreRasante,
             demanda_diaria_acs_litros: x.demandaDiariaAcs,

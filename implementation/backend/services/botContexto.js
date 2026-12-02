@@ -293,7 +293,7 @@ async function dossierDeAsunto(asunto, { soloLectura = false } = {}) {
     // a los LISTADOS); aun así se dejan fuera los XML del CEE, que son megas.
     const { data: expRow } = await supabase
         .from('expedientes')
-        .select('id, numero_expediente, oportunidad_id, cliente_id, estado, documentacion, instalacion, seguimiento')
+        .select('id, numero_expediente, oportunidad_id, cliente_id, estado, documentacion, instalacion, seguimiento, cee_aporta:cee->cliente_aporta_cee')
         .eq('id', exp.id)
         .maybeSingle();
     if (!expRow) return { ...base, fase: 'DESCONOCIDA', pendientes: [], enlaces: {} };

@@ -44,6 +44,7 @@ import { getRoleFlags } from '../../../utils/roleFlags';
 import { SuperficieCalefaccion } from './SuperficieCalefaccion';
 import CeeUploadModal from '../../cee/CeeUploadModal';
 import CeeRealModal from './CeeRealModal';
+import { ceeAportadoUsado } from '../logic/avisoCeeInicial';
 import { seedCalculoRealReforma, ceesCargadosReforma } from '../logic/ceeSeed';
 export function CalculatorForm({
     inputs,
@@ -1102,6 +1103,36 @@ export function CalculatorForm({
                             </div>
                         </div>
                     )}
+
+                    {/* REGLA 256: el CEE que aportó el cliente, ¿es el CEE inicial del expediente?
+                        Marcado, no se le hace otro ni se le piden fachada, patios ni vídeo, sino el
+                        registro, el .xml y la etiqueta (propuesta, acuse y checklist). Sin tocarla,
+                        decide el criterio automático (`ceeAportadoUsado`). */}
+                    {inputs.cee_previo && inputs.cee_previo.origen !== 'brokergy' && !esPartner && (() => {
+                        const valido = !!ceeAportadoUsado(inputs);
+                        const manual = typeof inputs.cee_aportado_valido === 'boolean';
+                        return (
+                            <label className={`mt-4 flex items-start gap-3 p-4 rounded-xl border cursor-pointer transition-all ${valido ? 'bg-emerald-500/10 border-emerald-500/40' : 'bg-slate-900/60 border-slate-700'}`}>
+                                <input
+                                    type="checkbox"
+                                    className="mt-0.5 w-4 h-4 accent-emerald-500 shrink-0"
+                                    checked={valido}
+                                    onChange={e => handleChange('cee_aportado_valido', e.target.checked)}
+                                />
+                                <span className="flex flex-col gap-1">
+                                    <span className={`text-[11px] font-black uppercase tracking-widest ${valido ? 'text-emerald-400' : 'text-slate-300'}`}>
+                                        CEE del cliente válido: es el CEE inicial
+                                    </span>
+                                    <span className="text-[10px] text-slate-500 leading-relaxed">
+                                        {valido
+                                            ? 'No hacemos otro: al aceptar no se encarga ni se le piden fotos ni vídeo para el CEE, solo el registro, el .xml y la etiqueta (del inicial y del final).'
+                                            : 'Hacemos un CEE nuevo: al aceptar se encarga y se le piden las fotos y el vídeo de la vivienda.'}
+                                        {!manual && ' (Lo decide la app; márcalo o desmárcalo para fijarlo.)'}
+                                    </span>
+                                </span>
+                            </label>
+                        );
+                    })()}
 
                     {/* Con la energía final de los dos .xml no hay combustible que elegir: cada
                         vector viene nombrado y en kWh (calculation.js, metodoForzado 'energia_final'). */}

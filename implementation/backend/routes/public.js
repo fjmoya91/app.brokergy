@@ -594,27 +594,32 @@ router.post('/aceptar/:id', uploadAceptacionAny, async (req, res) => {
             await supabase.from('oportunidades').update(updatePayload).eq('id_oportunidad', id);
         } else {
             // 3. Crear nuevo cliente solo si no existe por ID ni por DNI
+            // El `id_cliente` es un uuid y lo pone la BD, como en cualquier otra alta
+            // de cliente (routes/clientes.js). Hasta el 01/12/2026 aquí se inventaba
+            // 'CL' + 6 cifras: Postgres lo rechazaba, el error solo iba al log y la
+            // aceptación seguía SIN cliente ni expediente, perdiendo el DNI, el email
+            // y el IBAN que había tecleado (26RES060_OP45 Ignacio, OP11 Elpidio, OP184).
+            // Regla 253.
             console.log(`[Public] Creando nuevo cliente para DNI ${clienteData.dni}`);
-            const refNum = Math.floor(100000 + Math.random() * 900000);
             const { data: newCli, error: createErr } = await supabase.from('clientes')
-                .insert({
-                    id_cliente: 'CL' + refNum,
-                    ...clienteData
-                }).select().maybeSingle();
-                
-            if (!createErr && newCli) {
-                id_cliente = newCli.id_cliente;
-                
-                const updatePayload = { cliente_id: id_cliente };
-                if (!opp.referencia_cliente || opp.referencia_cliente.trim() === '') {
-                    updatePayload.referencia_cliente = formFields.nombre_razon_social + ' ' + (formFields.apellidos || '');
-                }
+                .insert(normalizeCliente(clienteData))
+                .select().maybeSingle();
 
-                // Vincular oportunidad
-                await supabase.from('oportunidades').update(updatePayload).eq('id_oportunidad', id);
-            } else {
-                console.error("[Public] Error creando nuevo cliente:", createErr?.message || 'Error desconocido');
+            if (createErr || !newCli) {
+                // Se para AQUÍ, antes de marcar la oportunidad como ACEPTADA: el cliente
+                // ve el aviso y puede reintentar con sus datos aún en la página.
+                console.error("[Public] Error creando nuevo cliente:", createErr?.message || 'sin fila devuelta');
+                return res.status(500).json({ error: 'No hemos podido guardar tus datos. Vuelve a intentarlo en unos minutos; si sigue fallando, escríbenos.' });
             }
+            id_cliente = newCli.id_cliente;
+
+            const updatePayload = { cliente_id: id_cliente };
+            if (!opp.referencia_cliente || opp.referencia_cliente.trim() === '') {
+                updatePayload.referencia_cliente = formFields.nombre_razon_social + ' ' + (formFields.apellidos || '');
+            }
+
+            // Vincular oportunidad
+            await supabase.from('oportunidades').update(updatePayload).eq('id_oportunidad', id);
         }
 
         // Si el partner de la oportunidad pide TODOS los avisos de sus clientes,
@@ -814,8 +819,16 @@ router.post('/aceptar/:id', uploadAceptacionAny, async (req, res) => {
             // mira lo que ya tenemos y pide solo lo que falte, o hace el CEE inicial.
             // Solo en la primera aceptación. Si no se le ha podido encargar (apagado,
             // CEE aportado, Claude del WhatsApp caído), el acuse lleva la lista de siempre.
+            // ¿El CEE inicial es el que aportó el cliente? (regla 256). Sin `cee_choice`
+            // (la página ya no lo pregunta) manda el mismo criterio que la propuesta.
+            const ceeApBase = require('../utils/ceeAportado').ceeAportadoDe({
+                ...(opp.datos_calculo || {}),
+                ...(ceeDecision ? { cee_decision: ceeDecision } : {}),
+            });
+            // En una reforma (RES080) se piden además las fotos de la envolvente que cambia.
+            const ceeAp = ceeApBase && { ...ceeApBase, reforma: /RES080/.test(String(numeroExpediente || opp.ficha || '')) };
             const agente = prevEstado !== 'ACEPTADA'
-                ? await aceptacionAgente.encargarTrasAceptacion(numeroExpediente, { ceeAportado: ceeDecision === 'usar_cee_aportado' })
+                ? await aceptacionAgente.encargarTrasAceptacion(numeroExpediente, { ceeAportado: !!ceeAp })
                 : { ok: false, motivo: 'reaceptación' };
             console.log(`[Public] Revisión de la documentación por el agente: ${agente.ok ? 'encargada' : `no (${agente.motivo})`}`);
 
@@ -824,7 +837,18 @@ router.post('/aceptar/:id', uploadAceptacionAny, async (req, res) => {
             // → se pide "si no nos la has enviado ya".
             const caldera = agente.ok ? null : await reformaUploadService.calderaPendiente(opp);
             const listaDocs = (tu) => emailService.documentacionAceptacionTexto(tu, caldera);
-            const bloqueDocs = (tu) => (agente.ok
+            // Con el CEE del cliente no se piden fachadas ni vídeo: lo del EXPEDIENTE.
+            const listaAportado = (tu) => emailService.documentacionCeeAportadoTexto(tu, caldera, '•', { reforma: !!ceeAp?.reforma });
+            const bloqueDocs = (tu) => (ceeAp
+                ? `📁 *Para ${tu ? 'tu' : 'el'} expediente necesitamos ahora:*
+${listaAportado(tu).ahora}
+
+*Al terminar la obra:*
+${listaAportado(tu).despues}
+
+🔗 *${tu ? 'Puedes subirlo aquí' : 'Se puede subir aquí'}:*
+${uploadLink}`
+                : agente.ok
                 ? `📁 ${aceptacionAgente.acuseRevision(tu)}
 
 🔗 Si ya ${tu ? 'tienes' : 'tenéis'} algo a mano, ${tu ? 'puedes subirlo' : 'se puede subir'} aquí:
@@ -848,6 +872,7 @@ ${uploadLink}`);
                     titular: dest.titular,
                     caldera,
                     revisaAgente: agente.ok,
+                    ceeAportado: ceeAp,
                 });
                 console.log(`[Public] Email de aceptación enviado${dest.titular ? ' (a la persona de contacto)' : ''}.`);
             } catch (emailErr) {
@@ -864,7 +889,7 @@ ${uploadLink}`);
 
 El número de expediente asignado es: *${numeroExpediente || 'Pte. confirmar'}*
 
-A partir de este momento, nuestro equipo técnico comenzará a preparar el *Certificado de Eficiencia Energética (CEE) inicial*. Es fundamental que quede presentado *antes de que se presente ninguna factura de la obra*: os avisaremos en cuanto lo esté.
+${ceeAp ? emailService.introCeeAportado(false, ceeAp) : 'A partir de este momento, nuestro equipo técnico comenzará a preparar el *Certificado de Eficiencia Energética (CEE) inicial*. Es fundamental que quede presentado *antes de que se presente ninguna factura de la obra*: os avisaremos en cuanto lo esté.'}
 
 ${bloqueDocs(false)}
 
@@ -881,7 +906,7 @@ Hemos recibido correctamente la aceptación de tu propuesta.
 
 Tu número de expediente asignado es: *${numeroExpediente || 'Pte. confirmar'}*
 
-A partir de este momento, nuestro equipo técnico comenzará a preparar el *Certificado de Eficiencia Energética (CEE) inicial*. Es fundamental que quede presentado *antes de que te presenten ninguna factura de la obra*: te avisaremos en cuanto lo esté.
+${ceeAp ? emailService.introCeeAportado(true, ceeAp) : 'A partir de este momento, nuestro equipo técnico comenzará a preparar el *Certificado de Eficiencia Energética (CEE) inicial*. Es fundamental que quede presentado *antes de que te presenten ninguna factura de la obra*: te avisaremos en cuanto lo esté.'}
 
 ${bloqueDocs(true)}
 
@@ -3618,7 +3643,7 @@ router.post('/anexos-datos/:expedienteId',
             const b = req.body || {};
             const { data: exp, error } = await supabase
                 .from('expedientes')
-                .select('id, numero_expediente, cliente_id, documentacion, instalacion, clientes!cliente_id(id_cliente, notificaciones_contacto_activas, contacto_es_partner), oportunidades!oportunidad_id(datos_calculo, ref_catastral, referencia_cliente)')
+                .select('id, numero_expediente, oportunidad_id, cliente_id, documentacion, instalacion, clientes!cliente_id(id_cliente, notificaciones_contacto_activas, contacto_es_partner), oportunidades!oportunidad_id(datos_calculo, ref_catastral, referencia_cliente)')
                 .eq('id', expedienteId)
                 .maybeSingle();
             if (error) console.error('[anexos-datos] select error:', error.message);
@@ -3657,10 +3682,16 @@ router.post('/anexos-datos/:expedienteId',
             }
 
             // Justificante de titularidad bancaria → carpeta raíz del expediente en Drive.
+            // Se puede subir SOLO (sin ningún otro dato): el cliente que ya dio el IBAN
+            // al aceptar también lo sube aquí (26RES060_328, 02/12/2026).
             const docUpdate = { ...(exp.documentacion || {}) };
             if (req.file) {
-                const driveFolderId = exp.oportunidades?.drive_folder_id || exp.oportunidades?.datos_calculo?.drive_folder_id || exp.oportunidades?.datos_calculo?.inputs?.drive_folder_id;
-                if (driveFolderId) {
+                const driveFolderId = exp.oportunidades?.datos_calculo?.drive_folder_id || exp.oportunidades?.datos_calculo?.inputs?.drive_folder_id;
+                if (!driveFolderId) {
+                    console.error(`[anexos-datos] ${exp.numero_expediente}: sin carpeta de Drive, el justificante no se puede guardar`);
+                    return res.status(409).json({ error: 'No hemos podido guardar el justificante. Mándanoslo por WhatsApp y lo subimos nosotros.' });
+                }
+                {
                     let buf = req.file.buffer;
                     if (req.file.mimetype !== 'application/pdf') buf = await imageToPdf(buf, req.file.mimetype);
                     try {
@@ -3674,8 +3705,20 @@ router.post('/anexos-datos/:expedienteId',
                     }
                 }
             }
+            // Campo a campo por la RPC de merge (regla 22): reescribir `documentacion`
+            // entera pisaba lo que otra ruta hubiera guardado entre medias.
             if (docUpdate.justificante_titularidad_link !== (exp.documentacion || {}).justificante_titularidad_link) {
-                await supabase.from('expedientes').update({ documentacion: docUpdate }).eq('id', expedienteId);
+                const { error: rpcErr } = await supabase.rpc('set_expediente_doc_field', {
+                    p_oportunidad_id: exp.oportunidad_id,
+                    p_field: 'justificante_titularidad_link',
+                    p_value: docUpdate.justificante_titularidad_link,
+                });
+                if (rpcErr) {
+                    console.error('[anexos-datos] guardar justificante:', rpcErr.message);
+                    return res.status(503).json({ error: 'No se ha podido guardar el justificante. Inténtalo de nuevo en un momento.' });
+                }
+            } else if (req.file) {
+                return res.status(500).json({ error: 'No hemos podido guardar el justificante. Mándanoslo por WhatsApp y lo subimos nosotros.' });
             }
 
             // Releer cliente para devolver el estado actualizado de "qué falta".
@@ -4080,6 +4123,10 @@ router.post('/anexos-upload/:expedienteId',
         ]),
         // Vía FM: los documentos generados que firma el cliente (fm_informado_fg…).
         ...CAMPOS_FM_CLIENTE.map(k => ({ name: `fm_${k}`, maxCount: 1 })),
+        // El TRAZO de la firma a mano (PNG transparente, recortado), del titular y
+        // de cada cedente, para poder reutilizarlo en un requerimiento (regla 258).
+        { name: 'firma_png', maxCount: 1 },
+        ...[1, 2, 3, 4].map(i => ({ name: `firma_png_${i}`, maxCount: 1 })),
     ]),
     async (req, res) => {
         try {
@@ -4294,6 +4341,27 @@ router.post('/anexos-upload/:expedienteId',
 
             res.json({ success: true, recibido });
 
+            // El TRAZO de la firma (PNG) de cada firmante, a «6. ANEXOS CAE» para poder
+            // reutilizarlo en un requerimiento (regla 258). Solo la firmada con el dedo
+            // en el asistente; aparte, y un fallo no toca lo ya guardado.
+            if (firmaOrigen === 'asistente') {
+                const pngs = [0, 1, 2, 3, 4]
+                    .map(i => ({ i, f: req.files?.[i ? `firma_png_${i}` : 'firma_png']?.[0] }))
+                    .filter(x => x.f?.buffer);
+                if (pngs.length) setImmediate(async () => {
+                    let cedentes = [];
+                    try { cedentes = (await loadCedentes()).cedentesDe(exp.clientes || {}); } catch (_) { /* sin nombres */ }
+                    const firmasGuardadas = require('../services/firmasGuardadas');
+                    for (const { i, f } of pngs) {
+                        await firmasGuardadas.guardar(expedienteId, {
+                            buffer: f.buffer, indice: i, nombre: cedentes[i]?.nombre || '',
+                            origen: 'anexos', documento: recibido.join(' + ') || 'Anexos',
+                            driveFolderId, numero: numexpte,
+                        }).catch(e => console.warn(`[anexos-upload] firma PNG ${i}:`, e.message));
+                    }
+                });
+            }
+
             // Si contesta una INEXACTITUD abierta, va solo a su E{n} y al requerimiento
             // (la incidencia sigue abierta). Aparte: el cliente no espera a Drive.
             setImmediate(() => require('../services/inexactitudesLote')
@@ -4407,6 +4475,98 @@ router.get('/anexos-upload/:expedienteId/descargar/:doc', async (req, res) => {
         res.status(500).json({ error: 'Error al descargar el documento' });
     }
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// REGISTRO DEL CEE EN LA COMUNIDAD — /firmar-registro-cee/:id (regla 255)
+// Los papeles que el PROPIETARIO firma para que el técnico registre el CEE donde la
+// comunidad los pide (Valencia: delegación + acta de visita; Andalucía: Anexo II),
+// con el MISMO asistente de firma a mano que el Convenio. El UUID del expediente es
+// la credencial del enlace (mismo patrón que /firmar-anexos). No se devuelve ni un
+// enlace de Drive ni un dato personal más que el nombre para saludar.
+// ─────────────────────────────────────────────────────────────────────────────
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const registroCcaa = () => require('../services/registroCeeCcaa');
+
+router.get('/registro-ccaa/:id', async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Enlace no válido' });
+    try {
+        const ctx = await registroCcaa().contexto(req.params.id);
+        if (!ctx.comunidad) return res.status(404).json({ error: 'Este expediente no necesita documentos para registrar el certificado' });
+        res.json({
+            numero_expediente: ctx.numero,
+            cliente_nombre: String(ctx.cli?.nombre_razon_social || '').split(/\s+/)[0] || '',
+            comunidad: ctx.comunidad,
+            docs: ctx.docs.map(d => ({ clave: d.clave, titulo: d.titulo, corto: d.corto, enMensaje: d.enMensaje, firmado: d.firmado || d.omitido, disponible: !d.problema })),
+            pendientes: ctx.pendientes.filter(d => !d.problema).map(d => d.clave),
+            dni_tenemos: ctx.dniTenemos,
+            firmado_at: ctx.registro.firmado_at || null,
+        });
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.status ? e.message : 'No se pudo cargar' });
+    }
+});
+
+// El PDF relleno con la fecha de HOY, para leerlo y firmarlo.
+router.get('/registro-ccaa/:id/descargar/:doc', async (req, res) => {
+    if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Enlace no válido' });
+    try {
+        const r = registroCcaa();
+        const ctx = await r.contexto(req.params.id);
+        if (!ctx.comunidad) return res.status(404).json({ error: 'Documento no disponible' });
+        const buf = await r.generarPdf(ctx, req.params.doc);
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `inline; filename="${ctx.numero} - ${req.params.doc}.pdf"`);
+        res.setHeader('Cache-Control', 'no-store');
+        res.send(buf);
+    } catch (e) {
+        res.status(e.status || 500).json({ error: e.status ? e.message : 'No se pudo generar el documento' });
+    }
+});
+
+// Lo firmado (los PDF ya estampados por el navegador) + el DNI.
+router.post('/registro-ccaa/:id',
+    upload.fields([
+        { name: 'delegacion', maxCount: 1 }, { name: 'acta', maxCount: 1 }, { name: 'anexo_ii', maxCount: 1 },
+        { name: 'dni_frontal', maxCount: 1 }, { name: 'dni_trasero', maxCount: 1 }, { name: 'dni_pdf', maxCount: 1 },
+        { name: 'firma_png', maxCount: 1 },
+    ]),
+    async (req, res) => {
+        if (!UUID_RE.test(req.params.id)) return res.status(404).json({ error: 'Enlace no válido' });
+        try {
+            const r = registroCcaa();
+            const ctx = await r.contexto(req.params.id);
+            if (!ctx.comunidad) return res.status(404).json({ error: 'Este expediente no necesita documentos' });
+            const f = req.files || {};
+            const firmados = {};
+            for (const d of ctx.docs) {
+                const x = f[d.clave]?.[0];
+                if (!x) continue;
+                if (x.mimetype !== 'application/pdf' && !/\.pdf$/i.test(x.originalname || '')) return res.status(400).json({ error: `${d.corto}: tiene que ser un PDF` });
+                firmados[d.clave] = x.buffer;
+            }
+            const out = await r.guardarFirmados(ctx, firmados, {
+                pdf: f.dni_pdf?.[0]?.buffer || null,
+                frontal: f.dni_frontal?.[0] || null,
+                trasero: f.dni_trasero?.[0] || null,
+            }, { origen: req.body?.firma_origen === 'asistente' ? 'asistente' : 'papel' });
+            res.json({ ok: true, recibido: out.recibido });
+
+            // El trazo (PNG) de la firma con el dedo, para reutilizarlo (regla 258).
+            const png = f.firma_png?.[0]?.buffer;
+            if (png && req.body?.firma_origen === 'asistente') setImmediate(() => {
+                const documento = ctx.docs.filter(d => firmados[d.clave]).map(d => d.corto || d.titulo).join(' + ') || 'Registro del CEE';
+                require('../services/firmasGuardadas').guardar(ctx.exp?.id || req.params.id, {
+                    buffer: png, indice: 0, nombre: ctx.cli?.es_empresa
+                        ? [ctx.cli?.representante_nombre, ctx.cli?.representante_apellidos].filter(Boolean).join(' ')
+                        : [ctx.cli?.nombre_razon_social, ctx.cli?.apellidos].filter(Boolean).join(' '),
+                    origen: 'registro_ccaa', documento, numero: ctx.numero,
+                }).catch(e => console.warn('[registro-ccaa] firma PNG:', e.message));
+            });
+        } catch (e) {
+            console.error('[registro-ccaa upload]', e.message);
+            res.status(e.status || 500).json({ error: e.status ? e.message : 'No se pudo guardar. Inténtalo de nuevo.' });
+        }
+    });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // FIRMA EN CADENA DEL LOTE POR EL SUJETO OBLIGADO — /firmar-lote/:loteId

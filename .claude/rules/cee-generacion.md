@@ -72,7 +72,7 @@ paths:
 
 ## Documentos del área (nivel 3)
 
-- `docs/conocimiento/cee-generacion/ce3x-2-3-y-3-1-se-certifica-con-las-dos.md` — CE3X 2.3 y 3.1 — se certifica con las DOS (2026-10-02) · 14,0 KB
+- `docs/conocimiento/cee-generacion/ce3x-2-3-y-3-1-se-certifica-con-las-dos.md` — CE3X 2.3 y 3.1 — se certifica con las DOS (2026-10-02) · 15,0 KB
 - `docs/conocimiento/cee-generacion/ce3x-3-2-la-vigente-y-el-autoconsumo-mes-a-mes.md` — CE3X 3.2 — la vigente desde el 08/10/2026, y el AUTOCONSUMO mes a mes · 14,6 KB
 - `docs/conocimiento/cee-generacion/el-acs-que-hace-otra-maquina-tambien-se-escribe.md` — El ACS que hace OTRA máquina también se escribe (2026-09-14) · 3,8 KB
 - `docs/conocimiento/cee-generacion/el-motor-de-ce3x-en-el-servidor.md` — El motor de CE3X en el SERVIDOR: calificar sin el PC encendido (2026-11-23) · 9,3 KB
@@ -83,7 +83,7 @@ paths:
 - `docs/conocimiento/cee-generacion/generar-el-cee-inicial-desde-las-fotos-skill-generar-cee-inicial/paredes-en-el-linde-sin-ventanas-y-sin-fotos.md` — Una pared en el LINDE no tiene ventanas ni se le piden fotos (2026-10-24) · 2,8 KB
 - `docs/conocimiento/cee-generacion/la-caldera-existente-segun-la-ficha-y-el-deposito-de-la-medida.md` — La caldera EXISTENTE según la ficha, y el depósito de la MEDIDA (2026-10-21) · 2,6 KB
 - `docs/conocimiento/cee-generacion/la-medida-de-mejora-de-una-hibridacion/00-la-medida-de-mejora-de-una-hibridacion.md` — La medida de mejora de una HIBRIDACIÓN (2026-09-16) · 4,7 KB
-- `docs/conocimiento/cee-generacion/la-medida-de-mejora-de-una-hibridacion/el-cee-final-de-un-res060-copiando-el-inicial.md` — El CEE FINAL de un RES060: se COPIA el inicial (2026-10-08) · 12,6 KB
+- `docs/conocimiento/cee-generacion/la-medida-de-mejora-de-una-hibridacion/el-cee-final-de-un-res060-copiando-el-inicial.md` — El CEE FINAL de un RES060: se COPIA el inicial (2026-10-08) · 12,7 KB
 - `docs/conocimiento/cee-generacion/la-medida-de-mejora-de-una-hibridacion/el-cee-final-desde-la-medida-de-mejora-del-inicial-del-tecnico.md` — El CEE FINAL desde la MEDIDA DE MEJORA del inicial del técnico (2026-09-30) · 8,1 KB
 - `docs/conocimiento/cee-generacion/la-medida-de-mejora-de-una-hibridacion/el-cee-final-se-hace-copiando-el-inicial.md` — El CEE FINAL se hace COPIANDO el inicial (2026-09-13) · 6,2 KB
 - `docs/conocimiento/cee-generacion/la-medida-de-mejora-de-una-hibridacion/y-el-cee-final-igual.md` — Y el CEE FINAL, igual (2026-09-16) · 3,6 KB
@@ -108,6 +108,8 @@ paths:
 3.1 cada salto de línea lleva `<br>` delante**
   - **REGLA — lo que sale habla el IDIOMA DEL v2.0**
   - **REGLA — el camino del v2.0 no se toca, y se VIGILA**
+  - **REGLA — la superficie del v3.0 es `<DatosBalance><AreaRef>`, la de los kWh/m², nunca la
+`<SuperficieUtil>` del RD 390/2021**
   - **REGLA — un `<Generador>` con `<EsFicticio/>` NO existe**
 - `docs/conocimiento/cee-generacion/ce3x-3-2-la-vigente-y-el-autoconsumo-mes-a-mes.md`
   - **REGLA — la 3.1 y la 3.2 son las versiones «modernas»**

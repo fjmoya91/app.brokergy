@@ -41,7 +41,9 @@ function infoDemo() {
             nombre_razon_social: 'MARÍA', apellidos: 'GARCÍA LÓPEZ',
             email: datos ? '' : 'maria@ejemplo.es', telefono: '600000000',
             dni: datos ? '' : '00000000T', iban: '',
-            falta_email: datos, falta_dni: datos, falta_iban: datos, justificante_subido: false,
+            falta_email: datos, falta_dni: datos, falta_iban: datos,
+            // ?justificante: el IBAN está y falta solo el justificante (26RES060_328)
+            falta_justificante: datos || q.has('justificante'), justificante_subido: !(datos || q.has('justificante')),
         },
         anexo_i_enviado: !datos && !preparando, anexo_cesion_enviado: !datos && !preparando,
         anexo_i_disponible: !datos && !preparando, anexo_cesion_disponible: !datos && !preparando && !q.has('requerimiento'),
@@ -200,7 +202,7 @@ const Ico = ({ size = 22, sw = 2, children }) => (
         {children}
     </svg>
 );
-const IcoAlerta = (p) => <Ico {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></Ico>;
+export const IcoAlerta = (p) => <Ico {...p}><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></Ico>;
 const IcoEscudo = (p) => <Ico {...p}><path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3z" /><path d="M9 12l2 2 4-4" /></Ico>;
 const IcoPluma = (p) => <Ico {...p}><path d="M4 20c3-1 5-1 7 0s4 1 6-1" /><path d="M14.5 4.5l5 5L11 18H6v-5l8.5-8.5z" /></Ico>;
 const IcoPapel = (p) => <Ico {...p}><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5z" /><path d="M14 3v5h5M9 13h6M9 17h4" /></Ico>;
@@ -212,14 +214,14 @@ const IcoFlecha = (p) => <Ico {...p}><path d="M9 6l6 6-6 6" /></Ico>;
 const IcoAtras = (p) => <Ico {...p}><path d="M15 6l-6 6 6 6" /></Ico>;
 const IcoMano = (p) => <Ico {...p}><path d="M14 4.5l5.5 5.5M5 19l3.5-.8L19 7.7a1.9 1.9 0 0 0-2.7-2.7L5.8 15.5 5 19z" /></Ico>;
 
-const Spinner = ({ size = 20 }) => (
+export const Spinner = ({ size = 20 }) => (
     <svg className="fa-spin" width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".25" strokeWidth="3" />
         <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
     </svg>
 );
 
-const CheckDibujado = () => (
+export const CheckDibujado = () => (
     <svg className="fa-check" viewBox="0 0 60 60" width="76" height="76" aria-hidden="true">
         <circle cx="30" cy="30" r="26.5" pathLength="100" />
         <path d="M19 31l7.5 7.5L42 23" pathLength="100" />
@@ -237,7 +239,7 @@ async function fetchPdfBase64(url) {
 const b64ToBlob = (b64) => new Blob([Uint8Array.from(atob(b64), c => c.charCodeAt(0))], { type: 'application/pdf' });
 
 // El nombre de pila en minúsculas con la inicial en mayúscula: en la ficha viene en MAYÚSCULAS.
-const nombrePila = (s) => {
+export const nombrePila = (s) => {
     const p = String(s || '').trim().split(/\s+/)[0] || '';
     return p ? p.charAt(0).toUpperCase() + p.slice(1).toLowerCase() : '';
 };
@@ -288,7 +290,7 @@ function Campo({ label, value, onChange, type = 'text', placeholder, uppercase, 
     );
 }
 
-const Aviso = ({ tono = 'ambar', titulo, children }) => (
+export const Aviso = ({ tono = 'ambar', titulo, children }) => (
     <div className={`fa-aviso fa-aviso-${tono}`} role={tono === 'ambar' ? 'alert' : undefined}>
         <span className="fa-ico-tile">{tono === 'ok' ? <IcoOk size={20} /> : <IcoAlerta size={20} />}</span>
         <div>
@@ -298,7 +300,7 @@ const Aviso = ({ tono = 'ambar', titulo, children }) => (
     </div>
 );
 
-const Marco = ({ info, saludo, demo = false, children }) => (
+export const Marco = ({ info, saludo, demo = false, children }) => (
     <div className="fa">
         <style>{CSS}</style>
         <div className="fa-filete-top" />
@@ -362,6 +364,7 @@ export function FirmarAnexosView({ expedienteId }) {
     const [justificante, setJustificante] = useState(null);
     const [savingDatos, setSavingDatos] = useState(false);
     const [datosMsg, setDatosMsg] = useState(null); // { ok, text }
+    const [justifMsg, setJustifMsg] = useState(null); // { ok, text } — subida del justificante suelto
 
     const loadInfo = () => {
         if (esDemo) { setInfo(infoDemo()); return Promise.resolve(); }
@@ -450,6 +453,34 @@ export function FirmarAnexosView({ expedienteId }) {
         return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
     };
 
+    // Solo el justificante: el IBAN ya lo dio (al aceptar) y no hay más datos que
+    // pedirle. Antes la casilla solo salía si faltaba el IBAN y el cliente no tenía
+    // dónde subirlo (26RES060_328, 02/12/2026).
+    const handleSubirJustificante = async () => {
+        if (!justificante) { setJustifMsg({ ok: false, text: 'Elige el justificante (PDF o foto) antes de enviarlo.' }); return; }
+        setSavingDatos(true); setJustifMsg(null);
+        if (esDemo) {
+            setTimeout(() => {
+                setInfo(prev => ({ ...prev, datos_cliente: { ...prev.datos_cliente, falta_justificante: false, justificante_subido: true } }));
+                setJustificante(null); setSavingDatos(false);
+                setJustifMsg({ ok: true, text: '¡Justificante recibido! Gracias.' });
+            }, 700);
+            return;
+        }
+        try {
+            const fd = new FormData();
+            fd.append('justificante', justificante);
+            const { data } = await axios.post(`${API_URL}/anexos-datos/${expedienteId}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+            if (data?.datos_cliente) setInfo(prev => ({ ...prev, datos_cliente: data.datos_cliente }));
+            setJustificante(null);
+            setJustifMsg({ ok: true, text: '¡Justificante recibido! Gracias.' });
+        } catch (e) {
+            setJustifMsg({ ok: false, text: e.response?.data?.error || 'No se pudo subir el justificante. Inténtalo de nuevo.' });
+        } finally {
+            setSavingDatos(false);
+        }
+    };
+
     const handleGuardarDatos = async () => {
         const errs = [];
         if (dc.falta_email) {
@@ -463,7 +494,7 @@ export function FirmarAnexosView({ expedienteId }) {
             if (!c) errs.push('IBAN');
             else if (!/^ES\d{22}$/.test(c)) errs.push('un IBAN válido (ES + 22 dígitos)');
         }
-        if (dc.falta_iban && !justificante && !dc.justificante_subido) errs.push('el justificante de titularidad bancaria');
+        if (dc.falta_justificante && !justificante) errs.push('el justificante de titularidad bancaria');
         if (errs.length) { setDatosMsg({ ok: false, text: 'Falta o es incorrecto: ' + errs.join(', ') + '.' }); return; }
 
         setSavingDatos(true); setDatosMsg(null);
@@ -701,6 +732,31 @@ export function FirmarAnexosView({ expedienteId }) {
                     </Aviso>
                 ))}
 
+                {/* Falta solo el justificante (el IBAN ya está): se sube aquí, sin
+                    esperar a los anexos ni rellenar nada más. */}
+                {!done && !faltanDatos && (dc.falta_justificante || justifMsg) && (
+                    <div className="fa-card">
+                        <div className="fa-filete-fino" />
+                        <p className="fa-eyebrow">Justificante de la cuenta</p>
+                        {dc.falta_justificante && (
+                            <div className="fa-campos">
+                                <DropZone file={justificante} onPick={f => pickFile(f, setJustificante)} alreadyUploaded={false} accept="image/*,application/pdf" obligatorio
+                                    title="Justificante de titularidad bancaria" desc="Un certificado del banco o una captura de la app donde se vea el titular y el IBAN de la cuenta donde vas a cobrar (PDF o foto)." />
+                            </div>
+                        )}
+                        {justifMsg && (
+                            <div className="fa-mt"><Aviso tono={justifMsg.ok ? 'ok' : 'ambar'}><p>{justifMsg.text}</p></Aviso></div>
+                        )}
+                        {dc.falta_justificante && (
+                            <div className="fa-btns2">
+                                <button className="fa-btn fa-btn-pri" onClick={handleSubirJustificante} disabled={savingDatos || !justificante}>
+                                    {savingDatos ? <><Spinner /> Subiendo…</> : 'Enviar justificante'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {done ? (
                     <div className="fa-card">
                         <p className="fa-txt" style={{ marginTop: 0 }}>Gracias. Con esto seguimos con la tramitación de tu expediente <b>{info.numero_expediente}</b>. Te avisaremos cuando haya novedades.</p>
@@ -720,7 +776,7 @@ export function FirmarAnexosView({ expedienteId }) {
                             {!dc.telefono && <Campo label="Teléfono" type="tel" value={datos.telefono} onChange={v => setDato('telefono', v)} placeholder="600 000 000" autoComplete="tel" />}
                             {dc.falta_dni && <Campo label="DNI / CIF" value={datos.dni_cif} onChange={v => setDato('dni_cif', v)} placeholder="00000000A" uppercase />}
                             {dc.falta_iban && <Campo label="IBAN (nº de cuenta)" value={datos.iban} onChange={v => setDato('iban', v)} placeholder="ES00 0000 0000 0000 0000 0000" uppercase mono />}
-                            {dc.falta_iban && (
+                            {(dc.falta_iban || dc.falta_justificante) && (
                                 <DropZone file={justificante} onPick={f => pickFile(f, setJustificante)} alreadyUploaded={dc.justificante_subido} accept="image/*,application/pdf" obligatorio
                                     title="Justificante de titularidad bancaria" desc="Un documento del banco donde se vea tu nombre y el IBAN (PDF o foto)." />
                             )}
