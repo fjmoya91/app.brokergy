@@ -500,11 +500,16 @@ async function createExpediente(uuid_oportunidad, id_cliente, manualNumber = nul
             `hibridacion=${instalacion.hibridacion} potencia=${instalacion.potencia_bomba} ` +
             `cb_base=${instalacion.hibridacion_metodo}${instalacion.hibridacion_metodo === 'caldera' ? `/${instalacion.potencia_caldera}kW` : ''}`);
 
-        // Decisión del cliente en la firma sobre el CEE inicial (si aportó uno):
-        // 'usar_cee_aportado' → NO se pide un CEE nuevo al certificador; queda para revisión interna.
-        // 'calcular_cee_nuevo' (o sin decisión) → flujo normal (se solicita CEE al certificador).
+        // ¿El CEE inicial es el que APORTÓ el cliente? (regla 256, utils/ceeAportado.js)
+        // Sí → NO se encarga uno nuevo al certificador; queda para revisión interna, y al
+        // cliente no se le piden las fotos ni el vídeo de la casa (son para hacerlo
+        // nosotros), sino el registro, el XML y la etiqueta del suyo.
+        // Desde el 26/10/2026 la aceptación ya no pregunta (`cee_decision` null): sin
+        // decisión manda lo mismo que en el mensaje de la propuesta (CEE ajeno y la
+        // simulación calculada con él). 'calcular_cee_nuevo' → el flujo de siempre.
         const ceeDecision = op.datos_calculo?.cee_decision || null;
-        const clienteAportaCee = ceeDecision === 'usar_cee_aportado' && !!opInputs.cee_previo;
+        const clienteAportaCee = !!opInputs.cee_previo
+            && require('../utils/ceeAportado').clienteAportaCee(op.datos_calculo);
 
         const cee = {
             // Todo expediente NACE con el certificador de la casa (Fran), salvo
@@ -521,7 +526,7 @@ async function createExpediente(uuid_oportunidad, id_cliente, manualNumber = nul
             // pinta igual que si se hubieran subido sus .xml a mano.
             cee_final: opInputs.xmlDemandDataFinal || null,
             demanda_calefaccion_manual: opInputs.demandaCalefaccionManual || null,
-            cee_decision: ceeDecision,
+            cee_decision: ceeDecision || (clienteAportaCee ? 'usar_cee_aportado' : null),
             cliente_aporta_cee: clienteAportaCee,
             cee_previo_data: clienteAportaCee ? (opInputs.cee_previo || null) : null,
             cee_final_data: opInputs.cee_final || null,
@@ -1180,7 +1185,56 @@ async function migrateExpedienteFromXml({
     return newExp;
 }
 
+/**
+ * REGLA 256 — La casilla «CEE del cliente válido» de una oportunidad ya ACEPTADA se lleva
+ * a su expediente (Fran, 02/12/2026, 26RES060FM_329 David Morales: «marcar alguna opción
+ * de CEE aportado válido»). En el expediente manda `cee.cliente_aporta_cee`, así que sin
+ * esto la casilla no cambiaría lo que se le pide al cliente.
+ *   - Marcada: `cliente_aporta_cee` true, `cee_decision` 'usar_cee_aportado', el CEE
+ *     inicial pasa de «sin encargar» a PTE_REVISION y el agente de la aceptación deja de
+ *     perseguirlo (no se encarga a nadie).
+ *   - Desmarcada: `cliente_aporta_cee` false, `cee_decision` 'calcular_cee_nuevo'; el
+ *     seguimiento no se toca (encargarlo es una decisión aparte).
+ * Solo actúa si la casilla está FIJADA (boolean) y el expediente dice otra cosa. Escribe
+ * `cee` campo a campo por su RPC: `cee` entero lleva los XML (regla 22).
+ * @returns {Promise<null|{numero:string, aporta:boolean}>}
+ */
+async function sincronizarCeeAportado(oportunidadId, datosCalculo) {
+    const valido = datosCalculo?.inputs?.cee_aportado_valido;
+    if (typeof valido !== 'boolean' || !oportunidadId) return null;
+    const { data: exp, error } = await supabase.from('expedientes')
+        .select('id, numero_expediente, seguimiento, aporta:cee->cliente_aporta_cee')
+        .eq('oportunidad_id', oportunidadId).maybeSingle();
+    if (error || !exp) return null;
+    const ahora = exp.aporta === true || exp.aporta === 'true';
+    if (ahora === valido) return null;
+    for (const [campo, valor] of [
+        ['cliente_aporta_cee', valido],
+        ['cee_decision', valido ? 'usar_cee_aportado' : 'calcular_cee_nuevo'],
+    ]) {
+        const { error: e } = await supabase.rpc('set_expediente_cee_field', { p_expediente_id: exp.id, p_field: campo, p_value: valor });
+        if (e) throw new Error(`cee.${campo}: ${e.message}`);
+    }
+    if (valido) {
+        const seg = exp.seguimiento || {};
+        if (!seg.cee_inicial || seg.cee_inicial === 'PTE_ENVIO_CERT') {
+            await supabase.from('expedientes').update({ seguimiento: { ...seg, cee_inicial: 'PTE_REVISION' } }).eq('id', exp.id);
+        }
+        try { await require('./aceptacionAgente').quitar?.(exp.id); } catch (_) { /* el índice es una pista */ }
+    }
+    try {
+        await anadirAlHistorial(supabase, exp.id, {
+            id: `${Date.now()}_cee_aportado`, tipo: 'sistema', fecha: new Date().toISOString(),
+            texto: valido
+                ? 'CEE del cliente marcado como válido: es el CEE inicial (no se hace otro).'
+                : 'CEE del cliente desmarcado: se hará un CEE inicial nuevo.',
+        });
+    } catch (_) { /* el historial no para el guardado */ }
+    return { numero: exp.numero_expediente, aporta: valido };
+}
+
 module.exports = {
+    sincronizarCeeAportado,
     createExpediente,
     migrateExpedienteProgram,
     migrateExpedienteFromXml,

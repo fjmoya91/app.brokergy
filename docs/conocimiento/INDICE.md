@@ -17,7 +17,7 @@
 | `clientes` | Clientes y partners — fichas, propietarios y cedentes, contactos comercial/técnico, cobro y venta cruzada | `.claude/rules/clientes.md` · 27,1 KB | 9 |
 | `consultas` | _(sin regla de nivel 2: lo que vale siempre está en CLAUDE.md)_ | — | 11 |
 | `cuadro-mando` | Cuadro de mando de dirección — EBITDA, caja, salud, previsión y negocio de toda la empresa | `.claude/rules/cuadro-mando.md` · 6,5 KB | 2 |
-| `documentacion-fotos` | Documentación y fotos — DocsManager, alcance, subida en tanda, buzón, ventanas, fotos del WhatsApp, Anexo Fotográfico | `.claude/rules/documentacion-fotos.md` · 20,2 KB | 25 |
+| `documentacion-fotos` | Documentación y fotos — DocsManager, alcance, subida en tanda, buzón, ventanas, fotos del WhatsApp, Anexo Fotográfico | `.claude/rules/documentacion-fotos.md` · 22,0 KB | 26 |
 | `documentos` | Documentos oficiales — CIFO, fichas e impresos, Anexo I, Convenio de Cesión, hitos, rechazo y re-firma | `.claude/rules/documentos.md` · 58,9 KB | 14 |
 | `envolvente-ce3x` | Envolvente y CE3X — plano, motor y geometría, cerramientos y transmitancias, croquis, administrativos del .cex, PVGIS | `.claude/rules/envolvente-ce3x.md` · 117,0 KB | 44 |
 | `expedientes` | Expedientes — ciclo de vida, listado y columnas, rechazo, carpetas de Drive por estado | `.claude/rules/expedientes.md` · 17,1 KB | 5 |
@@ -347,6 +347,7 @@
 - **253** → `.claude/rules/oportunidades.md` — Al aceptar, el cliente NUEVO se crea sin `id_cliente`: el uuid lo pone la BD; y si el alta falla, la aceptac…
 - **254** → `.claude/rules/propuesta.md` — Si el CEE inicial lo APORTÓ el cliente (otro certificador) y la propuesta se calcula con él, el mensaje NO d…
 - **255** → `.claude/rules/cee.md` — Donde la comunidad lo pide, el PROPIETARIO firma con el dedo en el móvil los papeles para REGISTRAR el CEE, …
+- **256** → `.claude/rules/documentacion-fotos.md` — Con el CEE inicial que APORTÓ el cliente (y con el que se calculó la propuesta) no se le piden fachada, pati…
 
 ## Documentos por área
 
@@ -517,6 +518,7 @@
 
 ### documentacion-fotos
 
+- `docs/conocimiento/documentacion-fotos/con-el-cee-del-cliente-no-se-piden-fotos-para-el-cee.md` — Con el CEE del cliente no se piden las fotos para el CEE (2026-12-02)
 - `docs/conocimiento/documentacion-fotos/el-anexo-fotografico-de-un-res080-ve-la-envolvente.md` — El Anexo Fotográfico de un RES080 ve la ENVOLVENTE (2026-09-07)
 - `docs/conocimiento/documentacion-fotos/el-bloque-del-parte-sin-las-fotos-no-hay-certificado.md` — El bloque del parte: sin las fotos, no hay certificado
 - `docs/conocimiento/documentacion-fotos/el-boton-fotos-del-expediente-abre-el-gestor-de-documentacion.md` — El botón «Fotos» del expediente abre el gestor de DOCUMENTACIÓN

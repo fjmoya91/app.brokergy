@@ -619,12 +619,52 @@ const documentacionAceptacionTexto = (tu = true, caldera = null, vineta = '•')
     return { necesarios: l(d.necesarios), ayuda: l(d.ayuda) };
 };
 
+// ── CEE APORTADO por el cliente (regla 256, utils/ceeAportado.js) ──────────────
+// Fran, 02/12/2026 (26RES060_328): con su CEE inicial dado por bueno NO se le piden
+// las fotos de las paredes, el vídeo ni los planos (son para hacerlo nosotros). Se le
+// pide lo que hace FAVORABLE el expediente: del CEE, el registro, el XML y la etiqueta
+// (del inicial y del final), y las fotos del expediente (caldera antes; máquinas
+// nuevas con sus placas, caldera retirada y facturas después). Dos bloques: lo de
+// AHORA y lo de AL TERMINAR LA OBRA. Sin el aviso de «no factures hasta que
+// presentemos el CEE»: su CEE inicial ya está registrado, antes de la obra.
+const introCeeAportado = (tu = true, ceeAportado = null) => {
+    const fecha = ceeAportado?.fecha ? `, de fecha ${ceeAportado.fecha}` : '';
+    return tu
+        ? `Como Certificado de Eficiencia Energética (CEE) inicial usamos el que nos has aportado${fecha}, así que no hace falta hacer otro ni que nos mandes fotos o vídeos de la casa para el certificado.`
+        : `Como Certificado de Eficiencia Energética (CEE) inicial usamos el que aportó el cliente${fecha}, así que no hace falta hacer otro ni mandarnos fotos o vídeos de la vivienda para el certificado.`;
+};
+// `reforma`: solo en un RES080 se piden las fotos de la envolvente que cambia.
+const documentacionCeeAportado = (tu = true, caldera = null, { reforma = false } = {}) => ({
+    ahora: [
+        `Del CEE inicial: el justificante de registro en la Junta, el archivo .xml y la etiqueta energética. Si no ${tu ? 'los tienes' : 'los tenéis'}, ${tu ? 'pídeselos' : 'pedídselos'} al técnico que lo hizo.`,
+        lineaCalderaAceptacion(caldera, tu),
+        reforma ? `Fotos de las ventanas, la cubierta o la fachada que ${tu ? 'vas' : 'se van'} a cambiar, tal y como están ahora.` : null,
+    ].filter(Boolean),
+    despues: [
+        'Fotos de la máquina nueva de fuera y de la de dentro, cada una con otra foto de su placa de características (que se lea el número de serie).',
+        caldera?.hay === false ? null
+            : caldera?.esCaldera === false
+                ? 'Foto del sitio donde estaba el equipo de calefacción antiguo, ya retirado.'
+                : 'Foto del sitio donde estaba la caldera, ya retirada.',
+        'Las facturas de la obra.',
+        'El CEE final, hecho por el técnico al terminar la obra: el PDF firmado, el justificante de registro, el archivo .xml y la etiqueta energética.',
+    ].filter(Boolean),
+});
+const documentacionCeeAportadoTexto = (tu = true, caldera = null, vineta = '•', opts = {}) => {
+    const d = documentacionCeeAportado(tu, caldera, opts);
+    const l = (arr) => arr.map(x => `${vineta} ${x}`).join('\n');
+    return { ahora: l(d.ahora), despues: l(d.despues) };
+};
+
 // `titular`: solo cuando lo recibe la PERSONA DE CONTACTO del cliente (o el partner
 // que lleva la relación): entonces la propuesta aceptada es la de ese titular.
 // `revisaAgente`: el agente revisa lo que ya tenemos y pide solo lo que falte
 // (aceptacionAgente.js), así que no va la lista genérica de documentos.
-const sendAcceptanceNotificationEmail = async ({ to, userName, numeroExpediente, uploadLink, titular = null, caldera = null, revisaAgente = false }) => {
+const sendAcceptanceNotificationEmail = async ({ to, userName, numeroExpediente, uploadLink, titular = null, caldera = null, revisaAgente = false, ceeAportado = null }) => {
     const subject = `Aceptación recibida [Exp ${numeroExpediente || ''}] — Brokergy`;
+    // Con el CEE del cliente (regla 256), otro correo: ni «lo preparamos nosotros» ni
+    // el aviso de las facturas, y la lista es la del expediente.
+    if (ceeAportado) return sendAcceptanceCeeAportado({ to, userName, numeroExpediente, uploadLink, titular, caldera, ceeAportado });
     const docsAcept = documentacionAceptacion(!titular, caldera);
     const docsAceptTxt = documentacionAceptacionTexto(!titular, caldera, '-');
     const revision = revisaAgente ? require('./aceptacionAgente').acuseRevision(!titular) : null;
@@ -684,6 +724,42 @@ const sendAcceptanceNotificationEmail = async ({ to, userName, numeroExpediente,
         ? `¡Hola, ${userName}!\n\nHemos recibido correctamente la aceptación de tu propuesta. Muchas gracias.\n\n${numeroExpediente ? `Tu número de expediente es: ${numeroExpediente}\n\n` : ''}A partir de ahora nos ponemos con el Certificado de Eficiencia Energética (CEE): de prepararlo y presentarlo nos encargamos nosotros. ${revision}\n\nMUY IMPORTANTE ANTES DE EMPEZAR LA OBRA: no dejes que te presenten ninguna factura hasta que te avisemos con un nuevo mensaje confirmando que el CEE ya está presentado — es la condición para no perder la ayuda. Si pasan unos días sin noticias nuestras, o si tenéis prisa por facturar, escríbenos sin problema: preferimos que preguntes antes de que se cuele una factura.\n\n${uploadLink ? `Si ya tienes algo a mano, puedes subirlo aquí:\n${uploadLink}\n\nO también p` : `Si ya tienes algo a mano, p`}uedes enviarlo por:\nEmail: info@brokergy.es\nWhatsApp: 623 926 179\n\nUn saludo,\nEquipo BROKERGY`
         : `¡Hola, ${userName}!\n\nHemos recibido correctamente la aceptación de tu propuesta. Muchas gracias.\n\n${numeroExpediente ? `Tu número de expediente es: ${numeroExpediente}\n\n` : ''}A partir de ahora nos ponemos con el Certificado de Eficiencia Energética (CEE): de prepararlo y presentarlo nos encargamos nosotros. Para poder hacerlo cuanto antes necesitamos la documentación de abajo.\n\nMUY IMPORTANTE ANTES DE EMPEZAR LA OBRA: no dejes que te presenten ninguna factura hasta que te avisemos con un nuevo mensaje confirmando que el CEE ya está presentado — es la condición para no perder la ayuda. Si pasan unos días sin noticias nuestras, o si tenéis prisa por facturar, escríbenos sin problema: preferimos que preguntes antes de que se cuele una factura.\n\nPara poder hacer el CEE inicial necesitamos (sin esto no podemos preparar el certificado):\n${docsAceptTxt.necesarios}\n\nAdemás, nos sirve de ayuda si lo tienes:\n${docsAceptTxt.ayuda}\n\n${uploadLink ? `Puedes subir tu documentación directamente aquí:\n${uploadLink}\n\nO también p` : `P`}uedes enviarlo por:\nEmail: info@brokergy.es\nWhatsApp: 623 926 179\n\nUn saludo,\nEquipo BROKERGY`;
 
+    return sendMail({ to, subject, html, text });
+};
+
+/** El acuse de aceptación cuando el CEE inicial es el que aportó el cliente (regla 256). */
+const sendAcceptanceCeeAportado = async ({ to, userName, numeroExpediente, uploadLink, titular = null, caldera = null, ceeAportado = null }) => {
+    const tu = !titular;
+    const subject = `Aceptación recibida [Exp ${numeroExpediente || ''}] — Brokergy`;
+    const docs = documentacionCeeAportado(tu, caldera, { reforma: !!ceeAportado?.reforma });
+    const docsTxt = documentacionCeeAportadoTexto(tu, caldera, '-', { reforma: !!ceeAportado?.reforma });
+    const intro = introCeeAportado(tu, ceeAportado);
+    const html = brandEmailShell({
+        preheader: titular ? `${titular} ha aceptado la propuesta.` : 'Hemos recibido la aceptación de tu propuesta.',
+        title: 'Aceptación recibida',
+        pill: PILL.success('Aceptación recibida'),
+        contentHtml:
+            emailP(`¡Hola, ${escapeHtml(userName || 'cliente')}!`, { size: 20, bold: true, mb: 20 }) +
+            emailP(titular
+                ? `Hemos recibido correctamente la aceptación de la propuesta de <strong>${escapeHtml(titular)}</strong>. <strong>Muchas gracias por confiar en Brokergy.</strong>`
+                : 'Hemos recibido correctamente la aceptación de tu propuesta. <strong>Muchas gracias por confiar en Brokergy.</strong>', { color: BRAND.muted, mb: 15 }) +
+            (numeroExpediente ? emailBox(emailP(`${titular ? 'El' : 'Tu'} número de expediente asignado es: <strong style="color:${BRAND.orangeDark};">${escapeHtml(numeroExpediente)}</strong>`, { mb: 0 }), { bg: BRAND.orangeTint, border: BRAND.orange, mb: 22 }) : '') +
+            emailP(escapeHtml(intro), { color: BRAND.muted, mb: 15 }) +
+            emailBox(
+                emailP(`📁 Para ${tu ? 'tu' : 'el'} expediente necesitamos`, { size: 14, bold: true, color: BRAND.orangeDark, mb: 10 }) +
+                emailP('Ahora:', { size: 14, bold: true, color: BRAND.text, mb: 8 }) +
+                emailList(docs.ahora, { mb: 16 }) +
+                emailP('Al terminar la obra:', { size: 14, bold: true, color: BRAND.text, mb: 8 }) +
+                emailList(docs.despues, { mb: 0 }),
+                { mb: 22 }
+            ) +
+            emailP('<strong>Importante:</strong> procura que las fotos tengan buena luz y que las placas de características se vean perfectamente, para evitar retrasos en la tramitación.', { size: 14, color: BRAND.orangeDark, mb: 22 }) +
+            emailHeading('Puedes enviarlo por:', { mb: 15 }) +
+            (uploadLink ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:20px;"><tr><td align="center">${emailButton(uploadLink, '📂 Subir documentación aquí')}</td></tr></table>` : '') +
+            emailP('O por email a <strong>info@brokergy.es</strong> o WhatsApp al <strong>623 926 179</strong>.', { size: 14, color: BRAND.muted, center: true, mb: 0 }),
+        footerNote: `<a href="https://brokergy.es" style="color:${BRAND.greenDark};text-decoration:none;">brokergy.es</a>`,
+    });
+    const text = `¡Hola, ${userName}!\n\nHemos recibido correctamente la aceptación de ${titular ? `la propuesta de ${titular}` : 'tu propuesta'}. Muchas gracias.\n\n${numeroExpediente ? `${titular ? 'El' : 'Tu'} número de expediente es: ${numeroExpediente}\n\n` : ''}${intro}\n\nPara ${tu ? 'tu' : 'el'} expediente necesitamos:\n\nAhora:\n${docsTxt.ahora}\n\nAl terminar la obra:\n${docsTxt.despues}\n\n${uploadLink ? `Puedes subirlo aquí:\n${uploadLink}\n\nO también p` : 'P'}uedes enviarlo por:\nEmail: info@brokergy.es\nWhatsApp: 623 926 179\n\nUn saludo,\nEquipo BROKERGY`;
     return sendMail({ to, subject, html, text });
 };
 
@@ -2037,6 +2113,9 @@ module.exports = {
     sendAcceptanceNotificationEmail,
     documentacionAceptacion,
     documentacionAceptacionTexto,
+    introCeeAportado,
+    documentacionCeeAportado,
+    documentacionCeeAportadoTexto,
     sendAnnexEmail,
     sendAdminNotificationEmail,
     sendCertificadorNotificationEmail,

@@ -49,7 +49,7 @@ const hola = (s) => { const n = nombreSaludo(s); return `¡Hola${n ? ` *${n}*` :
 async function cargar(numero) {
     if (!numero) throw new Error('Falta el número de expediente.');
     const { data: exp, error } = await supabase.from('expedientes')
-        .select(`id, numero_expediente, estado, oportunidad_id, cliente_id, certificador_id:cee->>certificador_id, instalacion, seguimiento, aa:documentacion->${agente.CLAVE_DOC}`)
+        .select(`id, numero_expediente, estado, oportunidad_id, cliente_id, certificador_id:cee->>certificador_id, cee_aporta:cee->cliente_aporta_cee, instalacion, seguimiento, aa:documentacion->${agente.CLAVE_DOC}`)
         .eq('numero_expediente', numero).maybeSingle();
     if (error) throw new Error(error.message);
     if (!exp) throw new Error(`No existe el expediente ${numero}.`);
@@ -90,10 +90,13 @@ async function estado() {
 
     console.log(`${exp.numero_expediente} · ${opp.referencia_cliente || ''} · ${dc.inputs?.direccion || 'sin dirección'}`);
     console.log(`Estado: ${exp.estado} · CEE inicial: ${exp.seguimiento?.cee_inicial || 'sin encargar'}${tecnico ? ` · técnico: ${tecnico}` : ''}`);
-    if (dc.cee_decision === 'usar_cee_aportado') console.log('⚠️ El cliente APORTA su CEE inicial: no hay que hacerlo.');
+    // Regla 256: manda el expediente; sin marca, el criterio de la propuesta.
+    const aporta = exp.cee_aporta === true || require('../utils/ceeAportado').clienteAportaCee(dc);
+    if (aporta) console.log('⚠️ El cliente APORTA su CEE inicial: no hay que hacerlo, ni pedirle fotos o vídeo para él.');
     if (!sinEncargar(exp)) console.log('⚠️ El CEE inicial ya está encargado o en marcha: no pidas ni generes nada sin preguntar a Fran.');
-    console.log(`\nMaterial para el CEE inicial (criterio del parte): ${mat.listo ? 'LISTO' : `faltan ${mat.faltan.join(', ')}`}`);
-    console.log(`  vivienda: ${mat.vivienda.estado} (vídeo ${mat.vivienda.video}, fachada ${mat.vivienda.fachada}, patios ${mat.vivienda.patios}) · caldera ${mat.caldera.aplica ? mat.caldera.fotos : 'no aplica'} · placa ${mat.placa.aplica ? mat.placa.fotos : 'no aplica'}`);
+    if (aporta) console.log('\nMaterial para el CEE inicial: no hace falta (CEE aportado).');
+    else console.log(`\nMaterial para el CEE inicial (criterio del parte): ${mat.listo ? 'LISTO' : `faltan ${mat.faltan.join(', ')}`}`);
+    if (!aporta) console.log(`  vivienda: ${mat.vivienda.estado} (vídeo ${mat.vivienda.video}, fachada ${mat.vivienda.fachada}, patios ${mat.vivienda.patios}) · caldera ${mat.caldera.aplica ? mat.caldera.fotos : 'no aplica'} · placa ${mat.placa.aplica ? mat.placa.fotos : 'no aplica'}`);
     console.log(`\nApartados vacíos que se le reclamarían (mirando Drive): ${falta.slots.length ? '' : 'ninguno'}`);
     for (const s of falta.slots) console.log(`- ${s.key} · ${s.label}`);
     console.log(`\nApartados con ficheros:\n${conFotos.join('\n') || '- ninguno'}`);
@@ -162,7 +165,7 @@ async function pedir() {
     const aa = exp.aa || {};
     // Los topes: esto sale a un cliente sin que Fran lo vea antes.
     if (dc.estado !== 'ACEPTADA') throw new Error(`La oportunidad está en ${dc.estado || '?'}, no ACEPTADA.`);
-    if (dc.cee_decision === 'usar_cee_aportado') throw new Error('El cliente aporta su CEE: no se le pide nada para el inicial.');
+    if (exp.cee_aporta === true || require('../utils/ceeAportado').clienteAportaCee(dc)) throw new Error('El cliente aporta su CEE: no se le pide nada para el inicial.');
     if (!sinEncargar(exp)) throw new Error(`El CEE inicial ya está en marcha (${exp.seguimiento.cee_inicial}): pregúntale a Fran.`);
     if (!flag('--otra-vez')) {
         if (aa.pedido_at && !(aa.revision_at && aa.revision_at > aa.pedido_at)) {

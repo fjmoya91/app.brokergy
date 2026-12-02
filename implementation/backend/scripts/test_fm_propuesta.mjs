@@ -211,6 +211,48 @@ ok(notaIrpfBono({ opciones: [{ fin: part(0) }] }) === null, 'bono 0: sin nota');
     ok(/el que nos has aportado, de fecha 06\/10\/2026/.test(c) && !/nos encargamos nosotros/.test(c), 'cliente: nombra su CEE, sin «nos encargamos»');
     ok(/aportó el cliente/.test(lineaAvisoCeeInicial({ tuteo: false, ceeAportado: { fecha: null } })), 'instalador: el CEE que aportó el cliente');
     ok(/nos encargamos nosotros/.test(lineaAvisoCeeInicial({ tuteo: true })), 'sin CEE aportado: el aviso de siempre');
+
+    // Regla 256: el backend (aceptación, checklist) decide lo MISMO que la propuesta.
+    const { ceeAportadoDe } = require('../utils/ceeAportado.js');
+    const casos = [
+        { cee_previo: cee, demandMode: 'manual' },
+        { cee_previo: cee, demandMode: 'estimated' },
+        { cee_previo: { ...cee, origen: 'brokergy' }, demandMode: 'manual' },
+        { cee_previo: { source: 'ocr' } },
+        {},
+        { cee_previo: cee, demandMode: 'estimated', cee_aportado_valido: true },
+        { cee_previo: cee, demandMode: 'manual', cee_aportado_valido: false },
+        { cee_aportado_valido: true },
+    ];
+    ok(casos.every((inputs) => JSON.stringify(ceeAportadoDe({ inputs })) === JSON.stringify(ceeAportadoUsado(inputs))),
+        'backend y propuesta: mismo criterio de CEE aportado (8 casos)');
+    ok(ceeAportadoUsado({ cee_previo: cee, demandMode: 'estimated', cee_aportado_valido: true })?.fecha === '06/10/2026', 'casilla «CEE válido» marcada: manda aunque sea comparativa');
+    ok(ceeAportadoUsado({ cee_previo: cee, demandMode: 'manual', cee_aportado_valido: false }) === null, 'casilla «CEE válido» desmarcada: se hace uno nuevo');
+    ok(ceeAportadoDe({ inputs: { cee_previo: cee, demandMode: 'manual', cee_aportado_valido: false }, cee_decision: 'usar_cee_aportado' }) === null, 'la casilla manda sobre cee_decision');
+    ok(ceeAportadoDe({ inputs: { cee_previo: cee, demandMode: 'estimated' }, cee_decision: 'usar_cee_aportado' })?.fecha === '06/10/2026', 'decisión explícita «usar»: manda');
+    ok(ceeAportadoDe({ inputs: { cee_previo: cee, demandMode: 'manual' }, cee_decision: 'calcular_cee_nuevo' }) === null, 'decisión explícita «nuevo»: manda');
+
+    // El acuse con el CEE aportado: ni fachadas ni vídeo, sí registro/XML/etiqueta.
+    const em = require('../services/emailService.js');
+    const ac = em.documentacionCeeAportadoTexto(true, { hay: true, esCaldera: true });
+    ok(/registro/.test(ac.ahora) && /\.xml/.test(ac.ahora) && /etiqueta/.test(ac.ahora), 'acuse: registro, .xml y etiqueta del inicial');
+    ok(!/fachada|vídeo|video/i.test(ac.ahora + ac.despues), 'acuse: sin fachadas ni vídeo');
+    ok(/CEE final/.test(ac.despues) && /placa/.test(ac.despues), 'acuse: al terminar, el CEE final y las placas');
+    ok(/de fecha 06\/10\/2026/.test(em.introCeeAportado(true, { fecha: '06/10/2026' })), 'acuse: nombra la fecha de su CEE');
+
+    // Y la lista del enlace: fuera el material de captación, dentro lo del expediente.
+    const ru = require('../services/reformaUploadService.js');
+    const dcAp = { estado: 'ACEPTADA', inputs: { cee_previo: cee, demandMode: 'manual' } };
+    const sl = ru.buildDocChecklist(dcAp);
+    const k = (key) => sl.find((s) => s.key === key);
+    ok(!k('FOTO_FACHADA_PRINCIPAL') && !k('VIDEO_VIVIENDA') && !k('DOC_PLANOS') && !k('FOTO_PATIOS_INTERIORES'), 'checklist: sin fachadas, patios, vídeo ni planos');
+    ok(k('DOC_CEE_EXISTENTE')?.required && k('DOC_CEE_EXISTENTE')?.destino === 'EXPEDIENTE', 'checklist: el CEE inicial, obligatorio y del expediente');
+    ok(k('DOC_CEE_POSTERIOR')?.required && !k('DOC_CEE_POSTERIOR')?.prescindible, 'checklist: el CEE final, obligatorio');
+    const slRegistrado = ru.buildDocChecklist({ ...dcAp, cee_inicial_registrado: true });
+    ok(slRegistrado.some((s) => s.key === 'DOC_CEE_EXISTENTE'), 'checklist: registrado, el CEE aportado sigue (se pide su registro)');
+    const slExpNo = ru.buildDocChecklist({ ...dcAp, alcance: { cee_aportado: false } });
+    ok(slExpNo.some((s) => s.key === 'FOTO_FACHADA_PRINCIPAL'), 'checklist: si el expediente dice que no, manda el expediente');
+    ok(ru.buildDocChecklist({ estado: 'ACEPTADA', inputs: {} }).some((s) => s.key === 'FOTO_FACHADA_PRINCIPAL'), 'checklist: sin CEE aportado, lo de siempre');
 }
 
 console.log(fallos ? `\n${fallos} fallo(s)` : '\n✓ todo correcto');

@@ -58,7 +58,7 @@ paths:
 
 - `docs/conocimiento/propuesta/biomasa-la-deduccion-del-irpf-exige-placas-solares.md` — Caldera de BIOMASA: la deducción del IRPF exige placas solares; el CAE no (2026-10-10) · 5,3 KB
 - `docs/conocimiento/propuesta/condiciones-reforzadas-perfil-exigente.md` — Condiciones reforzadas: el «Perfil exigente» (2026-11-05) · 5,8 KB
-- `docs/conocimiento/propuesta/el-cee-que-aporta-el-cliente-en-el-mensaje-de-la-propuesta.md` — El CEE que aporta el cliente en el mensaje de la propuesta (2026-12-01) · 3,0 KB
+- `docs/conocimiento/propuesta/el-cee-que-aporta-el-cliente-en-el-mensaje-de-la-propuesta.md` — El CEE que aporta el cliente en el mensaje de la propuesta (2026-12-01) · 3,4 KB
 - `docs/conocimiento/propuesta/enviada-con-cualquier-envio-y-a-quien-le-ha-llegado.md` — ENVIADA con cualquier envío, y la lista dice A QUIÉN le ha llegado (2026-10-14) · 2,7 KB
 - `docs/conocimiento/propuesta/hibridacion-caldera-retirada-o-mantenida.md` — Hibridación: la propuesta enseña el bono RETIRANDO y MANTENIENDO la caldera (2026-10-01) · 5,4 KB
 - `docs/conocimiento/propuesta/la-colaboracion-y-el-coste-de-los-servicios.md` — La colaboración se ve en la portada, y el coste de los servicios es UNO (2026-10-22) · 4,2 KB

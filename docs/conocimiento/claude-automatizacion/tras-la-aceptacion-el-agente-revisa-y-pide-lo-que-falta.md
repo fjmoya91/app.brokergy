@@ -153,3 +153,5 @@ hito «ya se puede finalizar»).
 `node implementation/backend/scripts/test_aviso_doc_recibida.js`,
 `node implementation/backend/scripts/auditar_rutas_sin_guardian.js` y
 `node implementation/backend/scripts/aceptacion.js estado <nº>` con un expediente aceptado.
+
+> **Desde el 02/12/2026 (regla 256):** si el CEE inicial lo aportó el cliente y la propuesta se calculó con él, ese es el CEE del expediente: no se encarga otro y no se piden fachada, patios, vídeo ni planos, sino el registro, el .xml y la etiqueta del inicial y del final. Ver [con el CEE del cliente no se piden las fotos para el CEE](docs/conocimiento/documentacion-fotos/con-el-cee-del-cliente-no-se-piden-fotos-para-el-cee.md).

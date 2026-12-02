@@ -156,6 +156,10 @@ function alcanceFromExpediente(exp, opp) {
         // que no va a ningún documento.
         esSustitucionCaldera: esSustitucionCaldera(ficha),
         cee_inicial_registrado: !!ceeIniRegistrado,
+        // ¿El CEE inicial es el que APORTÓ el cliente? (regla 256). Con expediente
+        // manda su `cee.cliente_aporta_cee` (lo decide la aceptación y lo puede
+        // cambiar el equipo); sin él, null y el checklist lo deduce de la simulación.
+        cee_aportado: exp ? (e.cee?.cliente_aporta_cee === true || e.cee_aporta === true || e.cee_aporta === 'true') : null,
         acs: acsEnAlcance(exp ? inst : null),
         // ¿El agua caliente ACTUAL la da la MISMA caldera de calefacción?
         // OJO: `misma_caldera_acs` se siembra a `true` en TODO expediente nuevo
@@ -222,6 +226,8 @@ async function resolver(opp) {
                 'seguimiento',
                 'envolvente:documentacion->envolvente',
                 'freg_ini:documentacion->>fecha_registro_cee_inicial',
+                // Regla 256: con el CEE del cliente no se piden fachadas ni vídeo.
+                'cee_aporta:cee->cliente_aporta_cee',
                 'fin_obra:documentacion->>fecha_fin_obra_comunicada',
                 // Vía FM: sus datos y las letras de los CEE (punto 13, F o G en D/E).
                 'via_fm:documentacion->via_fm',

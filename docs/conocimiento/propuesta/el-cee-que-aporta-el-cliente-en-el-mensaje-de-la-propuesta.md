@@ -41,3 +41,5 @@ certificadores»), sola, al leer el CEE:
 
 Caso: la técnica de la OP381 se apuntó a mano el 01/12/2026, y al releer su CEE con el lector nuevo salió
 «ya estaba en la lista».
+
+> **Desde el 02/12/2026 (regla 256):** si el CEE inicial lo aportó el cliente y la propuesta se calculó con él, ese es el CEE del expediente: no se encarga otro y no se piden fachada, patios, vídeo ni planos, sino el registro, el .xml y la etiqueta del inicial y del final. Ver [con el CEE del cliente no se piden las fotos para el CEE](docs/conocimiento/documentacion-fotos/con-el-cee-del-cliente-no-se-piden-fotos-para-el-cee.md).

@@ -35,10 +35,15 @@ export function ceeAportadoUsado(inputs) {
     const cee = inputs?.cee_previo;
     // El propio, como `ceeEsPropio` de ceeSeed.js (no se importa: ceeSeed no carga en
     // Node, y este aviso lo prueban los scripts del backend).
-    if (!cee || cee.origen === 'brokergy') return null;
-    if (inputs?.demandMode === 'estimated') return null;
+    if (!cee) return null;
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(cee.fecha_certificado || ''));
-    return { fecha: m ? `${m[3]}/${m[2]}/${m[1]}` : null };
+    const fecha = m ? `${m[3]}/${m[2]}/${m[1]}` : null;
+    // La casilla «CEE del cliente válido» (regla 256) manda sobre el criterio automático.
+    if (inputs?.cee_aportado_valido === false) return null;
+    if (inputs?.cee_aportado_valido === true) return { fecha };
+    if (cee.origen === 'brokergy') return null;
+    if (inputs?.demandMode === 'estimated') return null;
+    return { fecha };
 }
 
 /**

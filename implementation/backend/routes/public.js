@@ -819,8 +819,16 @@ router.post('/aceptar/:id', uploadAceptacionAny, async (req, res) => {
             // mira lo que ya tenemos y pide solo lo que falte, o hace el CEE inicial.
             // Solo en la primera aceptación. Si no se le ha podido encargar (apagado,
             // CEE aportado, Claude del WhatsApp caído), el acuse lleva la lista de siempre.
+            // ¿El CEE inicial es el que aportó el cliente? (regla 256). Sin `cee_choice`
+            // (la página ya no lo pregunta) manda el mismo criterio que la propuesta.
+            const ceeApBase = require('../utils/ceeAportado').ceeAportadoDe({
+                ...(opp.datos_calculo || {}),
+                ...(ceeDecision ? { cee_decision: ceeDecision } : {}),
+            });
+            // En una reforma (RES080) se piden además las fotos de la envolvente que cambia.
+            const ceeAp = ceeApBase && { ...ceeApBase, reforma: /RES080/.test(String(numeroExpediente || opp.ficha || '')) };
             const agente = prevEstado !== 'ACEPTADA'
-                ? await aceptacionAgente.encargarTrasAceptacion(numeroExpediente, { ceeAportado: ceeDecision === 'usar_cee_aportado' })
+                ? await aceptacionAgente.encargarTrasAceptacion(numeroExpediente, { ceeAportado: !!ceeAp })
                 : { ok: false, motivo: 'reaceptación' };
             console.log(`[Public] Revisión de la documentación por el agente: ${agente.ok ? 'encargada' : `no (${agente.motivo})`}`);
 
@@ -829,7 +837,18 @@ router.post('/aceptar/:id', uploadAceptacionAny, async (req, res) => {
             // → se pide "si no nos la has enviado ya".
             const caldera = agente.ok ? null : await reformaUploadService.calderaPendiente(opp);
             const listaDocs = (tu) => emailService.documentacionAceptacionTexto(tu, caldera);
-            const bloqueDocs = (tu) => (agente.ok
+            // Con el CEE del cliente no se piden fachadas ni vídeo: lo del EXPEDIENTE.
+            const listaAportado = (tu) => emailService.documentacionCeeAportadoTexto(tu, caldera, '•', { reforma: !!ceeAp?.reforma });
+            const bloqueDocs = (tu) => (ceeAp
+                ? `📁 *Para ${tu ? 'tu' : 'el'} expediente necesitamos ahora:*
+${listaAportado(tu).ahora}
+
+*Al terminar la obra:*
+${listaAportado(tu).despues}
+
+🔗 *${tu ? 'Puedes subirlo aquí' : 'Se puede subir aquí'}:*
+${uploadLink}`
+                : agente.ok
                 ? `📁 ${aceptacionAgente.acuseRevision(tu)}
 
 🔗 Si ya ${tu ? 'tienes' : 'tenéis'} algo a mano, ${tu ? 'puedes subirlo' : 'se puede subir'} aquí:
@@ -853,6 +872,7 @@ ${uploadLink}`);
                     titular: dest.titular,
                     caldera,
                     revisaAgente: agente.ok,
+                    ceeAportado: ceeAp,
                 });
                 console.log(`[Public] Email de aceptación enviado${dest.titular ? ' (a la persona de contacto)' : ''}.`);
             } catch (emailErr) {
@@ -869,7 +889,7 @@ ${uploadLink}`);
 
 El número de expediente asignado es: *${numeroExpediente || 'Pte. confirmar'}*
 
-A partir de este momento, nuestro equipo técnico comenzará a preparar el *Certificado de Eficiencia Energética (CEE) inicial*. Es fundamental que quede presentado *antes de que se presente ninguna factura de la obra*: os avisaremos en cuanto lo esté.
+${ceeAp ? emailService.introCeeAportado(false, ceeAp) : 'A partir de este momento, nuestro equipo técnico comenzará a preparar el *Certificado de Eficiencia Energética (CEE) inicial*. Es fundamental que quede presentado *antes de que se presente ninguna factura de la obra*: os avisaremos en cuanto lo esté.'}
 
 ${bloqueDocs(false)}
 
@@ -886,7 +906,7 @@ Hemos recibido correctamente la aceptación de tu propuesta.
 
 Tu número de expediente asignado es: *${numeroExpediente || 'Pte. confirmar'}*
 
-A partir de este momento, nuestro equipo técnico comenzará a preparar el *Certificado de Eficiencia Energética (CEE) inicial*. Es fundamental que quede presentado *antes de que te presenten ninguna factura de la obra*: te avisaremos en cuanto lo esté.
+${ceeAp ? emailService.introCeeAportado(true, ceeAp) : 'A partir de este momento, nuestro equipo técnico comenzará a preparar el *Certificado de Eficiencia Energética (CEE) inicial*. Es fundamental que quede presentado *antes de que te presenten ninguna factura de la obra*: te avisaremos en cuanto lo esté.'}
 
 ${bloqueDocs(true)}
 
