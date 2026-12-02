@@ -316,7 +316,7 @@ export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, isAdmin
                                     : modoPrincipal !== 'auto'
                                         ? 'Elegida a mano para esta oportunidad; se guarda con «Guardar».'
                                         : autoFm
-                                            ? 'Sale la FM: con lo aportado, la obra cumple su ficha.'
+                                            ? 'Sale la FM: la bomba da también el ACS y la cifra ya está calculada.'
                                             : `Sale la vigente${fmOp.sinAcs ? ': falta el ACS por la aerotermia' : fmOp.estimada ? ': la cifra FM aún es estimada' : fmOp.vulnerable ? ': falta acreditar el consumidor vulnerable' : ''}.`}
                             </p>
                             <div className="oe-tram-fila oe-tram-sep">
