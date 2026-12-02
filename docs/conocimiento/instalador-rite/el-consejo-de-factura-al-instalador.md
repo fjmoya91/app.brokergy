@@ -24,6 +24,12 @@ factura (una frase por código, `correccion`). **20/11/2026: `UNIDADES_TERMINALE
 ya admite cambiar los emisores desde el 11/11/2026; Fran) y la regla «Nada de radiadores, suelo radiante ni otros
 emisores nuevos» del consejo pasa a «Si se cambian o añaden emisores, en líneas aparte con su marca, modelo e importe».
 
+- **«Falta la factura» no cuenta las que están ENTERAS fuera del CAE** (`computa_cae: false`), ni
+  registradas ni en el apartado `DOC_FACTURAS` (02/12/2026, 26RES060_314: la del electricista,
+  fuera por decisión de Fran, hacía creer que ya teníamos factura y el consejo y el Word de RCA no
+  salían). Una mixta (con partidas fuera) sí cuenta. Es `facturasAportadas`, la misma que usa el
+  barrido de lo que falta (`facturaOk`).
+
 - Las GRAVES se leen de las incidencias **registradas** (`documentacion.incidencias[]`,
   `severidad GRAVE`, `estado ABIERTA`, `tipo` = el código, `slot` vacío o `facturas`), no del
   OCR: el OCR de `facturaIncidencias.js` no se guarda. Una LEVE, una subsanada, una de otro

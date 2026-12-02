@@ -415,14 +415,25 @@ function enlaceConsejo(expedienteId, token) {
 
 // ── Montarlo desde la BD ─────────────────────────────────────────────────────
 
-/** Nº de facturas aportadas: las registradas + las subidas por el enlace (dedup por driveId). */
+/**
+ * Nº de facturas aportadas: las registradas + las subidas por el enlace (dedup por driveId).
+ * Una factura marcada ENTERA fuera del CAE (`computa_cae: false`: la del electricista,
+ * la de las placas sueltas) no cuenta, ni registrada ni en el apartado: no justifica la
+ * obra, así que la del instalador sigue faltando (26RES060_314, 02/12/2026: con la del
+ * electricista dentro, el consejo y el Word de RCA no salían).
+ */
 function facturasAportadas(doc = {}, uploads = {}) {
     const set = new Set();
+    const fuera = new Set();
     (Array.isArray(doc?.facturas) ? doc.facturas : []).forEach(f => {
-        if (f && (f.drive_id || f.drive_link)) set.add(f.drive_id || f.drive_link);
+        const k = f && (f.drive_id || f.drive_link);
+        if (!k) return;
+        if (f.computa_cae === false) { [f.drive_id, f.drive_link].filter(Boolean).forEach(x => fuera.add(x)); return; }
+        set.add(k);
     });
     (Array.isArray(uploads?.DOC_FACTURAS) ? uploads.DOC_FACTURAS : []).forEach(u => {
-        if (u && (u.driveId || u.link)) set.add(u.driveId || u.link);
+        const k = u && (u.driveId || u.link);
+        if (k && !(u.driveId && fuera.has(u.driveId)) && !(u.link && fuera.has(u.link))) set.add(k);
     });
     return set.size;
 }
