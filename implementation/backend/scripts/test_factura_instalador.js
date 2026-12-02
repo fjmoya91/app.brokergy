@@ -177,6 +177,17 @@ const cfg = { iva_pct: 21, fecha: { formato: 'largo' } };
         const resto = Number(lineas[3].match(/trHeight w:val="(\d+)"/)[1]);
         assert.ok(resto > 7000 && resto < 8800, `la última, el resto hasta 8800 (${resto})`);
         assert.ok(out.includes('Importe factura') && !/\d,\d{2}/.test(out), 'los importes, en blanco');
+
+        // Lo ESCRITO en la columna CONCEPTO de la fila de cuerpo («Nº de cuenta», RCA 02/12/2026)
+        // se queda, en una fila final que cierra el cuadro; la del inmueble es la que se estira.
+        const conPie = xml.replace(fila(['', '', '', '', ''].map(x => celda(x)), '<w:trPr><w:trHeight w:val="8800"/></w:trPr>'),
+            fila(['', 'Nº de cuenta: CUENTA DE PRUEBA', '', '', ''].map(x => celda(x)), '<w:trPr><w:trHeight w:val="8800"/></w:trPr>'));
+        const r2 = rellenarDocumentoTabla(conPie, { clienteNombre: 'Ana', clienteDomicilio: 'C\nP\nN', concepto: ['BOMBA'], inmueble: 'X', refCatastral: 'RC', observaciones: 'Obs' });
+        const f2 = r2.xml.match(/<w:tbl>[\s\S]*?<\/w:tbl>/)[0].match(/<w:tr>[\s\S]*?<\/w:tr>/g);
+        assert.strictEqual(f2.length, 4); // cabecera + 1 línea + inmueble + pie
+        assert.strictEqual(r2.cambios.pie, 1);
+        assert.ok(/Nº de cuenta: CUENTA DE PRUEBA/.test(f2[3]) && /single/.test(f2[3]) && !/single/.test(f2[2]), 'el pie, al final y cerrando');
+        assert.ok(/trHeight/.test(f2[2]) && !/trHeight/.test(f2[3]), 'se estira la del inmueble, no el pie');
     });
     console.log(`\n${ok} comprobaciones OK`);
 })().catch((e) => { console.error('✗', e.message); process.exit(1); });

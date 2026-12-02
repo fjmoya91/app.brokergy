@@ -294,6 +294,8 @@ const esTablaLineas = (tbl) => ['CONCEPTO', 'PRECIO', 'IMPORTE'].every(r => text
 // lo estimado, Word estira la fila y los totales bajan algo: hay hoja de sobra.
 const TW_RENGLON_CONCEPTO = 254;
 const altoFilaConcepto = (texto) => partir(texto, 51).length * TW_RENGLON_CONCEPTO + 10;
+// Un renglón del pie de la plantilla («Nº de cuenta», Segoe UI 10 pt con su espacio).
+const TW_RENGLON_PIE = 300;
 
 /**
  * Las filas de la tabla, a partir de la fila de cuerpo de la plantilla (la que no
@@ -313,16 +315,19 @@ function filasLineas(molde, filas) {
         const sin = trPr.replace(/<w:trHeight\b[^>]*\/>/, '');
         return sin === '<w:trPr></w:trPr>' ? '' : sin;
     });
-    const altoConceptos = filas.slice(0, -1).reduce((s, f) => s + (f.alto || 0), 0);
-    const restante = Math.max(0, minimo - altoConceptos);
-    const abrirUltima = (minimo && restante)
+    // La que se estira es la de las observaciones: la última, o la penúltima si detrás
+    // va el PIE de la plantilla («Nº de cuenta»), que así queda abajo del cuadro.
+    const rellena = filas.length - 1 - (filas[filas.length - 1]?.pie && filas.length > 1 ? 1 : 0);
+    const altoOtras = filas.reduce((s, f, k) => s + (k === rellena ? 0 : (f.alto || 0)), 0);
+    const restante = Math.max(0, minimo - altoOtras);
+    const abrirRellena = (minimo && restante)
         ? (/<w:trPr>/.test(abrirSinAlto)
             ? abrirSinAlto.replace('<w:trPr>', `<w:trPr><w:trHeight w:val="${restante}"/>`)
             : `${abrirSinAlto}<w:trPr><w:trHeight w:val="${restante}"/></w:trPr>`)
         : abrirSinAlto;
     return filas.map((f, k) => {
         const ultima = k === filas.length - 1;
-        const abrir = ultima ? abrirUltima : abrirSinAlto;
+        const abrir = k === rellena ? abrirRellena : abrirSinAlto;
         const cs = celdas.map((c, i) => {
             let tcPr = (c.match(/<w:tcPr>[\s\S]*?<\/w:tcPr>/) || [''])[0];
             if (!ultima) tcPr = tcPr.replace(/<w:bottom w:val="single"[^>]*\/>/, '<w:bottom w:val="nil"/>');
@@ -379,6 +384,15 @@ function rellenarDocumentoTabla(xml, d) {
                 + pCelda(`REF. CATASTRAL: ${d.refCatastral}`, { sz: SZ_EXTRA, antes: 0, despues: 80 })
                 + pCelda(d.observaciones, { sz: SZ_OBSERVACIONES, jc: 'both', antes: 0, despues: 60 }),
         });
+        // Lo que la plantilla lleva ESCRITO en la columna CONCEPTO de la fila de cuerpo
+        // (RCA: «Nº de cuenta: …», 02/12/2026) es suyo: va tal cual en una fila final, al
+        // pie del cuadro. El IBAN vive solo en su plantilla, nunca en el código.
+        const celdaConcepto = (molde.match(/<w:tc>[\s\S]*?<\/w:tc>/g) || [])[1] || '';
+        const pie = (celdaConcepto.match(RE_P) || []).filter(p => textoDe(p).trim());
+        if (pie.length) {
+            nuevas.push({ cantidad: '', concepto: pie.join(''), alto: pie.length * TW_RENGLON_PIE, pie: true });
+            cambios.pie = pie.length;
+        }
         cambios.tabla++;
         cambios.filas = nuevas.length;
         return tbl.replace(molde, filasLineas(molde, nuevas));
