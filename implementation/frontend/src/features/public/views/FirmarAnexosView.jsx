@@ -41,7 +41,9 @@ function infoDemo() {
             nombre_razon_social: 'MARÍA', apellidos: 'GARCÍA LÓPEZ',
             email: datos ? '' : 'maria@ejemplo.es', telefono: '600000000',
             dni: datos ? '' : '00000000T', iban: '',
-            falta_email: datos, falta_dni: datos, falta_iban: datos, justificante_subido: false,
+            falta_email: datos, falta_dni: datos, falta_iban: datos,
+            // ?justificante: el IBAN está y falta solo el justificante (26RES060_328)
+            falta_justificante: datos || q.has('justificante'), justificante_subido: !(datos || q.has('justificante')),
         },
         anexo_i_enviado: !datos && !preparando, anexo_cesion_enviado: !datos && !preparando,
         anexo_i_disponible: !datos && !preparando, anexo_cesion_disponible: !datos && !preparando && !q.has('requerimiento'),
@@ -362,6 +364,7 @@ export function FirmarAnexosView({ expedienteId }) {
     const [justificante, setJustificante] = useState(null);
     const [savingDatos, setSavingDatos] = useState(false);
     const [datosMsg, setDatosMsg] = useState(null); // { ok, text }
+    const [justifMsg, setJustifMsg] = useState(null); // { ok, text } — subida del justificante suelto
 
     const loadInfo = () => {
         if (esDemo) { setInfo(infoDemo()); return Promise.resolve(); }
@@ -450,6 +453,34 @@ export function FirmarAnexosView({ expedienteId }) {
         return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
     };
 
+    // Solo el justificante: el IBAN ya lo dio (al aceptar) y no hay más datos que
+    // pedirle. Antes la casilla solo salía si faltaba el IBAN y el cliente no tenía
+    // dónde subirlo (26RES060_328, 02/12/2026).
+    const handleSubirJustificante = async () => {
+        if (!justificante) { setJustifMsg({ ok: false, text: 'Elige el justificante (PDF o foto) antes de enviarlo.' }); return; }
+        setSavingDatos(true); setJustifMsg(null);
+        if (esDemo) {
+            setTimeout(() => {
+                setInfo(prev => ({ ...prev, datos_cliente: { ...prev.datos_cliente, falta_justificante: false, justificante_subido: true } }));
+                setJustificante(null); setSavingDatos(false);
+                setJustifMsg({ ok: true, text: '¡Justificante recibido! Gracias.' });
+            }, 700);
+            return;
+        }
+        try {
+            const fd = new FormData();
+            fd.append('justificante', justificante);
+            const { data } = await axios.post(`${API_URL}/anexos-datos/${expedienteId}`, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+            if (data?.datos_cliente) setInfo(prev => ({ ...prev, datos_cliente: data.datos_cliente }));
+            setJustificante(null);
+            setJustifMsg({ ok: true, text: '¡Justificante recibido! Gracias.' });
+        } catch (e) {
+            setJustifMsg({ ok: false, text: e.response?.data?.error || 'No se pudo subir el justificante. Inténtalo de nuevo.' });
+        } finally {
+            setSavingDatos(false);
+        }
+    };
+
     const handleGuardarDatos = async () => {
         const errs = [];
         if (dc.falta_email) {
@@ -463,7 +494,7 @@ export function FirmarAnexosView({ expedienteId }) {
             if (!c) errs.push('IBAN');
             else if (!/^ES\d{22}$/.test(c)) errs.push('un IBAN válido (ES + 22 dígitos)');
         }
-        if (dc.falta_iban && !justificante && !dc.justificante_subido) errs.push('el justificante de titularidad bancaria');
+        if (dc.falta_justificante && !justificante) errs.push('el justificante de titularidad bancaria');
         if (errs.length) { setDatosMsg({ ok: false, text: 'Falta o es incorrecto: ' + errs.join(', ') + '.' }); return; }
 
         setSavingDatos(true); setDatosMsg(null);
@@ -701,6 +732,31 @@ export function FirmarAnexosView({ expedienteId }) {
                     </Aviso>
                 ))}
 
+                {/* Falta solo el justificante (el IBAN ya está): se sube aquí, sin
+                    esperar a los anexos ni rellenar nada más. */}
+                {!done && !faltanDatos && (dc.falta_justificante || justifMsg) && (
+                    <div className="fa-card">
+                        <div className="fa-filete-fino" />
+                        <p className="fa-eyebrow">Justificante de la cuenta</p>
+                        {dc.falta_justificante && (
+                            <div className="fa-campos">
+                                <DropZone file={justificante} onPick={f => pickFile(f, setJustificante)} alreadyUploaded={false} accept="image/*,application/pdf" obligatorio
+                                    title="Justificante de titularidad bancaria" desc="Un certificado del banco o una captura de la app donde se vea el titular y el IBAN de la cuenta donde vas a cobrar (PDF o foto)." />
+                            </div>
+                        )}
+                        {justifMsg && (
+                            <div className="fa-mt"><Aviso tono={justifMsg.ok ? 'ok' : 'ambar'}><p>{justifMsg.text}</p></Aviso></div>
+                        )}
+                        {dc.falta_justificante && (
+                            <div className="fa-btns2">
+                                <button className="fa-btn fa-btn-pri" onClick={handleSubirJustificante} disabled={savingDatos || !justificante}>
+                                    {savingDatos ? <><Spinner /> Subiendo…</> : 'Enviar justificante'}
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                )}
+
                 {done ? (
                     <div className="fa-card">
                         <p className="fa-txt" style={{ marginTop: 0 }}>Gracias. Con esto seguimos con la tramitación de tu expediente <b>{info.numero_expediente}</b>. Te avisaremos cuando haya novedades.</p>
@@ -720,7 +776,7 @@ export function FirmarAnexosView({ expedienteId }) {
                             {!dc.telefono && <Campo label="Teléfono" type="tel" value={datos.telefono} onChange={v => setDato('telefono', v)} placeholder="600 000 000" autoComplete="tel" />}
                             {dc.falta_dni && <Campo label="DNI / CIF" value={datos.dni_cif} onChange={v => setDato('dni_cif', v)} placeholder="00000000A" uppercase />}
                             {dc.falta_iban && <Campo label="IBAN (nº de cuenta)" value={datos.iban} onChange={v => setDato('iban', v)} placeholder="ES00 0000 0000 0000 0000 0000" uppercase mono />}
-                            {dc.falta_iban && (
+                            {(dc.falta_iban || dc.falta_justificante) && (
                                 <DropZone file={justificante} onPick={f => pickFile(f, setJustificante)} alreadyUploaded={dc.justificante_subido} accept="image/*,application/pdf" obligatorio
                                     title="Justificante de titularidad bancaria" desc="Un documento del banco donde se vea tu nombre y el IBAN (PDF o foto)." />
                             )}

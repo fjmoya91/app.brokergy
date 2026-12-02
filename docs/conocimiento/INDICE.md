@@ -14,7 +14,7 @@
 | `cee-generacion` | Generación del CEE — .cex inicial/final y previsto RES080, instalaciones y medidas de mejora, CE3X 2.3/3.1/3.2, oráculo y PDF sin CE3X, skills CEE | `.claude/rules/cee-generacion.md` · 59,4 KB | 20 |
 | `certificadores-app` | App de certificadores — cee.brokergy.es: lista de espera, obras, cuestionario, generar con IA, entrega | `.claude/rules/certificadores-app.md` · 10,7 KB | 16 |
 | `claude-automatizacion` | Claude y automatización — asistente por WhatsApp, llave de Claude, hooks y scripts de mantenimiento | `.claude/rules/claude-automatizacion.md` · 29,1 KB | 7 |
-| `clientes` | Clientes y partners — fichas, propietarios y cedentes, contactos comercial/técnico, cobro y venta cruzada | `.claude/rules/clientes.md` · 27,1 KB | 9 |
+| `clientes` | Clientes y partners — fichas, propietarios y cedentes, contactos comercial/técnico, cobro y venta cruzada | `.claude/rules/clientes.md` · 28,4 KB | 10 |
 | `consultas` | _(sin regla de nivel 2: lo que vale siempre está en CLAUDE.md)_ | — | 11 |
 | `cuadro-mando` | Cuadro de mando de dirección — EBITDA, caja, salud, previsión y negocio de toda la empresa | `.claude/rules/cuadro-mando.md` · 6,5 KB | 2 |
 | `documentacion-fotos` | Documentación y fotos — DocsManager, alcance, subida en tanda, buzón, ventanas, fotos del WhatsApp, Anexo Fotográfico | `.claude/rules/documentacion-fotos.md` · 22,0 KB | 26 |
@@ -348,6 +348,7 @@
 - **254** → `.claude/rules/propuesta.md` — Si el CEE inicial lo APORTÓ el cliente (otro certificador) y la propuesta se calcula con él, el mensaje NO d…
 - **255** → `.claude/rules/cee.md` — Donde la comunidad lo pide, el PROPIETARIO firma con el dedo en el móvil los papeles para REGISTRAR el CEE, …
 - **256** → `.claude/rules/documentacion-fotos.md` — Con el CEE inicial que APORTÓ el cliente (y con el que se calculó la propuesta) no se le piden fachada, pati…
+- **257** → `.claude/rules/clientes.md` — Si falta el JUSTIFICANTE de titularidad bancaria, el enlace `/firmar-anexos/{id}` lo pide aunque el IBAN ya …
 
 ## Documentos por área
 
@@ -489,6 +490,7 @@
 
 - `docs/conocimiento/clientes/confirmacion-de-cobro-el-formulario-del-final.md` — Confirmación de cobro — el formulario del final (2026-09-07)
 - `docs/conocimiento/clientes/el-aviso-lo-recibe-el-comercial-o-el-tecnico.md` — El aviso lo recibe el COMERCIAL o el TÉCNICO (2026-09-09)
+- `docs/conocimiento/clientes/el-justificante-de-la-cuenta-se-sube-aunque-ya-este-el-iban.md` — El justificante de la cuenta se sube aunque ya esté el IBAN (2026-12-02)
 - `docs/conocimiento/clientes/el-mapa-del-escaparate-ensena-todas-las-obras.md` — El MAPA del escaparate enseña TODAS las obras (2026-10-19)
 - `docs/conocimiento/clientes/la-empresa-acepta-con-su-representante.md` — La empresa acepta la propuesta con su representante legal (2026-11-10)
 - `docs/conocimiento/clientes/la-empresa-factura-la-venta-del-ahorro-autofactura.md` — La EMPRESA factura la venta del ahorro: autofactura o su factura (2026-11-04)

@@ -3643,7 +3643,7 @@ router.post('/anexos-datos/:expedienteId',
             const b = req.body || {};
             const { data: exp, error } = await supabase
                 .from('expedientes')
-                .select('id, numero_expediente, cliente_id, documentacion, instalacion, clientes!cliente_id(id_cliente, notificaciones_contacto_activas, contacto_es_partner), oportunidades!oportunidad_id(datos_calculo, ref_catastral, referencia_cliente)')
+                .select('id, numero_expediente, oportunidad_id, cliente_id, documentacion, instalacion, clientes!cliente_id(id_cliente, notificaciones_contacto_activas, contacto_es_partner), oportunidades!oportunidad_id(datos_calculo, ref_catastral, referencia_cliente)')
                 .eq('id', expedienteId)
                 .maybeSingle();
             if (error) console.error('[anexos-datos] select error:', error.message);
@@ -3682,10 +3682,16 @@ router.post('/anexos-datos/:expedienteId',
             }
 
             // Justificante de titularidad bancaria → carpeta raíz del expediente en Drive.
+            // Se puede subir SOLO (sin ningún otro dato): el cliente que ya dio el IBAN
+            // al aceptar también lo sube aquí (26RES060_328, 02/12/2026).
             const docUpdate = { ...(exp.documentacion || {}) };
             if (req.file) {
-                const driveFolderId = exp.oportunidades?.drive_folder_id || exp.oportunidades?.datos_calculo?.drive_folder_id || exp.oportunidades?.datos_calculo?.inputs?.drive_folder_id;
-                if (driveFolderId) {
+                const driveFolderId = exp.oportunidades?.datos_calculo?.drive_folder_id || exp.oportunidades?.datos_calculo?.inputs?.drive_folder_id;
+                if (!driveFolderId) {
+                    console.error(`[anexos-datos] ${exp.numero_expediente}: sin carpeta de Drive, el justificante no se puede guardar`);
+                    return res.status(409).json({ error: 'No hemos podido guardar el justificante. Mándanoslo por WhatsApp y lo subimos nosotros.' });
+                }
+                {
                     let buf = req.file.buffer;
                     if (req.file.mimetype !== 'application/pdf') buf = await imageToPdf(buf, req.file.mimetype);
                     try {
@@ -3699,8 +3705,20 @@ router.post('/anexos-datos/:expedienteId',
                     }
                 }
             }
+            // Campo a campo por la RPC de merge (regla 22): reescribir `documentacion`
+            // entera pisaba lo que otra ruta hubiera guardado entre medias.
             if (docUpdate.justificante_titularidad_link !== (exp.documentacion || {}).justificante_titularidad_link) {
-                await supabase.from('expedientes').update({ documentacion: docUpdate }).eq('id', expedienteId);
+                const { error: rpcErr } = await supabase.rpc('set_expediente_doc_field', {
+                    p_oportunidad_id: exp.oportunidad_id,
+                    p_field: 'justificante_titularidad_link',
+                    p_value: docUpdate.justificante_titularidad_link,
+                });
+                if (rpcErr) {
+                    console.error('[anexos-datos] guardar justificante:', rpcErr.message);
+                    return res.status(503).json({ error: 'No se ha podido guardar el justificante. Inténtalo de nuevo en un momento.' });
+                }
+            } else if (req.file) {
+                return res.status(500).json({ error: 'No hemos podido guardar el justificante. Mándanoslo por WhatsApp y lo subimos nosotros.' });
             }
 
             // Releer cliente para devolver el estado actualizado de "qué falta".
