@@ -30,6 +30,7 @@ import { ACS_METHOD, resolveDacs } from '../../expedientes/logic/demandaAcs';
 import { pctDeComision, comisionDePct } from '../logic/comisionPartner';
 import { HIBRIDACION_PROPUESTA, modoHibridacionPropuesta } from '../logic/hibridacionPropuesta';
 import { NotaTitular } from './partner/NotaTitular';
+import { PresupuestoPartner } from './partner/PresupuestoPartner';
 import { esBloque, TIPO_INMUEBLE, clasificarTipoEdificio, etiquetaTipoEdificio, avisoTipoEdificio, IRPF_EDIFICIO_REQUISITO } from '../logic/tipoInmueble';
 import { FV, FV_OPCIONES, normalizarFotovoltaica, potenciaTexto, etiquetaFotovoltaica } from '../../expedientes/logic/fotovoltaica';
 import { normalizarAiresOportunidad, MAX_AIRES } from '../../expedientes/logic/confirmacionCliente';
@@ -56,7 +57,10 @@ export function CalculatorForm({
     onDemandModeChange,
     xmlDemandData,
     onOpenEmisionesTable,
-    dbModels = []
+    dbModels = [],
+    // El «Editar» de la ficha del PARTNER (03/12/2026) abre SOLO un trozo del
+    // formulario: 'vivienda' | 'caldera' | 'instala' | 'presupuesto'. Sin él, todo.
+    seccion = null
 }) {
     const { user } = useAuth();
     const isAdmin = user?.rol?.toUpperCase() === 'ADMIN';
@@ -64,6 +68,11 @@ export function CalculatorForm({
     // 16/11/2026): sin «Envolvente térmica» —la decide el CEE, no él— y con la
     // superficie calefactada explicada y con candado. El equipo interno, todo.
     const esPartner = !getRoleFlags(user).isStaff;
+    // Con `seccion`, solo se pinta ese trozo, ya desplegado y sin su cabecera plegable.
+    const verSec = (k) => !seccion || seccion === k;
+    const abiertoEdificio = seccion ? true : inputs.showBuildingData;
+    const abiertoInstalaciones = seccion ? true : inputs.showInstalaciones;
+    const abiertoEconomico = seccion ? true : inputs.showEconomicData;
 
     // El coste del informe de verificación es para CASOS PUNTUALES: la pantalla de
     // siempre no lleva ese campo, y por eso nace plegado. Si la oportunidad ya trae un
@@ -763,7 +772,7 @@ export function CalculatorForm({
                 dónde sale la demanda: con la calefacción fuera del alcance, la mitad de
                 los campos de más abajo (envolvente, fachadas, patios) dejan de pintar
                 nada en el resultado y no puede descubrirse al final. */}
-            {bloque && (
+            {bloque && verSec('vivienda') && (
                 <div className="animate-scale-in p-4 mb-5 bg-amber-500/5 border border-amber-500/20 rounded-2xl space-y-4">
                     <div className="flex items-center justify-between flex-wrap gap-2">
                         <Label className="text-[9px] text-amber-400/80 font-black uppercase tracking-widest">
@@ -919,6 +928,7 @@ export function CalculatorForm({
                 </div>
             )}
 
+            {verSec('instala') && (
             <div className={`flex items-center mb-6 ${esPartner ? 'justify-end' : 'justify-between'}`}>
                 {/* Del partner, el titular lo pone su tarjeta (`CorregirDatosPartner`). */}
                 {!esPartner && (
@@ -949,7 +959,9 @@ export function CalculatorForm({
                         <svg className="w-5 h-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                         </svg>
-                        <span className="text-sm font-semibold">{inputs.isReforma ? 'Reforma Activada' : 'Modo Reforma'}</span>
+                        <span className="text-sm font-semibold">{esPartner && seccion
+                            ? (inputs.isReforma ? 'Con reforma (ventanas, aislamiento…)' : 'Añadir reforma (ventanas, aislamiento…)')
+                            : (inputs.isReforma ? 'Reforma Activada' : 'Modo Reforma')}</span>
                     </button>
                     
                     {inputs.isReforma && (
@@ -965,13 +977,17 @@ export function CalculatorForm({
                                 <div className={`absolute w-3 h-3 rounded-full transition-transform shadow-sm ${inputs.comparativaReforma !== false ? 'bg-white translate-x-2' : 'bg-orange-500 -translate-x-2'}`}></div>
                             </div>
                             <span className={`text-[9px] font-black tracking-widest uppercase transition-colors ${inputs.comparativaReforma !== false ? 'text-cyan-400' : 'text-slate-500'}`}>
-                                {inputs.comparativaReforma !== false ? 'Comparativa PDF' : 'Solo Reforma PDF'}
+                                {esPartner && seccion
+                                    ? (inputs.comparativaReforma !== false ? 'Comparar con solo aerotermia' : 'Solo la reforma')
+                                    : (inputs.comparativaReforma !== false ? 'Comparativa PDF' : 'Solo Reforma PDF')}
                             </span>
                         </label>
                     )}
                 </div>
             </div>
+            )}
             {/* ===== TOGGLE MODO DEMANDA: Estimado / Real / Manual ===== */}
+            {verSec('vivienda') && (
             <div className="mb-6">
                     <div className="flex bg-slate-900/60 p-1 rounded-xl border border-slate-800/50 shadow-inner">
                         <button
@@ -985,7 +1001,7 @@ export function CalculatorForm({
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
                             </svg>
-                            Cálculo Estimado
+                            {esPartner && seccion ? 'Calculado por la casa' : 'Cálculo Estimado'}
                         </button>
                         {/* «Cálculo real»: en RES060 es el modo 'manual' (demanda + superficie del
                             CEE). En REFORMA es UNA pestaña que abre el popup de los dos
@@ -1003,9 +1019,16 @@ export function CalculatorForm({
                             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                             </svg>
-                            Cálculo Real
+                            {esPartner && seccion ? 'Con su certificado (CEE)' : 'Cálculo Real'}
                         </button>
                     </div>
+                    {esPartner && seccion && (
+                        <p className="po-sec-ayuda">
+                            {calculoReal
+                                ? 'Las cuentas salen de la demanda del certificado energético de la vivienda.'
+                                : 'Las cuentas salen de la superficie, el año y la zona. Si la vivienda tiene certificado energético, elige «Con su certificado»: el bono sale con sus datos reales.'}
+                        </p>
+                    )}
 
                     {/* REFORMA · Cálculo real: qué certificados mandan y por qué vía sale el ahorro. */}
                     {inputs.isReforma && calculoReal && (() => {
@@ -1200,11 +1223,12 @@ export function CalculatorForm({
 
 
                 </div>
+            )}
 
             {/* El modal XML fue movido al final del componente para soportar doble carga */}
 
             {/* SECCIÓN ESTIMACIÓN REFORMA (MANUAL O ESTIMADO) - Mostrar calderas y mejoras si es estimado o manual */}
-            {inputs.isReforma && (inputs.reformaType === 'estimated' || demandMode === 'manual') && demandMode !== 'real' && (
+            {verSec('caldera') && inputs.isReforma && (inputs.reformaType === 'estimated' || demandMode === 'manual') && demandMode !== 'real' && (
                 <div className="bg-orange-500/5 border border-orange-500/10 rounded-3xl p-6 mb-8 animate-in fade-in slide-in-from-top-4 duration-500">
                     <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
                         <div className="flex items-center gap-3">
@@ -1408,9 +1432,9 @@ export function CalculatorForm({
                 {/* PESTAÑAS EDIFICIO Y ENVOLVENTE OCULTAS EN MODO MANUAL */}
             {demandMode !== 'manual' && (
                 <>
-                {demandMode !== 'real' && inputs.reformaType !== 'onlyReforma' && (
-                <div className={`relative rounded-2xl bg-slate-900/40 border border-slate-800/50 ${inputs.showBuildingData ? 'z-10 overflow-visible' : 'z-0 overflow-hidden'} transition-all duration-300`}>
-                    <button
+                {verSec('vivienda') && demandMode !== 'real' && inputs.reformaType !== 'onlyReforma' && (
+                <div className={`relative rounded-2xl bg-slate-900/40 border border-slate-800/50 ${abiertoEdificio ? 'z-10 overflow-visible' : 'z-0 overflow-hidden'} transition-all duration-300`}>
+                    {!seccion && <button
                         onClick={() => onInputChange(prev => ({ ...prev, showBuildingData: !prev.showBuildingData }))}
                         className="w-full p-4 flex flex-col gap-2 hover:bg-slate-800/30 transition-colors text-left"
                     >
@@ -1469,9 +1493,9 @@ export function CalculatorForm({
                                 )}
                             </div>
                         )}
-                    </button>
+                    </button>}
 
-                    {inputs.showBuildingData && (
+                    {abiertoEdificio && (
                         <div className="p-4 pt-0 border-t border-slate-800/30 animate-scale-in">
                             <div className="pt-4 space-y-4">
                                 {/* Ubicación y Año - REJILLA 4 COLUMNAS */}
@@ -1730,11 +1754,11 @@ export function CalculatorForm({
                 </div>
                 )}
 
-                {demandMode === 'estimated' && !esPartner && <Divider />}
+                {demandMode === 'estimated' && !esPartner && !seccion && <Divider />}
 
                 {/* Envolvente térmica - COLAPSABLE (oculto en modo REAL, y al PARTNER:
                     las transmitancias las fija el CEE, no quien da de alta) */}
-                {demandMode === 'estimated' && inputs.reformaType !== 'onlyReforma' && !esPartner && (
+                {demandMode === 'estimated' && inputs.reformaType !== 'onlyReforma' && !esPartner && !seccion && (
                 <div className={`relative rounded-2xl bg-slate-900/40 border border-slate-800/50 ${inputs.showEnvolvente ? 'z-10 overflow-visible' : 'z-0 overflow-hidden'} transition-all duration-300`}>
                     <button
                         onClick={() => onInputChange(prev => ({ ...prev, showEnvolvente: !prev.showEnvolvente }))}
@@ -1928,12 +1952,12 @@ export function CalculatorForm({
             )}
 
                 {/* Dividers condicionales para un flujo limpio */}
-                {!(inputs.isReforma && demandMode === 'real') && inputs.reformaType !== 'onlyReforma' && <Divider />}
+                {!seccion && !(inputs.isReforma && demandMode === 'real') && inputs.reformaType !== 'onlyReforma' && <Divider />}
 
                 {/* Instalaciones y Mejoras - COLAPSABLE */}
-                {inputs.reformaType !== 'onlyReforma' && !(inputs.isReforma && demandMode === 'real') && (
-                <div className={`relative rounded-2xl bg-slate-900/40 border border-slate-800/50 ${inputs.showInstalaciones ? 'z-10 overflow-visible' : 'z-0 overflow-hidden'} transition-all duration-300`}>
-                    <button
+                {(verSec('caldera') || verSec('instala')) && inputs.reformaType !== 'onlyReforma' && !(inputs.isReforma && demandMode === 'real') && (
+                <div className={`relative rounded-2xl bg-slate-900/40 border border-slate-800/50 ${abiertoInstalaciones ? 'z-10 overflow-visible' : 'z-0 overflow-hidden'} transition-all duration-300`}>
+                    {!seccion && <button
                         onClick={() => onInputChange(prev => ({ ...prev, showInstalaciones: !prev.showInstalaciones }))}
                         className="w-full p-4 flex flex-col gap-2 hover:bg-slate-800/30 transition-colors text-left"
                     >
@@ -1998,9 +2022,9 @@ export function CalculatorForm({
                                 </div>
                             );
                         })()}
-                    </button>
+                    </button>}
 
-                    {inputs.showInstalaciones && (
+                    {abiertoInstalaciones && (
                         <div className="p-4 pt-0 border-t border-slate-800/30 animate-scale-in">
                             <div className="pt-4 space-y-4">
                                 {/* Calderas y Aerotermia - REJILLA COMPACTA */}
@@ -2009,11 +2033,12 @@ export function CalculatorForm({
                                     {/* Fila 1: Caldera y Emisor */}
                                     {/* En reforma estimada, ocultamos solo el "Sistema anterior" (ya se define arriba) pero NO el emisor,
                                         porque el emisor (suelo radiante/radiadores) afecta al SCOP y debe poderse elegir en todos los modos. */}
+                                    {verSec('caldera') && (
                                     <div className={`grid grid-cols-1 ${(inputs.isReforma && inputs.reformaType === 'estimated') ? '' : 'md:grid-cols-2'} gap-6`}>
                                         {!(inputs.isReforma && inputs.reformaType === 'estimated') && (
                                             <div className="space-y-1.5">
                                                 <Label htmlFor="boilerId" className="text-xs font-semibold text-slate-400 uppercase tracking-wider ml-1">
-                                                    Sistema anterior
+                                                    {esPartner && seccion ? 'Qué caldera tiene' : 'Sistema anterior'}
                                                 </Label>
                                                 <Select
                                                     id="boilerId"
@@ -2054,7 +2079,10 @@ export function CalculatorForm({
                                                 >
                                                     {BOILER_EFFICIENCIES.map((b) => (
                                                         <option key={b.id} value={b.id}>
-                                                            {b.label} ({(b.value * 100).toFixed(0)}%)
+                                                            {/* Al partner, sin rendimientos: la caldera como la reconoce. */}
+                                                            {esPartner && seccion
+                                                                ? (b.id === 'default' ? 'No lo sé (valor por defecto)' : b.label)
+                                                                : `${b.label} (${(b.value * 100).toFixed(0)}%)`}
                                                         </option>
                                                     ))}
                                                 </Select>
@@ -2122,7 +2150,7 @@ export function CalculatorForm({
 
                                         <div className="space-y-1.5">
                                             <Label htmlFor="emitterType" className="text-xs font-semibold text-slate-400 uppercase tracking-wider ml-1">
-                                                Sistema de calefacción
+                                                {esPartner && seccion ? 'Cómo calienta la casa' : 'Sistema de calefacción'}
                                             </Label>
                                             <Select
                                                 id="emitterType"
@@ -2165,12 +2193,14 @@ export function CalculatorForm({
                                             </Select>
                                         </div>
                                     </div>
+                                    )}
 
+                                    {verSec('instala') && (<>
                                     {/* Fila 2: Marca y Modelo seleccionada */}
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <div className="space-y-1.5 relative" ref={brandRef}>
                                             <Label className="text-xs font-semibold text-slate-400 uppercase tracking-wider ml-1">
-                                                Marca nueva
+                                                {esPartner && seccion ? 'Marca de la aerotermia' : 'Marca nueva'}
                                             </Label>
                                             <div 
                                                 className={`w-full h-12 px-4 bg-slate-900/50 border ${isBrandDropdownOpen ? 'border-brand' : 'border-slate-700/50'} rounded-xl text-white cursor-pointer transition-all flex items-center justify-between shadow-sm`}
@@ -2253,7 +2283,7 @@ export function CalculatorForm({
                                                 </button>
                                             )}
                                             <Label htmlFor="aerothermiaModel" className="text-xs font-semibold text-slate-400 uppercase tracking-wider ml-1">
-                                                {selectedMarca === CUSTOM_MARCA ? 'Marca / Modelo' : 'Modelo seleccionado'}
+                                                {selectedMarca === CUSTOM_MARCA ? 'Marca / Modelo' : (esPartner && seccion ? 'Modelo' : 'Modelo seleccionado')}
                                             </Label>
                                             {selectedMarca === CUSTOM_MARCA ? (
                                                 <div className="flex gap-2">
@@ -2327,7 +2357,7 @@ export function CalculatorForm({
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end pb-2">
                                         <div className="space-y-1.5">
                                             <Label htmlFor="scopHeating" className="text-xs font-semibold text-slate-400 uppercase tracking-wider ml-1">
-                                                Rendimiento (SCOP)
+                                                {esPartner && seccion ? 'Rendimiento (SCOP, sale del modelo)' : 'Rendimiento (SCOP)'}
                                             </Label>
                                             <Input
                                                 id="scopHeating"
@@ -2397,8 +2427,10 @@ export function CalculatorForm({
                                             </button>
                                         </div>
                                     </div>
+                                    </>)}
                                 </div>
 
+                                {verSec('instala') && (<>
                                     {/* ── SECTOR TERCIARIO ─────────────────────────────
                                         Lo que las fichas TER100/TER173 piden y el
                                         residencial no tiene: el ALCANCE (la actuación
@@ -2908,7 +2940,7 @@ export function CalculatorForm({
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
                                                 <div className="space-y-1.5">
                                                     <Label htmlFor="scopAcs" className="text-xs font-semibold text-slate-400 uppercase tracking-wider ml-1">
-                                                        Rendimiento ACS
+                                                        {esPartner && seccion ? 'Rendimiento del agua caliente' : 'Rendimiento ACS'}
                                                     </Label>
                                                     <Input
                                                         id="scopAcs"
@@ -2926,16 +2958,18 @@ export function CalculatorForm({
                                         </div>
                                     </div>
                                 )}
+                                </>)}
                             </div>
                         </div>
                     )}
                 </div>
             )}
-                <Divider />
+                {!seccion && <Divider />}
 
                 {/* Datos Económicos - COLAPSABLE */}
+                {verSec('presupuesto') && (
                 <div className="rounded-2xl bg-slate-900/40 border border-slate-800/50 overflow-hidden transition-all duration-300">
-                    <button
+                    {!seccion && <button
                         onClick={() => onInputChange(prev => ({ ...prev, showEconomicData: !prev.showEconomicData }))}
                         className="w-full p-4 flex flex-col gap-2 hover:bg-slate-800/30 transition-colors text-left"
                     >
@@ -2983,11 +3017,23 @@ export function CalculatorForm({
                                 )}
                             </div>
                         )}
-                    </button>
+                    </button>}
 
-                    {inputs.showEconomicData && (
+                    {abiertoEconomico && (
                         <div className="p-4 pt-0 border-t border-slate-800/30 animate-scale-in">
                             <div className="pt-4 space-y-6">
+                                {/* El PARTNER, en la ventana de «Editar», ve cuatro preguntas en claro
+                                    (`PresupuestoPartner`) en vez de las cajas del CRM; escriben los
+                                    mismos campos. Ver «Editar en cada dato» (regla 217). */}
+                                {esPartner && seccion ? (
+                                    <PresupuestoPartner
+                                        inputs={inputs}
+                                        onInputChange={onInputChange}
+                                        toggleIVA={toggleIVA}
+                                        formatDisplay={formatDisplay}
+                                        parseAmount={parseAmount}
+                                    />
+                                ) : (<>
                                 {/* Subsección Presupuesto y Propietarios */}
                                 <div className="p-4 rounded-xl bg-slate-950/40 border border-white/5 space-y-4">
                                     <div className="flex items-center justify-between mb-2">
@@ -3406,6 +3452,7 @@ export function CalculatorForm({
                                         * El ingreso por CAE puede tributar en IRPF como ganancia patrimonial; este cálculo es estimativo y progresivo por tramos.
                                     </div>
                                 )}
+                                </>)}
 
                                     {/* Sección Legalización. Del partner NO (17/11/2026): la
                                         legalización la presupuesta y tramita Brokergy. */}
@@ -3474,7 +3521,7 @@ export function CalculatorForm({
                                                 <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                                                 </svg>
-                                                Ahorro Anual
+                                                {esPartner && seccion ? 'Enseñar en la propuesta lo que ahorra al año' : 'Ahorro Anual'}
                                             </h4>
                                             <label className="flex items-center gap-2 cursor-pointer group">
                                                 <div className="relative flex items-center">
@@ -3501,7 +3548,7 @@ export function CalculatorForm({
                                                             : 'text-slate-400 hover:text-white'
                                                             }`}
                                                     >
-                                                        Teórico
+                                                        {esPartner && seccion ? 'Calculado' : 'Teórico'}
                                                     </button>
                                                     <button
                                                         type="button"
@@ -3511,7 +3558,7 @@ export function CalculatorForm({
                                                             : 'text-slate-400 hover:text-white'
                                                             }`}
                                                     >
-                                                        Real
+                                                        {esPartner && seccion ? 'Con lo que gasta hoy' : 'Real'}
                                                     </button>
                                                 </div>
 
@@ -3952,6 +3999,7 @@ export function CalculatorForm({
                         </div>
                     )}
                 </div>
+                )}
             </div>
         </SectionCard>
 

@@ -266,5 +266,91 @@ export const CSS_OPORTUNIDAD_PARTNER = `
 .po-seg button{min-height:36px;padding:0 12px;border-radius:11px;border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:700;color:var(--gris);cursor:pointer}
 .po-seg button.on{background:#fff;color:var(--tinta);box-shadow:0 1px 2px rgba(20,17,17,.12)}
 .po-sw:focus-visible,.po-seg button:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+/* 03/12/2026: «Editar» en cada dato de la ficha y la VENTANA de edición por apartados */
+.po-dato{align-items:center}
+.po-dato>div:first-child{flex:1 1 auto;min-width:0}
+.po-dato .po-estado{display:inline-flex;margin-top:6px;padding:3px 9px;border-radius:999px;font-size:11.5px;font-weight:700;background:#fff3d6;color:#5c4100}
+.po-dato .po-estado.ok{background:#eef5dc;color:var(--verde)}
+.po-editar-bt{flex:none;min-height:40px;display:inline-flex;align-items:center;gap:6px;padding:0 14px;border-radius:12px;background:var(--crema);border:1px solid rgba(20,17,17,.14);color:var(--tinta);font:inherit;font-size:13px;font-weight:700;cursor:pointer;position:relative}
+.po-editar-bt::after{content:'';position:absolute;inset:-4px -2px}
+.po-editar-bt:hover{border-color:var(--tinta);background:#fff}
+.po-editar-bt:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+.po-datos-pie{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 14px;padding:12px 14px 6px;border-top:1px solid rgba(20,17,17,.07)}
+.po-datos-pie .po-nota{margin:0;flex:1 1 220px}
+.po-datos-pie .po-subir{margin:0;flex:1 1 240px;width:auto}
+.po-editar-velo{z-index:110}
+.po.po-editar{overflow:auto}
+.po-editar{max-width:760px;display:flex;flex-direction:column;overscroll-behavior:contain}
+.po-editar .po-in{gap:12px}
+.po-editar .po-form{margin-top:0}
+.po-pestanas{display:flex;gap:4px;padding:4px;border-radius:14px;background:#efece6;overflow-x:auto;scrollbar-width:none}
+.po-pestanas::-webkit-scrollbar{display:none}
+.po-pestanas button{flex:1 0 auto;min-height:40px;padding:0 12px;border-radius:11px;border:0;background:transparent;font:inherit;font-size:13px;font-weight:700;color:var(--gris);cursor:pointer;white-space:nowrap}
+.po-pestanas button.on{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(20,17,17,.14)}
+.po-pestanas button:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+.po-editar .po-corr-pie{margin-top:6px}
+.po-corr-estado{flex-wrap:wrap;gap:4px 14px}
+.po-corr-guardado{display:inline-flex;align-items:center;gap:8px}
+.po-corr-bono{display:inline-flex;flex-direction:column;line-height:1}
+.po-corr-bono small{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--gris);margin-bottom:3px}
+.po-corr-bono{font-family:'Antonio','Inter',Impact,sans-serif;font-size:26px;color:var(--tinta);font-variant-numeric:tabular-nums}
+.po-corr-bono small{font-family:'Inter',system-ui,sans-serif}
+@media(max-width:767px){.po-editar .po-corr-pie{margin:6px -18px -24px}.po-corr-bono{font-size:22px}}
+.po-corr-antes{color:var(--gris);text-decoration-thickness:1.5px}
+/* ── Ventana «Editar», hiper sencilla (03/12/2026) ──
+   Cabecera en una fila (pestañas + X) y una línea de ayuda; el formulario sin
+   cajas dentro de cajas; textos en minúscula; el presupuesto con PresupuestoPartner. */
+.po-sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.po-editar-cab{display:flex;align-items:center;gap:10px}
+.po-editar-cab .po-pestanas{flex:1;min-width:0}
+.po-editar-cab .po-cerrar{flex:none}
+.po-editar .po-in{gap:0;flex:1 0 auto;display:flex;flex-direction:column}
+.po-editar .po-form{flex:1 0 auto}
+/* En ordenador la ventana no encoge al cambiar de pestaña: las pestañas no saltan. */
+@media(min-width:640px){.po-editar{min-height:min(600px,calc(100dvh - 48px))}}
+/* En el móvil, lo mismo: la hoja ocupa casi toda la pantalla en todos los apartados. */
+@media(max-width:639px){.po-editar{min-height:calc(100dvh - 32px)}}
+/* El pie (bono + guardar) por encima de las cajas del formulario, que llevan z-index:10. */
+.po-editar .po-corr-pie{z-index:30}
+.po-editar-ayuda{margin:10px 2px 14px;font-size:13.5px;line-height:1.45;color:var(--gris)}
+.po-editar .po-form{margin:0;padding:0;background:transparent;border:0;box-shadow:none}
+.po-editar .po-form>div>div>[class*="rounded-2xl"]{background:transparent!important;border:0!important;box-shadow:none!important}
+.po-editar .po-form>div>div>[class*="rounded-2xl"]>[class*="border-t"]{padding-left:0!important;padding-right:0!important;border-top:0!important}
+/* Pestañas: en el móvil, nombre corto («Equipo», «Precio») y las cuatro a la vista. */
+.po-pestanas .corto{display:none}
+@media(max-width:480px){.po-pestanas button{flex:1 1 0;padding:0 4px;font-size:12.5px}.po-pestanas .largo{display:none}.po-pestanas .corto{display:inline}}
+.po-editar .po-form [class*="uppercase"]{text-transform:none!important;letter-spacing:0!important}
+.po-editar .po-form select,.po-editar .po-form option,.po-editar .po-form input{text-transform:none!important}
+.po-editar .po-form label,.po-editar .po-form [class*="text-[9px]"],.po-editar .po-form [class*="text-[10px]"]{font-size:13px!important}
+.po-editar .po-form label,.po-editar .po-form [class*="text-slate-4"],.po-editar .po-form [class*="text-slate-5"]{color:#3a3d44!important;opacity:1!important}
+.po-sec-ayuda{margin:8px 2px 0;font-size:12.5px;line-height:1.45;color:var(--gris)}
+/* PresupuestoPartner */
+.pp{display:flex;flex-direction:column;gap:14px}
+.pp-bloque{padding:16px;border-radius:18px;background:#fff;border:1px solid var(--linea);display:flex;flex-direction:column;gap:10px}
+.pp-fila{display:grid;grid-template-columns:1fr;gap:14px;padding:16px;border-radius:18px;background:#fff;border:1px solid var(--linea)}
+@media(min-width:600px){.pp-fila{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}}
+.pp-campo{display:flex;flex-direction:column;gap:6px;min-width:0}
+.po .pp .pp-eti{font-size:13.5px!important;font-weight:700;color:var(--tinta)!important}
+.pp-euros{position:relative;display:flex;align-items:center}
+.po .pp .pp-euros input:not([type=checkbox]):not([type=radio]){width:100%;height:48px;padding:0 36px 0 14px;border-radius:14px;border:1px solid rgba(20,17,17,.16);background:#fff;font:inherit;font-size:17px!important;font-weight:700;color:var(--tinta);font-variant-numeric:tabular-nums}
+.pp-euros span{position:absolute;right:14px;font-weight:700;color:var(--gris);pointer-events:none}
+.po .pp .pp-grande .pp-euros input:not([type=checkbox]):not([type=radio]){height:58px;font-family:'Antonio','Inter',Impact,sans-serif;font-size:30px!important;letter-spacing:.01em}
+.po .pp .pp-grande .pp-eti{font-size:15px!important}
+.pp-ayuda{margin:0;font-size:12px;color:var(--gris);line-height:1.4}
+.pp-seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:#efece6}
+.pp-seg button{flex:1;min-height:42px;padding:0 10px;border:0;border-radius:11px;background:transparent;font:inherit;font-size:14px;font-weight:700;color:var(--gris);cursor:pointer}
+.pp-seg button.on{background:var(--tinta);color:#fff}
+.pp-seg button:focus-visible,.pp-paso button:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+.pp-aviso{margin:0;padding:10px 12px;border-radius:12px;background:#fff4dc;border:1px solid #f5c76a;font-size:13px;color:#7a4b00}
+.pp-paso{display:flex;align-items:center;height:48px;border-radius:14px;border:1px solid rgba(20,17,17,.16);background:#fff;overflow:hidden}
+.pp-paso button{width:48px;height:100%;border:0;background:#efece6;font:inherit;font-size:22px;font-weight:700;color:var(--tinta);cursor:pointer}
+.pp-paso button:disabled{opacity:.35;cursor:default}
+.pp-paso output{flex:1;text-align:center;font-size:18px;font-weight:800;font-variant-numeric:tabular-nums}
+.pp .po-titular{margin-top:0;background:var(--crema)}
+.pp-check{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border-radius:14px;background:var(--crema);border:1px solid var(--linea);cursor:pointer}
+.pp-check input{width:20px;height:20px;margin-top:1px;accent-color:var(--tinta);flex:none}
+.pp-check span{display:flex;flex-direction:column;gap:2px}
+.pp-check b{font-size:14px;color:var(--tinta)}
+.pp-check small{font-size:12.5px;color:var(--gris);line-height:1.4}
 @media (prefers-reduced-motion:reduce){.po *{transition-duration:.01ms!important;animation-duration:.01ms!important}}
 `;

@@ -10,7 +10,7 @@
  *   · la «Ficha del inmueble» (`?vista=ficha&rc=…`), con un GET de verdad al Catastro;
  *   · la OPORTUNIDAD vista por el partner (`?vista=oportunidad`, `&fm=no|bloquea`,
  *     `&acs=no`, `&estado=ENVIADA`, `&bono=3400`, `&rev=1` revisión pedida, `&cee=1` con
- *     el CEE cargado, `&corregir=1` con «Corregir datos» abierto —el formulario de
+ *     el CEE cargado, `&editar=vivienda|caldera|instala|presupuesto` con la ventana de «Editar» abierta en ese apartado (`&corregir=1` = vivienda) —el formulario de
  *     verdad, en su tarjeta clara—, `&sucio=1` con cambios sin guardar), con «Pedir que
  *     vaya por FM» y «Solicitar revisión» SIMULADOS. `&ruta=fm`: con la vía FM elegida
  *     para tramitar; `&rol=distribuidor`: con el instalador de la obra;
@@ -319,7 +319,8 @@ function OportunidadPartner() {
     if (distribuidor) inputs.instalador_asociado_id = 'i1';
     const reforma = params.get('reforma') === '1';
     if (reforma) Object.assign(inputs, { isReforma: true, comparativaReforma: params.get('solo') === '1' ? false : true });
-    const [abierto, setAbierto] = React.useState(params.get('corregir') === '1');
+    const [abierto, setAbierto] = React.useState(!!params.get('editar') || params.get('corregir') === '1');
+    const [seccion, setSeccion] = React.useState(params.get('editar') || 'vivienda');
     const [datos, setDatos] = React.useState(() => ({ ...inputs, demandMode: 'estimated', numOwners: 1, includeIrpf: true }));
     const [sucio, setSucio] = React.useState(params.get('sucio') === '1');
     // el formulario normaliza datos al montarse: eso no son «cambios sin guardar»
@@ -328,15 +329,16 @@ function OportunidadPartner() {
     return (
         <div className="min-h-screen bg-bkg-base text-white p-4 md:p-8 max-md:pb-28">
             <div className="max-w-6xl mx-auto">
-                <ResumenOportunidadPartner inputs={{ ...inputs, hideBudget: datos.hideBudget, includeIVA: datos.includeIVA, instalador_asociado_id: datos.instalador_asociado_id ?? inputs.instalador_asociado_id, titularType: datos.titularType }} result={result}
+                <ResumenOportunidadPartner inputs={{ ...inputs, ...datos, instalador_asociado_id: datos.instalador_asociado_id ?? inputs.instalador_asociado_id }} result={result}
                     onInputChange={(fn) => setDatos((prev) => (typeof fn === 'function' ? fn(prev) : { ...prev, ...fn }))}
                     distribuidorId={distribuidor ? 'd1' : null}
                     sinGuardar={sucio} formularioAbierto={abierto}
-                    onAccion={(a) => { console.info('[banco] acción', a); if (a === 'guardar') setSucio(false); }} onCorregir={() => setAbierto(true)} />
-                {/* «Corregir datos»: el formulario DE VERDAD, en su tarjeta clara */}
-                {abierto && (
-                    <CorregirDatosPartner sinGuardar={sucio}
-                        onListo={() => { setAbierto(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
+                    onAccion={(a) => { console.info('[banco] acción', a); if (a === 'guardar') setSucio(false); }} onEditar={(k) => { setSeccion(k); setAbierto(true); }} />
+                {/* «Editar»: el formulario DE VERDAD, en la ventana por apartados (siempre montada) */}
+                {(
+                    <CorregirDatosPartner sinGuardar={sucio} modal abierto={abierto} seccion={seccion} onSeccion={setSeccion}
+                        bonoTexto={`${String(Math.round(Number(result?.financials?.caeBonus) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`}
+                        onListo={() => setAbierto(false)}
                         onGuardar={() => { console.info('[banco] guardar'); setSucio(false); }}>
                         <CalculatorForm inputs={datos}
                             onInputChange={(fn) => setDatos((prev) => {
@@ -348,7 +350,7 @@ function OportunidadPartner() {
                             })}
                             onCalculate={() => {}} result={result} showBrokergy={false}
                             demandMode={datos.demandMode} onDemandModeChange={(m) => setDatos((p) => ({ ...p, demandMode: m }))}
-                            xmlDemandData={datos.xmlDemandData} onOpenEmisionesTable={() => {}} dbModels={[]} />
+                            xmlDemandData={datos.xmlDemandData} onOpenEmisionesTable={() => {}} dbModels={[]} seccion={seccion} />
                     </CorregirDatosPartner>
                 )}
             </div>

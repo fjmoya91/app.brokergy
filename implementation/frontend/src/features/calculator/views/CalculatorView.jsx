@@ -244,6 +244,8 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
     const esPartner = !!user && !getRoleFlags(user).isStaff;
     const [accionPartner, setAccionPartner] = useState(null);
     const [verFormulario, setVerFormulario] = useState(false);
+    // El apartado que abre cada «Editar» de la ficha del partner (03/12/2026).
+    const [seccionPartner, setSeccionPartner] = useState('vivienda');
     const [sinGuardar, setSinGuardar] = useState(false);
     const formularioRef = useRef(null);
 
@@ -1345,10 +1347,7 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                     onAccion={(accion) => setAccionPartner({ accion, n: Date.now() })}
                     onInputChange={setInputs}
                     distribuidorId={user?.rol?.toUpperCase() === 'DISTRIBUIDOR' ? (user.prescriptor_id || null) : null}
-                    onCorregir={() => {
-                        setVerFormulario(true);
-                        setTimeout(() => formularioRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
-                    }}
+                    onEditar={(sec) => { setSeccionPartner(sec); setVerFormulario(true); }}
                 />
             )}
 
@@ -1359,7 +1358,7 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                 <div
                     ref={formularioRef}
                     className={esPartner
-                        ? `lg:col-span-12 scroll-mt-6${verFormulario || !result ? '' : ' hidden'}`
+                        ? `lg:col-span-12 scroll-mt-6${result?.financials?.caeBonus !== undefined ? ' contents' : ''}`
                         : 'lg:col-span-7 order-2 lg:order-1 scroll-mt-6'}
                 >
                     {(() => {
@@ -1375,22 +1374,26 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                                 xmlDemandData={inputs.xmlDemandData}
                                 onOpenEmisionesTable={() => setShowEficiencia(true)}
                                 dbModels={dbModels}
+                                seccion={esPartner && result?.financials?.caeBonus !== undefined ? seccionPartner : null}
                             />
                         );
                         if (!esPartner) return formulario;
-                        // Del partner, en su tarjeta clara (regla 217): «Listo» lo pliega y
-                        // vuelve arriba; «Guardar cambios» es el guardar de siempre.
+                        // Del partner, en su tarjeta clara (regla 217). Con cifras, en la
+                        // VENTANA por apartados que abre cada «Editar» de la ficha (siempre
+                        // montada: una sola instancia del formulario); sin cifras, en la página.
+                        // «Guardar cambios» es el guardar de siempre.
                         const conCifras = result?.financials?.caeBonus !== undefined;
+                        const fPartner = (inputs.isReforma && inputs.comparativaReforma === false && result?.financialsRes080) || result?.financials || {};
                         return (
                             <CorregirDatosPartner
                                 conCifras={conCifras}
+                                modal={conCifras}
+                                abierto={verFormulario}
+                                seccion={seccionPartner}
+                                onSeccion={setSeccionPartner}
+                                bonoTexto={conCifras ? `${String(Math.round(Number(fPartner.caeBonus) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €` : null}
                                 sinGuardar={sinGuardar}
-                                onListo={conCifras ? () => {
-                                    // el que scrollea es el <main> del layout, no la ventana
-                                    const scroller = formularioRef.current?.closest('main') || window;
-                                    setVerFormulario(false);
-                                    scroller.scrollTo({ top: 0, behavior: 'smooth' });
-                                } : null}
+                                onListo={conCifras ? () => setVerFormulario(false) : null}
                                 onGuardar={conCifras ? () => setAccionPartner({ accion: 'guardar', n: Date.now() }) : null}
                             >
                                 {formulario}

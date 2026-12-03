@@ -154,8 +154,10 @@ y se revisó con un agente experto en diseño antes de enseñarla (sus cambios, 
 Para el partner la oportunidad es
 [ResumenOportunidadPartner.jsx](implementation/frontend/src/features/calculator/components/partner/ResumenOportunidadPartner.jsx),
 con la piel «carta de pago» (regla 164, CSS propio `.po-` en `estiloOportunidadPartner.js`).
-**No ve la barra oscura del bono, ni Resultados, ni los chips de la cabecera**; el formulario va
-**plegado** y se abre con «¿Algo no cuadra? Corregir datos» (sin resultado todavía, abierto). Lleva:
+**No ve la barra oscura del bono, ni Resultados, ni los chips de la cabecera**; el formulario no
+está en la página: cada dato de «Con esto hemos calculado» lleva su **«Editar»**, que lo abre en
+una ventana por apartados (desde el 03/12/2026, abajo; sin resultado todavía, va en la página y
+abierto). Lleva:
 
 - la dirección con el municipio en lima, el cliente y el nº de oportunidad (el estado ya lo dicen
   los pasos);
@@ -172,9 +174,11 @@ con la piel «carta de pago» (regla 164, CSS propio `.po-` en `estiloOportunida
 - con reforma, la opción que imprime la propuesta (solo reforma, o las dos: la segunda con su
   propio desglose);
 - la **vía del FACTOR MULTIPLICADOR** aparte (abajo);
-- «Con esto hemos calculado»: la vivienda (m², zona climática), la caldera de hoy (de la placa si
-  la hay) y lo que se instala con el presupuesto (o «estimado»);
-- la documentación que ya hay y «Subir fotos o documentos»;
+- «Con esto hemos calculado» (a la izquierda, bajo las cuentas): cuatro filas con su «Editar» —
+  la vivienda (m², zona climática), la caldera de hoy (de la placa si la hay; «Con la foto de la
+  placa» / «Falta la foto de la placa»), lo que se instala y el presupuesto con IVA («Del
+  presupuesto subido» / «Estimado: falta el presupuesto») — y «Subir fotos o documentos» (desde
+  el 03/12/2026 ya no hay tarjeta aparte de documentación: lo que falta lo dicen las filas);
 - UNA acción naranja: **«Ver y enviar la propuesta»** (en el móvil, fija abajo y portaleada a
   `body`, regla 29.b) y, como enlaces, «Imagen resumen» e «Historial». Sin acción con expediente
   o ya ACEPTADA.
@@ -306,8 +310,8 @@ de Eficiencia»). **REGLA — el partner corrige con el formulario de SIEMPRE, d
 clara** (`CorregirDatosPartner`): `CalculatorForm` sin tocar sus campos ni su cálculo, envuelto en
 `.theme-light` y con el CSS `.po-form` (cajas en crema y blanco alternos, la pestaña elegida en
 tinta con lima, el cian del CRM al verde de la casa, campos a 16 px para que iOS no amplíe). Del
-partner, el formulario no pinta su titular («Cálculo de Eficiencia»): lo pone la tarjeta, «¿Algo
-no cuadra? Cámbialo aquí». Pie fijo abajo (`overflow: clip` en la tarjeta: con `hidden` el `sticky`
+partner, el formulario no pinta su titular («Cálculo de Eficiencia»): lo pone la tarjeta (desde el
+03/12/2026, la ventana de «Editar», abajo). Pie fijo abajo (`overflow: clip` en la tarjeta: con `hidden` el `sticky`
 no pega): sin cambios, solo «Listo» (pliega y vuelve arriba); con cambios, «Hay cambios sin
 guardar» y «Guardar cambios» en naranja (el guardar de siempre, `accionExterna`). Con el formulario
 abierto se quita la barra naranja del móvil. Banco: `&corregir=1` (el formulario de verdad).
@@ -323,6 +327,65 @@ de la obra en la renta (ya va en las cifras) si el CEE final mejora lo suficient
 primaria no renovable, o letra A o B), y el bono como ganancia patrimonial (normalmente al 19 %,
 DGT V2137-25) sin quitarle la deducción; autónomo o empresa → sin deducción (el cálculo solo la
 aplica con `isParticular`) y el bono como ingreso de su actividad, con factura e IVA.
+
+### «Editar» en cada dato, en una ventana por apartados (03/12/2026)
+
+Fran, con la captura de la 26RES060_OP54 y «¿Algo no cuadra? Corregir datos» marcado: «el partner
+no ve cómo cambiar los datos del presupuesto… que salga un botón EDITAR sobre vivienda, caldera,
+presupuesto, etc. y sea más directo… y que no haya que hacer tanto scroll». **REGLA — cada dato
+se edita desde su fila**: «Con esto hemos calculado» tiene cuatro filas (Vivienda, Caldera, Lo
+que se instala, Presupuesto), cada una con su «Editar» (`onEditar(seccion)` de
+`ResumenOportunidadPartner`). Se abre `CorregirDatosPartner` en **modo ventana** (`modal`): título
+del apartado, pestañas para pasar a otro (`SECCIONES_PARTNER`: `vivienda`, `caldera`, `instala`,
+`presupuesto`), el formulario SOLO de ese apartado y al pie el bono en vivo («Tu cliente
+recibe»), «Todo guardado» / «Sin guardar» y «Listo» o «Cerrar» + «Guardar cambios» en naranja. Se
+cierra con Esc, la X o el fondo (si el clic empieza y acaba en él, regla 183); en el móvil es una
+hoja desde abajo y se quita la barra naranja mientras está abierta.
+
+`CalculatorForm` recibe `seccion` y pinta solo lo suyo, con sus bloques desplegados y sin las
+cabeceras plegables: `vivienda` → modo de demanda (Estimado / Real / CEE) y datos del edificio (o
+el bloque de viviendas); `caldera` → la fila de la caldera y el emisor, y la estimación de la
+reforma; `instala` → el interruptor de reforma, aerotermia, SCOP, ACS, hibridación; `presupuesto`
+→ Datos económicos. La envolvente y los separadores no salen. Sin `seccion` (equipo interno, o el
+partner sin cifras) el formulario es el de siempre.
+
+⚠️ **El formulario es UNA sola instancia**: la ventana se portalea SIEMPRE a `body` (regla 29.b) y,
+cerrada, va con `display:none`; no se desmonta al cerrar ni se monta al abrir, porque al montar el
+formulario siembra entradas (SCOP, U por año, comisión) y podría cambiar datos sin que nadie los
+toque. La ventana va a `z-index` 110: por encima de la barra del móvil (100) y por debajo de lo
+que el formulario abre encima (leer placa 120, CEE 400, popups de Resultados 9998+, envíos 10050).
+`.po.po-editar` lleva `overflow:auto` (la tarjeta de la página va con `clip` para el pie fijo).
+
+Banco: `/alta-partner-prueba.html?vista=oportunidad&editar=presupuesto` (o `vivienda`, `caldera`,
+`instala`); `&corregir=1` abre la de la vivienda.
+
+#### La ventana, al mínimo y en claro (03/12/2026)
+
+Fran: «quiero que se optimice al máximo la ventana, pero sea hiper intuitiva». **REGLA — la
+ventana habla como el instalador y no enseña nada que no use**:
+
+- **Cabecera en una fila**: las pestañas son el título (la elegida se ve marcada; el `h2` queda
+  solo para el lector de pantalla) y la X. Debajo, UNA línea de qué se cambia ahí
+  (`SECCIONES_PARTNER[].ayuda`). En el móvil las pestañas usan su nombre corto («Equipo», «Precio»,
+  `corto`) para que las cuatro quepan y la elegida se vea siempre.
+- **La ventana no cambia de alto al pasar de pestaña** (600 px en ordenador, casi toda la pantalla
+  en el móvil): las pestañas no saltan bajo el dedo.
+- **Sin cajas dentro de cajas**: el formulario va sin su marco, textos en minúscula y a 13 px con
+  contraste legible. Los rótulos en claro SOLO con `esPartner && seccion` («Qué caldera tiene», «No
+  lo sé (valor por defecto)», «Cómo calienta la casa», «Marca de la aerotermia», «Calculado por la
+  casa» / «Con su certificado (CEE)» con una línea que dice de dónde salen las cuentas…); el equipo
+  interno sigue viendo los suyos.
+- **El presupuesto es `PresupuestoPartner`** ([PresupuestoPartner.jsx](implementation/frontend/src/features/calculator/components/partner/PresupuestoPartner.jsx)):
+  precio grande con «Con IVA / Sin IVA» (`toggleIVA`), placas solares y reforma, propietarios con
+  − / +, «¿A nombre de quién está la vivienda?» (Particular / Autónomo / Empresa, con la misma
+  lógica que el desplegable: fuera de particular, sin deducción ni IRPF del bono) con su
+  `NotaTitular`, y «Contar la deducción en su renta». Escribe los MISMOS campos; teclear un importe
+  quita `presupuestoEstimado`, solo enfocarlo no. «Ocultar coste obra» no va: es el interruptor
+  «Coste de la obra» de la página.
+- **Al pie, «Guardar y cerrar»**: pasa por la confirmación de siempre y la ventana se cierra
+  cuando de verdad queda guardado (`cerrarAlGuardar`); si se cancela, sigue abierta. Con cambios
+  sin guardar, junto al bono va el de antes tachado («antes 1.800 €»). El pie va a `z-index` 30
+  sobre las cajas del formulario (que llevan 10).
 
 ### La piel de la marca
 

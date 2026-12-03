@@ -89,6 +89,24 @@ export function cuentasCliente(f) {
 
 const signo = (n) => (n < 0 ? `− ${eur(-n)}` : `+ ${eur(n)}`);
 
+const ICO_LAPIZ = <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4 12.5-12.5z" /></>;
+function Dato({ eti, valor, estado = null, onEditar = null }) {
+    return (
+        <div className="po-dato">
+            <div>
+                <p className="po-eti">{eti}</p>
+                <b>{valor}</b>
+                {estado && <span className={`po-estado${estado.ok ? ' ok' : ''}`}>{estado.t}</span>}
+            </div>
+            {onEditar && (
+                <button type="button" className="po-editar-bt" onClick={onEditar} aria-label={`Editar: ${eti.toLowerCase()}`}>
+                    <Ico d={ICO_LAPIZ} size={15} />Editar
+                </button>
+            )}
+        </div>
+    );
+}
+
 function ListaCuentas({ cuentas }) {
     return (
         <ul>
@@ -119,14 +137,13 @@ const Ico = ({ d, size = 18 }) => (
 );
 const ICO_SUBIR = <><path d="M12 15V4" /><path d="M7 9l5-5 5 5" /><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" /></>;
 const ICO_OK = <path d="M5 12.5l4.5 4.5L19 7.5" />;
-const ICO_FALTA = <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5" /><path d="M12 16.5h.01" /></>;
 const ICO_LUPA = <><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></>;
 const ICO_RELOJ = <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>;
 const ICO_FLECHA = <><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>;
 
 const NOTA_IRPF_BONO = 'El bono tributa en el IRPF de tu cliente como ganancia patrimonial (no se descuenta aquí).';
 
-export function ResumenOportunidadPartner({ inputs = {}, result, expediente = null, sinGuardar = false, formularioAbierto = false, onAccion, onCorregir, onInputChange = null, distribuidorId = null }) {
+export function ResumenOportunidadPartner({ inputs = {}, result, expediente = null, sinGuardar = false, formularioAbierto = false, onAccion, onEditar = null, onInputChange = null, distribuidorId = null }) {
     const [verFm, setVerFm] = useState(false);
     // El DISTRIBUIDOR: los instaladores de su red, para elegir el de la obra.
     const [instaladores, setInstaladores] = useState(null);
@@ -199,8 +216,8 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
         : (COMBUSTIBLE[inputs.fuelType] ? `Caldera de ${COMBUSTIBLE[inputs.fuelType]}` : 'La caldera de hoy');
     const equipo = result?.selectedModel?.marca ? `${result.selectedModel.marca} ${result.selectedModel.modelo || ''}`.trim() : 'Aerotermia';
     const presu = Number(inputs.presupuesto) || 0;
-    const instala = [equipo, inputs.changeAcs === false ? 'solo calefacción' : 'con agua caliente',
-        presu > 0 ? `${eur(presu)}${inputs.presupuestoEstimado ? ' (estimado)' : ''}` : null].filter(Boolean).join(' · ');
+    const instala = [equipo, inputs.changeAcs === false ? 'solo calefacción' : 'con agua caliente'].filter(Boolean).join(' · ');
+    const presuLeido = presu > 0 && !inputs.presupuestoEstimado;
 
     const conAccion = !expediente && String(inputs.estado || '').toUpperCase() !== 'ACEPTADA';
     // «Aceptar la propuesta» (03/12/2026): el partner la acepta con los datos del cliente
@@ -402,25 +419,28 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                             <div className="po-card"><div className="po-fila" style={{ margin: 0, padding: 0, border: 0 }}><span>Deducción del IRPF estimada</span><strong>hasta {eur(irpf)}</strong></div></div>
                         )}
 
-                        {/* La documentación, a la izquierda: así las dos columnas acaban a la par. */}
-                        <div className="po-card po-doc">
-                            <div>
-                            <p className="po-eti">Documentación</p>
-                            <ul className="po-docs">
-                                <li className={placa ? 'ok' : 'falta'}><Ico d={placa ? ICO_OK : ICO_FALTA} size={16} />{placa ? 'Placa de la caldera' : 'Sin foto de la placa'}</li>
-                                <li className={presu > 0 && !inputs.presupuestoEstimado ? 'ok' : 'falta'}>
-                                    <Ico d={presu > 0 && !inputs.presupuestoEstimado ? ICO_OK : ICO_FALTA} size={16} />
-                                    {presu > 0 && !inputs.presupuestoEstimado ? 'Presupuesto' : 'Presupuesto estimado'}
-                                </li>
-                            </ul>
-                            <p className="po-nota">Lo de las paredes y fachadas se lo pedimos al cliente cuando acepte, sin volver a pedirle la caldera.</p>
+                        {/* ── Con qué se ha calculado, con un «Editar» en cada dato (03/12/2026:
+                            «que salga un botón EDITAR sobre vivienda, caldera, presupuesto…») y
+                            lo que falta de documentación al lado de su dato, en la misma tarjeta. ── */}
+                        <div className="po-card po-datos">
+                            <p className="po-eti" style={{ padding: '10px 14px 0' }}>Con esto hemos calculado</p>
+                            <Dato eti="La vivienda" valor={`${sup ? `${num(sup)} m² con calefacción` : 'Sin superficie'}${inputs.zona ? ` · zona climática ${inputs.zona}` : ''}`}
+                                onEditar={onEditar ? () => onEditar('vivienda') : null} />
+                            <Dato eti="Caldera de hoy" valor={caldera} onEditar={onEditar ? () => onEditar('caldera') : null}
+                                estado={placa ? { ok: true, t: 'Con la foto de la placa' } : { t: 'Falta la foto de la placa' }} />
+                            <Dato eti="Lo que se instala" valor={instala} onEditar={onEditar ? () => onEditar('instala') : null} />
+                            <Dato eti="Presupuesto" valor={presu > 0 ? `${eur(presu)}${conIva ? ' con IVA' : ''}` : 'Sin presupuesto'}
+                                onEditar={onEditar ? () => onEditar('presupuesto') : null}
+                                estado={presuLeido ? { ok: true, t: 'Del presupuesto subido' } : { t: 'Estimado: falta el presupuesto' }} />
+                            <div className="po-datos-pie">
+                                <p className="po-nota">Lo de las paredes y fachadas se lo pedimos al cliente cuando acepte.</p>
+                                {onAccion && inputs.id_oportunidad && (
+                                    <button type="button" className="po-subir" onClick={accion('fotos')}>
+                                        <span className="po-subir-ico"><Ico d={ICO_SUBIR} size={20} /></span>
+                                        <span><b>Subir fotos o documentos</b><small>La placa, el presupuesto, la vivienda…</small></span>
+                                    </button>
+                                )}
                             </div>
-                            {onAccion && inputs.id_oportunidad && (
-                                <button type="button" className="po-subir" onClick={accion('fotos')}>
-                                    <span className="po-subir-ico"><Ico d={ICO_SUBIR} size={20} /></span>
-                                    <span><b>Subir fotos o documentos</b><small>Desde el móvil o el ordenador</small></span>
-                                </button>
-                            )}
                         </div>
                     </div>
 
@@ -482,27 +502,13 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                             </div>
                         )}
 
-                        <div className="po-card po-datos">
-                            <p className="po-eti" style={{ padding: '10px 14px 0' }}>Con esto hemos calculado</p>
-                            <div className="po-dato"><div style={{ minWidth: 0 }}><p className="po-eti">La vivienda</p><b>{sup ? `${num(sup)} m² con calefacción` : 'Sin superficie'}{inputs.zona ? ` · zona climática ${inputs.zona}` : ''}</b></div></div>
-                            <div className="po-dato"><div style={{ minWidth: 0 }}><p className="po-eti">Caldera de hoy{placa?.marca ? ' · de la placa' : ''}</p><b>{caldera}</b></div></div>
-                            <div className="po-dato"><div style={{ minWidth: 0 }}><p className="po-eti">Lo que se instala</p><b>{instala}</b></div></div>
-                            {onCorregir && (
-                                <div className="po-dato">
-                                    {formularioAbierto
-                                        ? <span className="po-nota" style={{ margin: 0 }}>Corrige los datos más abajo: las cifras se recalculan solas.</span>
-                                        : <button type="button" className="po-link" onClick={onCorregir}>¿Algo no cuadra? Corregir datos</button>}
-                                </div>
-                            )}
-                        </div>
-
                     </div>
                 </div>
             </div>
 
             {/* La barra del móvil, portaleada a body (regla 29.b): un ancestro con
                 `transform` o `backdrop-filter` la anclaría a él y no a la pantalla.
-                Con «Corregir datos» abierto se quita: allí manda «Guardar cambios». */}
+                Con la ventana de «Editar» abierta se quita: allí manda «Guardar cambios». */}
             {conAccion && onAccion && !formularioAbierto && createPortal(
                 <div className="po po-barra-movil" style={{ borderRadius: 0, margin: 0, boxShadow: 'none', background: undefined }}>
                     <style>{CSS_OPORTUNIDAD_PARTNER}</style>
