@@ -23,10 +23,37 @@ criterio no se contesta de memoria: `docs/conocimiento/expedientes/`, `cee/`, `c
 | Encargado al certificador y sin entregar | Reclamárselo como a un compañero | `enviar-whatsapp` |
 | Con visto bueno y sin registrar | Presentarlo en el Registro (solo CLM; el pago es de Fran) | skill `presentar-cee` |
 | CEE inicial registrado y obra sin terminar | Preguntar por la obra cuando toca; pedir las placas de los equipos nuevos | `enviar-whatsapp` |
-| Obra terminada y CEE final sin encargar | Justificar el expediente entero y preparar el CEE final | skills `justificar-expediente`, `generar-cee-final` |
+| Obra terminada y CEE final sin encargar | Auditar lo subido, pedir lo que falta (sección de abajo), justificar el expediente entero y preparar el CEE final | skills `justificar-expediente`, `generar-cee-final` |
 | En tramitación, falta documentación | Generar lo que falta: Anexo I, Convenio, CIFO, Anexo Fotográfico, Memoria RITE | `justificar-expediente`, `generar-anexo-cifo`, `generar-anexo-fotografico`, `presentar-rite` |
 | Enviado a firma y sin devolver | Reclamar al firmante, agrupado por persona | `enviar-whatsapp` |
 | Rechazado y sin reenviar · REQUERIMIENTO | Corregir lo que dice la incidencia, regenerar y volver a mandar a firma | `rellenar-expediente`, `justificar-expediente` |
+
+## Obra terminada: auditar lo subido y pedir lo que falta, sin esperar
+
+Fran, 03/12/2026, con Alberto, de Aliaguilla (26RES060_249), que avisó de que la obra estaba
+terminada y subía las cosas: «entra en el expediente, revisa toda la documentación para auditar la
+documentación subida con una previsión técnica para que se haga favorable. Si falta cualquier
+cosa, se notifica al cliente diciendo falta tal y cual». En cuanto el cliente o el instalador dicen
+que la obra ha acabado, o suben documentación:
+
+1. **Se entra en el expediente y se lleva a la app todo lo subido** (facturas, RITE, fotos,
+   placas): skill `justificar-expediente`.
+2. **Se revisa con los ojos del verificador**, para que salga favorable a la primera: los cruces y
+   patrones de `auditar-expediente` (factura contra equipos y fotos, series de las placas, fechas,
+   titular, firmas). Cada foto se MIRA, no se da por buena por el nombre.
+3. **Si falta algo o algo no vale, se le dice a quien le toca, sin esperar el «sí»**: un solo
+   mensaje por persona, con la lista exacta («falta la foto de la placa de la unidad exterior, la
+   factura no detalla el depósito…») y el enlace de subida que da el backend
+   (`datos_contacto_expediente`; nunca uno inventado). Lo del cliente al cliente; lo del instalador
+   (factura, RITE, placas) al instalador. Por la ruta del popup «Solicitar faltantes», que lo deja
+   en el historial y abre la espera que lo recuerda (regla 204): `justificar.js api POST
+   api/expedientes/<id>/solicitar-faltantes --json f.json` con `{target, channels:["whatsapp"],
+   mensaje, solicitado_keys}`. Solo de 7 a 21 h; si ya hay una espera abierta por lo mismo, no se
+   repite: la recuerda la espera.
+4. **Si no falta nada**, se sigue: CEE final (`generar-cee-final`), documentos para firma y el
+   relevo al responsable técnico. Mandar a firma sigue necesitando el «sí» de Fran.
+
+En el informe va lo que salió, a quién y con el texto entero.
 
 **Los CEE se generan con Opus** (decisión medida, `docs/conocimiento/claude-automatizacion/
 el-cee-inicial-por-la-api-banco-de-pruebas-y-coste.md`): si tu sesión va con Sonnet, lanza
@@ -37,8 +64,10 @@ de un RES060 es mecánico y va con Sonnet.
 
 - **Solo, sin preguntar**: leer, guardar en el expediente lo que mandan (facturas, RITE, fotos,
   placas), rellenar datos, generar documentos y dejarlos en Drive, preparar mensajes EN SECO. Y
-  **a terceros, solo dos cosas** (los topes van en el código, no en ti):
+  **a terceros, solo tres cosas** (los topes van en el código, no en ti):
   - el material del CEE inicial: `aceptacion.js pedir --enviar` (regla 158);
+  - con la obra terminada, **lo que falta o no vale** de lo subido (Fran, 03/12/2026): por
+    `solicitar-faltantes`, como dice «Obra terminada», arriba;
   - reclamar una **firma que no vuelve** o un **CEE que el certificador no entrega o no
     registra** (Fran, 26/11/2026): por el envío en bloque del parte, que agrupa por persona,
     respeta el plazo del bloque y la ventana de reinsistencia y sella el recordatorio —

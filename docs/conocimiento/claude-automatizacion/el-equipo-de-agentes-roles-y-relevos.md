@@ -66,10 +66,38 @@ ruta de la app que ya lleva los topes** (sus decisiones del 26/11/2026: «solo l
 | Recordar una propuesta ENVIADA | la escalera de seguimiento del VPS (regla 217); **sigue en copia**: hasta que pase a real, en borrador | comercial |
 | El visto bueno de un CEE **limpio** (`revisar-cee` = `APTO` sin avisos, y la fecha del expediente) | `POST /api/expedientes/:id/approve-cee`, la del botón «Validar» | responsable técnico |
 | APTO → DOC. COMPLETA | validar cada documento y después `PATCH …/estado` (ver `expedientes/pasar-a-doc-completa-se-valida-todo.md`) | responsable técnico |
+| La PRIMERA propuesta de una solicitud nueva (desde el 03/12/2026) | `claude_propuesta.js enviar <OP>` en seco y después `--enviar` | comercial |
+| Con la obra terminada, lo que falta o no vale de lo subido (desde el 03/12/2026) | `POST /api/expedientes/:id/solicitar-faltantes` (la del popup: historial y espera de la regla 204), un mensaje por persona, de 7 a 21 h | técnico |
 
 Sigue siendo de Fran: un CEE **dudoso** (`APTO CON AVISOS`, algo que no se pudo mirar, el inicial
-fechado el día de la primera factura o después), una firma rota (409), la propuesta, mandar a
-firma, cualquier otro mensaje, firmar, presentar y pagar, el lote y el verificador. Nada de esto
+fechado el día de la primera factura o después), una firma rota (409), otra versión de la
+propuesta, mandar a firma, cualquier otro mensaje, firmar, presentar y pagar, el lote y el
+verificador.
+
+**REGLA — una solicitud nueva se lleva de punta a punta hasta la propuesta ENVIADA, sin parar a
+preguntar** (Fran, 03/12/2026, con la de Isabel, de Núñez Fontanería, 26RES060_OP513): «se descarga
+todo, realiza el análisis con factor multiplicador porque te ha dicho que tienen aerotermo e
+inercia. Le dices el presupuesto. Como no tenemos la bomba, pues pones una estimada, una Aurum, que
+es la que montan ellos. Calculas todo. Si sale un valor muy bajo, se hace el CEE inicial por CE3X
+y directamente se le envía la propuesta […] a través de la aplicación. Así es como me gustaría que
+actuases». En orden: se guarda todo; FM (`ruta_fm: true`) si la bomba da el ACS (vale un aerotermo
+aparte, regla 258) y lleva inercia; el presupuesto que mandaron, a Datos Económicos; sin modelo de
+bomba, el que monta ese instalador según sus obras anteriores; se recalcula; si el bono que se
+ofrece baja de 3.000 €, CEE inicial con CE3X cargado antes de enviar (regla 161); y la propuesta,
+por la app. Para solo si la ficha no encaja, si la cifra con el CEE baja mucho o si falta a quién
+mandarla. La OP513 ya se hizo así (enviada el 03/12 a las 10:53, FM 4.875 €, Johnson AURUM8VAK).
+Ficha: `.claude/agents/comercial.md`, «Una solicitud nueva».
+
+**REGLA — obra terminada: se audita lo subido como lo haría el verificador y lo que falta se pide
+en el momento, sin el «sí»** (Fran, 03/12/2026, con Alberto, de Aliaguilla, 26RES060_249): «entra
+en el expediente, revisa toda la documentación para auditar la documentación subida con una
+previsión técnica para que se haga favorable. Si falta cualquier cosa, se notifica al cliente
+diciendo falta tal y cual. Así es como me gustaría que funcionase todo». El técnico lleva a la app
+lo subido (`justificar-expediente`), lo revisa con los cruces de `auditar-expediente` y, si falta
+algo o algo no vale, manda UN mensaje por persona con la lista exacta y el enlace de subida del
+backend, por `solicitar-faltantes`. Esto no es la auditoría del responsable técnico (que sigue
+siendo la última, antes de DOC. COMPLETA): es adelantarse, para que lo que falta se pida mientras el
+cliente aún tiene la obra fresca. Ficha: `.claude/agents/tecnico.md`, «Obra terminada». Nada de esto
 se abre con un mensaje suelto «porque el modelo lo ve claro»: si un tipo nuevo tiene que salir
 solo, antes se le pone su ruta con su tope.
 
