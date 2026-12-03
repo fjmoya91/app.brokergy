@@ -46,7 +46,7 @@ export function RepresentacionCliente({ form, onChange, esEmpresa, clienteId = n
 
             {!hay && (
                 <p className="text-[10px] text-white/25">
-                    Firma el titular en su nombre: el apartado 3 del Anexo I va en blanco y sin ninguna casilla marcada.
+                    Firma el titular en su nombre: el apartado 3 del Anexo A va en blanco y sin ninguna casilla marcada.
                 </p>
             )}
 
@@ -88,7 +88,7 @@ export function RepresentacionCliente({ form, onChange, esEmpresa, clienteId = n
                             </FieldInput>
                         </div>
                         <p className="sm:col-span-3 text-[10px] text-white/30 -mt-1">
-                            Si se dejan en blanco, el Anexo I usa los del titular{esEmpresa ? ' (la sede y el contacto de la empresa)' : ''}: {[rep.domicilio, rep.tlf, rep.email].filter(Boolean).join(' · ') || 'la ficha no tiene ninguno'}.
+                            Si se dejan en blanco, el Anexo A usa los del titular{esEmpresa ? ' (la sede y el contacto de la empresa)' : ''}: {[rep.domicilio, rep.tlf, rep.email].filter(Boolean).join(' · ') || 'la ficha no tiene ninguno'}.
                         </p>
                     </div>
 
@@ -138,11 +138,11 @@ export function RepresentacionCliente({ form, onChange, esEmpresa, clienteId = n
 
                     {rep.falta.length > 0 && (
                         <p className="text-[10px] text-amber-300/80">
-                            Para el Anexo I y el expediente que se presenta falta: {rep.falta.join(' · ')}.
+                            Para el Anexo A y el expediente que se presenta falta: {rep.falta.join(' · ')}.
                         </p>
                     )}
                     <p className="text-[10px] text-white/25">
-                        {esEmpresa ? 'Firma los anexos en nombre de la sociedad.' : 'Firma los anexos en nombre del titular.'} Sale en el apartado 3 del Anexo I y en el Convenio de Cesión; la copia va en el expediente que se presenta.
+                        {esEmpresa ? 'Firma los anexos en nombre de la sociedad.' : 'Firma los anexos en nombre del titular.'} Sale en el apartado 3 del Anexo A y en el Convenio de Cesión; la copia va en el expediente que se presenta.
                     </p>
                 </>
             )}

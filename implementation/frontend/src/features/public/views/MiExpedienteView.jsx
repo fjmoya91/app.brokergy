@@ -74,7 +74,7 @@ const GRUPOS_DOC = [
     { id: 'facturas', titulo: 'Facturas de la obra', icono: 'recibo', prefijo: 'factura_' },
     { id: 'guia', titulo: 'Guía para la Renta', icono: 'guia', claves: [['guia_irpf', 'Guía completa (PDF)']] },
     { id: 'instalacion', titulo: 'Certificados de la instalación', icono: 'sello', claves: [['cifo', 'Certificado CIFO'], ['rite', 'Certificado RITE']] },
-    { id: 'firmados', titulo: 'Documentos firmados', icono: 'firma', claves: [['anexo_i', 'Anexo I firmado'], ['cesion', 'Anexo de Cesión de Ahorros'], ['anexo_fotografico', 'Anexo Fotográfico']] },
+    { id: 'firmados', titulo: 'Documentos firmados', icono: 'firma', claves: [['anexo_i', 'Anexo A firmado'], ['cesion', 'Anexo de Cesión de Ahorros'], ['anexo_fotografico', 'Anexo Fotográfico']] },
 ];
 
 /** [{ ...grupo, items: [{ key, label, bloqueado }] }] con lo que HAY, en su orden. */

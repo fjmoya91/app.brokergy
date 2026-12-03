@@ -128,7 +128,7 @@ function serieDesdeTexto(linea, suelto) {
         serie: restoNorm, texto: bruto,
         aviso: `El nº de serie no se ha leído igual las dos veces: en la línea «${bruto}» pone `
             + `«${restoNorm}», pero el lector ha aislado «${nSuelto}». Se propone el de la línea — `
-            + 'compruébalo en la foto antes de aplicarlo: va impreso en el CIFO y en el Anexo I.',
+            + 'compruébalo en la foto antes de aplicarlo: va impreso en el CIFO y en el Anexo A.',
     };
 }
 
@@ -248,7 +248,7 @@ function combinarSeries(a, b) {
             { serie: vb, texto: b.texto || vb },
         ],
         aviso: `Dos lecturas del nº de serie no coinciden: «${va}» y «${vb}». No se escribe `
-            + 'solo: elige cuál es mirando la foto — va impreso en el CIFO y en el Anexo I.',
+            + 'solo: elige cuál es mirando la foto — va impreso en el CIFO y en el Anexo A.',
     };
 }
 

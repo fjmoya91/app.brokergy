@@ -202,7 +202,7 @@ export function PropietariosAceptacion({ mas, setMas, lista, setLista, justifica
                         <div className="fp-extra">
                             <p>
                                 Tu parte de la obra: <strong>{String(cuotaTitular(lista)).replace('.', ',')} %</strong>.
-                                Firmaréis el Convenio de Cesión todos los que pagáis la obra, y cada uno su propio Anexo I.
+                                Firmaréis el Convenio de Cesión todos los que pagáis la obra, y cada uno su propio Anexo A.
                             </p>
                         </div>
                     )}

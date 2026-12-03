@@ -734,7 +734,7 @@ async function buildChecklistData(exp, cli, op, { soloLectura = false } = {}) {
         mk('datos_personales', 'Datos personales', 'CLIENTE', datosPersOk, ['anexos', 'final'], datosPersOk ? null : 'Faltan: ' + faltanPers.join(', ')),
         mk('numero_cuenta', 'Nº de cuenta (IBAN)', 'CLIENTE', ibanOk, ['anexos', 'final'], ibanOk ? c.numero_cuenta : 'Sin IBAN'),
         mk('justificante', 'Justificante titularidad bancaria', 'CLIENTE', justifOk, ['final'], null, justifLink),
-        mk('anexo_i_firmado', 'Anexo I firmado', 'CLIENTE', anexoIFirmado, ['final'], cicloAnexoI.detalle, doc.anexo_i_signed_link, cicloAnexoI),
+        mk('anexo_i_firmado', 'Anexo A firmado', 'CLIENTE', anexoIFirmado, ['final'], cicloAnexoI.detalle, doc.anexo_i_signed_link, cicloAnexoI),
         mk('cesion_firmado', 'Anexo Cesión firmado', 'CLIENTE', cesionFirmado, ['final'], cicloCesion.detalle, doc.anexo_cesion_signed_link, cicloCesion),
     ];
 
@@ -1149,7 +1149,7 @@ function seriesPendientesAnexoI(exp, op) {
 function bloqueosDeFirma(exp, op, { faltaIban, faltaJustificante }) {
     const out = {};
     const series = seriesPendientesAnexoI(exp, op);
-    if (series.length) out.anexo_i_firmado = `Falta ${series.join(', ')} — el Anexo I ${series.length > 1 ? 'los' : 'lo'} declara`;
+    if (series.length) out.anexo_i_firmado = `Falta ${series.join(', ')} — el Anexo A ${series.length > 1 ? 'los' : 'lo'} declara`;
     const datos = [faltaIban && 'el nº de cuenta (IBAN)', faltaJustificante && 'el justificante de titularidad'].filter(Boolean);
     if (datos.length) out.cesion_firmado = `Falta ${datos.join(' y ')} — la Cesión se redacta con ${datos.length > 1 ? 'esos datos' : 'ese dato'}`;
     return out;
@@ -3506,7 +3506,7 @@ router.put('/:id', enforceAuth, async (req, res) => {
         // se deja una entrada en el historial por cada envío. El campo sigue siendo
         // la fuente para el reloj del barrido; esto es la trazabilidad.
         const DOCS_ENVIABLES = {
-            anexo_i_sent_at: 'Anexo I',
+            anexo_i_sent_at: 'Anexo A',
             anexo_cesion_sent_at: 'Anexo de Cesión de Ahorros',
             anexo_fotografico_sent_at: 'Anexo Fotográfico',
             cert_cifo_sent_at: 'Certificado de Instalación / CIFO',

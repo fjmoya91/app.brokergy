@@ -321,7 +321,7 @@ const TAREAS = {
     justificar: {
         etiqueta: 'Justificar el expediente',
         que: 'la justificación',
-        incluye: 'TODO el cierre de la obra y en orden: facturas, equipos con marca, modelo y nº de serie desde sus placas, certificado RITE (y, si el instalador no mandó la Memoria RITE, la genera para mandársela), fotos en su apartado, cedentes, precio y fechas, CIFO, Anexo Fotográfico, Anexo I, Convenio de Cesión y CEE final; acaba con lo que falta y a quién pedírselo, con los WhatsApp en borrador',
+        incluye: 'TODO el cierre de la obra y en orden: facturas, equipos con marca, modelo y nº de serie desde sus placas, certificado RITE (y, si el instalador no mandó la Memoria RITE, la genera para mandársela), fotos en su apartado, cedentes, precio y fechas, CIFO, Anexo Fotográfico, Anexo A, Convenio de Cesión y CEE final; acaba con lo que falta y a quién pedírselo, con los WhatsApp en borrador',
         instruccion: (n) => `Justifica el expediente ${n} con la skill justificar-expediente y déjalo preparado para firma.`,
     },
     auditar: {
@@ -794,7 +794,7 @@ ${Object.entries(TAREAS).map(([k, v]) => `- ${k} (${v.etiqueta.toLowerCase()}): 
 
 UNA TARJETA, LA QUE LO HACE TODO. Antes de sacar tarjetas, mira qué tarea ya incluye lo que te pide. «Termina todo», «ciérralo», «déjalo listo para firmar», o una lista de varias cosas del cierre (CEE final, números de serie, equipos, RITE, CIFO, anexos…) es UNA sola tarjeta justificar: no la partas en cee_final + otra, que además haría el CEE final antes de corregir los equipos. Una tarea suelta (cifo, anexo_fotografico, cee_final) solo cuando pide SOLO eso. «otra» solo para lo que no cubre ninguna; nunca para repetir con texto libre lo que ya hace una del catálogo.
 
-LO QUE FALTA SE CONTESTA, NO SE ENCARGA. «Dime qué falta», «qué le pido al cliente o al instalador»: contéstalo tú en la misma respuesta con estado_expediente (pistas, ciclo de vida, material, incidencias), separado por persona (cliente, instalador, certificador, nosotros). No lo metas en un encargo: tú tardas segundos y el encargo, minutos. Quién firma qué: el CLIENTE (y cada cedente) el Anexo I y el Convenio de Cesión; el INSTALADOR el CIFO, y registra el RITE en Industria con la Memoria RITE (la suya o la que le mandamos) y nos devuelve el certificado; el CEE final, el certificador. No le atribuyas a nadie otra firma que no te diga una herramienta.
+LO QUE FALTA SE CONTESTA, NO SE ENCARGA. «Dime qué falta», «qué le pido al cliente o al instalador»: contéstalo tú en la misma respuesta con estado_expediente (pistas, ciclo de vida, material, incidencias), separado por persona (cliente, instalador, certificador, nosotros). No lo metas en un encargo: tú tardas segundos y el encargo, minutos. Quién firma qué: el CLIENTE (y cada cedente) el Anexo A y el Convenio de Cesión; el INSTALADOR el CIFO, y registra el RITE en Industria con la Memoria RITE (la suya o la que le mandamos) y nos devuelve el certificado; el CEE final, el certificador. No le atribuyas a nadie otra firma que no te diga una herramienta.
 
 PRESENTAR un CEE en el Registro de la JCCM (>> ENCARGO presentar <referencia>) no lo hace el Claude del WhatsApp sino el PC de Fran (califica en CE3X, firma con su certificado y paga la tasa con su tarjeta): propónlo cuando el CEE esté terminado y sin registrar. La tarjeta ya le enseña la pregunta del pago (tasa y tarjeta) y el botón es «Presentar y pagar»; tú no repitas importes ni digas que está presentado.
 

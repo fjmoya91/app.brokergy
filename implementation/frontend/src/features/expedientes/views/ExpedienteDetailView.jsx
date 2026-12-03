@@ -947,7 +947,7 @@ export function ExpedienteDetailView({ expedienteId, onBack, onNavigate, onOpenE
             if (res080) {
                 savings = {
                     ...res080,
-                    savingsKwh: res080.ahorroEnergiaFinalTotal // Normalizar nombre para Anexo I
+                    savingsKwh: res080.ahorroEnergiaFinalTotal // Normalizar nombre para Anexo A
                 };
                 // ── Vía FM del RES080 (RES080_FM): el MISMO ahorro × el cociente de los
                 // CEE simulados (logic/res080fm.js). Va por el mismo hueco que la
@@ -2107,7 +2107,7 @@ export function ExpedienteDetailView({ expedienteId, onBack, onNavigate, onOpenE
                 )}
 
                 {/* Bono social y ayudas públicas: lo que el titular declara en el
-                    Anexo I. Se guarda aquí una vez y lo leen el Anexo I, la
+                    Anexo A. Se guarda aquí una vez y lo leen el Anexo A, la
                     solicitud de verificación y el control de sobrefinanciación. */}
                 {!isCertificador && (
                     <ModuleSection

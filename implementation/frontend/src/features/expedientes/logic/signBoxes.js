@@ -37,6 +37,13 @@ export const SIGN_BOXES = {
     anexo_i_oficial: { page: 4, llx: 122.10, lly: 352.08, urx: 390.31, ury: 399.49 },
     anexo_i: { page: 3, llx: 57.10, lly: 80.20, urx: 284.57, ury: 155.74 },
 
+    // ANEXO A oficial (03/12/2026): el impreso que sustituye al Anexo I. 3 páginas,
+    // firma en la 3ª, en el hueco entre la línea de la fecha (y≈367) y el "Fdo.:"
+    // (y≈297). Medido con PyMuPDF sobre plantillas/AnexoADeclaracionResponsable.pdf.
+    // Tiene las MISMAS 3 hojas que la maqueta vieja del Anexo I: se distinguen por
+    // quién produjo el PDF (`oficial`: lo rellenó pdf-lib), ver `anexoISignBox()`.
+    anexo_a_oficial: { page: 3, llx: 116, lly: 300, urx: 396, ury: 360 },
+
     // Anexo de Cesión de Ahorros — las DOS columnas de `.conv-sign-grid` (docGenerators.js).
     // Coordenadas medidas sobre un PDF generado real (25RES080_25, 2026-07-27) con PyMuPDF:
     // el `.conv-sign-box` de cada columna ocupa y[51.4, 175.2] pt, y las columnas van de
@@ -173,8 +180,10 @@ export function cajaFirmaFmPt(page = 1) {
     };
 }
 
-/** Páginas por cedente del Anexo A. */
+/** Páginas por cedente de la maqueta HTML del Anexo A de la vía FM (ya no se genera). */
 export const PAGINAS_ANEXO_A = 2;
+/** Páginas por cedente del impreso OFICIAL del Anexo A (el que se genera desde el 03/12/2026). */
+export const PAGINAS_ANEXO_A_OFICIAL = 3;
 
 /**
  * Dónde firma el PROPIETARIO los papeles del registro del CEE en su comunidad
@@ -196,14 +205,21 @@ export const CAJAS_REGISTRO_CCAA = {
 };
 
 /**
- * La caja del Anexo I. El impreso OFICIAL tiene 4 páginas y firma en la última; la
- * maqueta anterior tiene 3. El ANEXO A de la vía FM (que lo sustituye en los
- * 26RES060FM_N / 26RES093FM_N) tiene 2 y firma en la segunda: viaja por el MISMO
- * hueco (`anexo_i_*`), así que se distingue por el nº de hojas.
+ * La caja del Anexo A/I. En Drive conviven cuatro formatos, que viajan por el MISMO
+ * hueco (`anexo_i_*`):
+ *   · Anexo A oficial (el actual): 3 hojas, rellenado por pdf-lib → `info.oficial`.
+ *   · Anexo I oficial (hasta el 03/12/2026): 4 hojas, firma en la 4ª.
+ *   · Maqueta vieja del Anexo I: 3 hojas, impresa por Chrome (no `oficial`).
+ *   · Anexo A HTML de la vía FM: 2 hojas, firma en la 2ª.
+ * `oficial` lo calcula quien firma con el Producer del PDF (/pdf-lib/), que
+ * Autofirma conserva al firmar. Con solo un número (sin `oficial`), 3 hojas se
+ * leen como la maqueta vieja, como siempre.
  */
 export function anexoISignBox(info) {
     const paginas = typeof info === 'number' ? info : (info?.numPaginas || 0);
+    const oficial = typeof info === 'object' && !!info?.oficial;
     if (paginas === PAGINAS_ANEXO_A) return cajaFirmaFmPt(PAGINAS_ANEXO_A);
+    if (paginas === PAGINAS_ANEXO_A_OFICIAL && oficial) return SIGN_BOXES.anexo_a_oficial;
     return paginas >= 4 ? SIGN_BOXES.anexo_i_oficial : SIGN_BOXES.anexo_i;
 }
 
@@ -276,15 +292,20 @@ export const cajaConvenioCesionario = (info) => {
 };
 
 /**
- * Dónde firma el cedente `i` su Anexo I cuando hay `n` cedentes: el PDF lleva un
- * impreso por cedente, uno detrás de otro (4 hojas el oficial, 3 la maqueta). Con
- * n conocido no hay ambigüedad (12 hojas son 3 oficiales o 4 maquetas).
+ * Dónde firma el cedente `i` su Anexo A/I cuando hay `n` cedentes: el PDF lleva un
+ * impreso por cedente, uno detrás de otro (3 hojas el Anexo A oficial, 4 el Anexo
+ * I oficial, 3 la maqueta, 2 el A de la vía FM). Con n conocido no hay ambigüedad
+ * (12 hojas son 3 oficiales o 4 maquetas); 3n se reparte por `oficial`.
  */
 export const anexoISignBoxCedente = (i = 0, n = 1) => (info) => {
     if (n <= 1) return anexoISignBox(info);
     const paginas = typeof info === 'number' ? info : (info?.numPaginas || 0);
-    // Anexo A: 2 hojas por cedente (2n no coincide con 3n ni con 4n para n ≥ 1).
+    const esA = typeof info === 'object' && !!info?.oficial;
+    // Anexo A FM: 2 hojas por cedente (2n no coincide con 3n ni con 4n para n ≥ 1).
     if (paginas === PAGINAS_ANEXO_A * n) return cajaFirmaFmPt(PAGINAS_ANEXO_A * (i + 1));
+    if (paginas === PAGINAS_ANEXO_A_OFICIAL * n && esA) {
+        return { ...SIGN_BOXES.anexo_a_oficial, page: PAGINAS_ANEXO_A_OFICIAL * (i + 1) };
+    }
     const oficial = paginas === 4 * n || (paginas !== 3 * n && paginas >= 4 * n);
     return oficial
         ? { ...SIGN_BOXES.anexo_i_oficial, page: 4 * (i + 1) }

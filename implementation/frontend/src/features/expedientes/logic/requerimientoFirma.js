@@ -79,14 +79,14 @@ export function importesRequerimiento(results, opts = {}) {
 
 /** Etiquetas de los documentos, como se nombran al cliente. */
 export const DOC_LABEL = {
-    anexo1: 'Anexo I — Declaración Responsable',
+    anexo1: 'Anexo A — Declaración Responsable',
     cesion: 'Anexo de Cesión de Ahorros — Convenio de Cesión CAE',
 };
 
 const listaDocs = (docKeys) => (docKeys || []).map(k => `• *${DOC_LABEL[k] || k}*`).join('\n');
 
 const nombraDocs = (docKeys) => {
-    const n = (docKeys || []).map(k => (k === 'anexo1' ? 'el *Anexo I*' : 'el *Anexo de Cesión de Ahorros*'));
+    const n = (docKeys || []).map(k => (k === 'anexo1' ? 'el *Anexo A*' : 'el *Anexo de Cesión de Ahorros*'));
     if (!n.length) return 'los anexos';
     if (n.length === 1) return n[0];
     return `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}`;
@@ -228,7 +228,7 @@ export function resumenRequerimiento({ importeAnterior, importeNuevo, plazoDias 
 // contrario de lo que vigila el parte diario.
 // ─────────────────────────────────────────────────────────────────────────────
 export const REFIRMA_CAMPOS = {
-    anexo_i_signed_link:      { refirma: 'anexo_i_refirma_at',      signedAt: 'anexo_i_signed_at',      label: 'Anexo I' },
+    anexo_i_signed_link:      { refirma: 'anexo_i_refirma_at',      signedAt: 'anexo_i_signed_at',      label: 'Anexo A' },
     anexo_cesion_signed_link: { refirma: 'anexo_cesion_refirma_at', signedAt: 'anexo_cesion_signed_at', label: 'Anexo de Cesión de Ahorros' },
     cert_cifo_signed_link:    { refirma: 'cert_cifo_refirma_at',    signedAt: 'cert_cifo_signed_at',    label: 'Certificado CIFO' },
 };

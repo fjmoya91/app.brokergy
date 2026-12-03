@@ -1088,7 +1088,7 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
         : textoConsentimientoFm({ codigo: fmConvenio.codigo, esEmpresa }).replace(/^El Cedente/, 'el Cedente'));
     // La Séptima cita la declaración de ayudas: en la vía FM es el ANEXO A del
     // BOE-A-2026-23367 (el mismo título, «hasta ahora llamado anexo I»).
-    const anexoAyudas = fmConvenio ? 'Anexo A' : 'Anexo I';
+    const anexoAyudas = 'Anexo A';
 
     // ── Varios cedentes: comparecencia, cláusula de pluralidad y firmas ──────
     const reunidosVarios = !varios ? '' : `
@@ -1327,7 +1327,7 @@ Ya he realizado todos los cálculos para obtener el máximo beneficio posible y 
 Ahora toca avanzar con la parte administrativa. Para finalizar el trámite de justificación, te adjunto los anexos solicitados por el Ministerio, necesarios para gestionar tu expediente y obtener la ayuda:
 
 • *Anexo Cesión de Ahorros*: Autoriza la gestión y agrupación de tu expediente con otros, siendo imprescindible para tramitar la ayuda.
-• *Anexo I*: Declara si se han solicitado otras ayudas para la misma actuación.
+• *Anexo A*: Declara si se han solicitado otras ayudas para la misma actuación.
 
 *Firma de los documentos:*
 Ambos anexos pueden firmarse de las siguientes maneras:

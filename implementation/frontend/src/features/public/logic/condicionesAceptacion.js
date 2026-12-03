@@ -23,7 +23,7 @@ export const CONDICIONES = [
         titulo: 'Aceptación de la propuesta',
         parrafos: [
             'Al pulsar «Confirmar y aceptar propuesta» aceptas la propuesta de BROKERGY que has recibido, con las condiciones que figuran en ella (vinculación de servicios, vigencia y compensación por incumplimiento).',
-            'Esta aceptación NO sustituye a la firma del Anexo I ni del Convenio de Cesión de ahorros: esos documentos te los enviaremos aparte para que los firmes.',
+            'Esta aceptación NO sustituye a la firma del Anexo A ni del Convenio de Cesión de ahorros: esos documentos te los enviaremos aparte para que los firmes.',
         ],
     },
     {

@@ -22,7 +22,7 @@
 /** Slots documentales que pueden llevar incidencia, con su etiqueta. */
 export const SLOTS_INCIDENCIA = {
     facturas: 'Facturas de la obra',
-    anexo_i: 'Anexo I',
+    anexo_i: 'Anexo A',
     anexo_cesion: 'Convenio de Cesión de Ahorro',
     cert_cifo: 'Certificado CIFO',
     ficha_res: 'Ficha RES',

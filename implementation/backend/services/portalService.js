@@ -243,7 +243,7 @@ const DOC_MAP = {
     cee_final:              { label: 'Certificado energético final',               cee: 'final',   archivo: 'pdf',      certificado: true },
     cee_final_etiqueta:     { label: 'Etiqueta energética final',                  cee: 'final',   archivo: 'etiqueta', certificado: true },
     cee_final_registro:     { label: 'Justificante de registro del CEE final',     cee: 'final',   archivo: 'registro', certificado: true },
-    anexo_i:           { label: 'Anexo I firmado',                fields: ['anexo_i_signed_link'] },
+    anexo_i:           { label: 'Anexo A firmado',                fields: ['anexo_i_signed_link'] },
     cesion:            { label: 'Anexo de Cesión de Ahorros',     fields: ['anexo_cesion_signed_link'] },
     cifo:              { label: 'Certificado CIFO',               fields: ['cert_cifo_signed_link'], certificado: true },
     rite:              { label: 'Certificado RITE',               fields: ['cert_rite_signed_link', 'cert_rite_drive_link'], certificado: true },
@@ -388,7 +388,7 @@ const NOMBRES_ZIP = {
     guia_irpf:             '08 Guía para la deducción en la Renta',
     cifo:                  '09 Certificado CIFO',
     rite:                  '10 Certificado RITE',
-    anexo_i:               '11 Anexo I firmado',
+    anexo_i:               '11 Anexo A firmado',
     cesion:                '12 Anexo de Cesión de Ahorros',
     anexo_fotografico:     '13 Anexo Fotográfico',
 };

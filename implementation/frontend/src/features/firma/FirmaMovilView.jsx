@@ -116,7 +116,7 @@ const Pantalla = ({ children, fijo = false }) => (
 
 export function FirmaMovilView({ token }) {
     const esDemo = token === DEMO_TOKEN;
-    const [info, setInfo] = useState(() => (esDemo ? { etiqueta: 'Firma del Anexo I (prueba)', caja: null } : null));
+    const [info, setInfo] = useState(() => (esDemo ? { etiqueta: 'Firma del Anexo A (prueba)', caja: null } : null));
     const [paso, setPaso] = useState(esDemo ? 'firmando' : 'cargando'); // cargando|firmando|enviando|hecho|error
     const [error, setError] = useState(null);
     const [vertical, setVertical] = useState(false);

@@ -184,7 +184,7 @@ const INDICE = [
       exenta: (ctx) => !ctx.doc?.fecha_registro_cee_inicial,
       motivoExenta: 'no consta fecha de registro del CEE inicial (¿es una simulación?)' },
     { cod: '4-4', etiqueta: 'CEE inicial · etiqueta energética',   obligatorio: false, de: 'cee', fase: 'inicial', slot: 'etiqueta', nombre: 'CEE INICIAL_ETQ' },
-    { cod: '4-5', etiqueta: 'Anexo I firmado por el titular',     obligatorio: true,  de: 'doc_exp',  campo: 'anexo_i_signed_link', nombre: 'ANEXO I_fdo' },
+    { cod: '4-5', etiqueta: 'Anexo A firmado por el titular',     obligatorio: true,  de: 'doc_exp',  campo: 'anexo_i_signed_link', nombre: 'ANEXO A_fdo' },
     { cod: '4-6', etiqueta: 'CEE inicial · XML',                  obligatorio: true,  de: 'cee', fase: 'inicial', slot: 'xml',      nombre: 'CEE INICIAL_XML', ext: '.xml',
       exenta: (ctx) => !acsPorXml(ctx), motivoExenta: MOTIVO_XML_NO_PROCEDE },
     // La copia del poder o documento que acredita la REPRESENTACIÓN del titular

@@ -519,7 +519,7 @@ async function leerPlacasDeImagenes(porUnidad) {
         unidades[u.id] = datos;
         if (!datos.numero_serie) {
             avisos.push(`En las fotos de la ${u.etiqueta} no se lee el nº de serie. `
-                + 'Es el dato que va al CIFO y al Anexo I: compruébalo a mano.');
+                + 'Es el dato que va al CIFO y al Anexo A: compruébalo a mano.');
         }
     }
 
@@ -586,7 +586,7 @@ async function leerPlacasAerotermia(driveFolderId) {
     // queda sin explicación en medio de lo que sí se ha rellenado.
     if (!plan.some((p) => p.u.id === 'exterior')) {
         avisos.push('No hay foto de la placa de la UNIDAD EXTERIOR: su nº de serie es el que '
-            + 'imprimen el CIFO y el Anexo I, y ése se queda sin rellenar. Pídesela al instalador '
+            + 'imprimen el CIFO y el Anexo A, y ése se queda sin rellenar. Pídesela al instalador '
             + '(«la pegatina de la máquina de fuera»); lo demás sí se ha leído.');
     }
 
@@ -619,7 +619,7 @@ async function leerPlacasAerotermia(driveFolderId) {
 
         if (!unidades[u.id].numero_serie) {
             avisos.push(`En las fotos de la ${u.etiqueta} no se lee el nº de serie. `
-                + 'Es el dato que va al CIFO y al Anexo I: compruébalo a mano.');
+                + 'Es el dato que va al CIFO y al Anexo A: compruébalo a mano.');
         }
     }
 

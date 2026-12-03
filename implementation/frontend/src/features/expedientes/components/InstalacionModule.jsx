@@ -1054,7 +1054,7 @@ function AerotermiaSection({ title, data, onChange, marcas, modelosPorMarca, tip
                         que trae el acumulador dentro. No hay un segundo modelo que elegir
                         {esBibloc
                             ? <>, pero sí un segundo APARATO: la unidad de dentro va atornillada en otro
-                                sitio y tiene su propia placa, así que el CIFO y el Anexo I declaran su
+                                sitio y tiene su propia placa, así que el CIFO y el Anexo A declaran su
                                 nº de serie aparte del de la unidad exterior.</>
                             : <> ni un segundo aparato: es un monobloc, así que su nº de serie es el
                                 mismo de la unidad exterior.</>}
@@ -1167,7 +1167,7 @@ function AerotermiaSection({ title, data, onChange, marcas, modelosPorMarca, tip
 
             {/* Acumulador ACS: el depósito tampoco está en el catálogo de aerotermia
                 → marca, modelo y nº de serie son SUYOS y se escriben a mano. Son
-                opcionales: si no se declaran, ni el CIFO ni el Anexo I los inventan. */}
+                opcionales: si no se declaran, ni el CIFO ni el Anexo A los inventan. */}
             {esAcumulador && (
                 <div className="space-y-1">
                     {/* Interacumulador EXISTENTE que se reutiliza (Fran, 30/11/2026,

@@ -365,7 +365,7 @@ function detectarIncidenciasFactura({ ocr, exp, op, cliente, instalador, factura
         add(
             'TITULAR', 'GRAVE',
             'La factura va a un propietario que no figura como que paga la obra',
-            `La factura va a nombre de ${nombreCop(esPropietarioQueNoPaga)}, propietario de la vivienda que en la ficha del cliente no está marcado como que paga la obra. Si la paga, márcalo en la ficha ("Paga también la obra"): es cedente del ahorro y tiene que firmar el convenio y su Anexo I.`,
+            `La factura va a nombre de ${nombreCop(esPropietarioQueNoPaga)}, propietario de la vivienda que en la ficha del cliente no está marcado como que paga la obra. Si la paga, márcalo en la ficha ("Paga también la obra"): es cedente del ahorro y tiene que firmar el convenio y su Anexo A.`,
             `Factura: ${cliNombreFac || nombreCop(esPropietarioQueNoPaga)}${cliNifFac ? ` (${clean(ocr.cliente?.nif)})` : ''}`
         );
     } else if (cliNifExp && cliNifFac && cliNifExp !== cliNifFac) {

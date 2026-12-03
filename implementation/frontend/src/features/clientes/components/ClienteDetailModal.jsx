@@ -91,7 +91,7 @@ function PropietarioEdit({ value, index, onChange, onRemove }) {
                     </FieldInput>
                 </div>
                 {/* ¿Paga también la obra? Entonces es CEDENTE: firma el convenio y
-                    su propio Anexo I, y la factura va también a su nombre
+                    su propio Anexo A, y la factura va también a su nombre
                     (logic/cedentes.js). Quien no paga solo recibe mensajes. */}
                 <div className="sm:col-span-2 flex flex-wrap items-center gap-x-6 gap-y-2">
                     <label className="flex items-center gap-2 cursor-pointer group">
@@ -744,7 +744,7 @@ export function ClienteDetailModal({ isOpen, onClose, cliente: clienteProp, clie
                                                 <FieldView
                                                     label="¿Paga la obra?"
                                                     value={p.cedente
-                                                        ? `Sí — cedente${p.cuota_pct ? ` (${String(p.cuota_pct).replace('.', ',')} %)` : ' (a partes iguales)'}: firma el convenio y su Anexo I`
+                                                        ? `Sí — cedente${p.cuota_pct ? ` (${String(p.cuota_pct).replace('.', ',')} %)` : ' (a partes iguales)'}: firma el convenio y su Anexo A`
                                                         : 'No — solo propietario (no firma ni cobra)'}
                                                     valueClassName="!normal-case"
                                                 />
@@ -770,7 +770,7 @@ export function ClienteDetailModal({ isOpen, onClose, cliente: clienteProp, clie
                                     ))}
                                     <p className="text-[10px] text-white/25">
                                         Se pueden elegir como destinatarios al enviar mensajes, anexos o peticiones de documentación.
-                                        Los que pagan la obra (cedentes) firman el Convenio de Cesión junto al titular y cada uno su propio Anexo I; los demás solo reciben mensajes.
+                                        Los que pagan la obra (cedentes) firman el Convenio de Cesión junto al titular y cada uno su propio Anexo A; los demás solo reciben mensajes.
                                     </p>
                                 </div>
                             )}
@@ -992,7 +992,7 @@ export function ClienteDetailModal({ isOpen, onClose, cliente: clienteProp, clie
                                         </FieldInput>
                                     )}
                                     {/* Representación: el representante legal de la sociedad, o el
-                                        apoderado de un particular (apartado 3 del Anexo I). */}
+                                        apoderado de un particular (apartado 3 del Anexo A). */}
                                     {isStaff && (
                                         <RepresentacionCliente form={form} onChange={updateForm} esEmpresa={!!form.es_empresa}
                                             clienteId={cliente.id_cliente} expedienteId={expedienteId || null}
@@ -1138,7 +1138,7 @@ export function ClienteDetailModal({ isOpen, onClose, cliente: clienteProp, clie
                                     </button>
                                 </div>
                                 <p className="text-[10px] text-white/25">
-                                    El <strong className="text-white/40">titular</strong> es el de arriba. Marca como <strong className="text-white/40">cedente</strong> a quien pague también la obra: firmará el convenio y su propio Anexo I, y la factura tiene que ir también a su nombre.
+                                    El <strong className="text-white/40">titular</strong> es el de arriba. Marca como <strong className="text-white/40">cedente</strong> a quien pague también la obra: firmará el convenio y su propio Anexo A, y la factura tiene que ir también a su nombre.
                                     Los que añadas aquí se podrán elegir como destinatarios al enviar mensajes, anexos o peticiones de documentación.
                                 </p>
                                 {/* Por defecto la aceptación es de UNA sola persona: la

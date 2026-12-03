@@ -65,7 +65,7 @@ const TIPOS = {
 // `barrido` es la clave que usa el checklist del expediente para el MISMO ítem: es lo
 // que permite que "la firma se pidió el 21/07" aparezca luego en el barrido.
 const DOCS_FIRMA = {
-    anexo_i:       { label: 'Anexo I', target: 'CLIENTE', ruta: 'firmar-anexos', barrido: 'anexo_i_firmado' },
+    anexo_i:       { label: 'Anexo A', target: 'CLIENTE', ruta: 'firmar-anexos', barrido: 'anexo_i_firmado' },
     anexo_cesion:  { label: 'Anexo de Cesión de Ahorros', target: 'CLIENTE', ruta: 'firmar-anexos', barrido: 'cesion_firmado' },
     cert_cifo:     { label: 'Certificado de Instalación (CIFO)', target: 'INSTALADOR', ruta: 'subir-cifo', barrido: 'cifo' },
 };

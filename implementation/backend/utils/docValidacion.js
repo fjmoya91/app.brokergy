@@ -23,7 +23,7 @@
 // segundo que se valide archivaría al primero en OLD y la carpeta de auditoría se
 // quedaría con uno solo de los dos.
 const DOCUMENTO_VALIDABLE_LABELS = {
-    anexo_i_signed_link: 'Anexo I',
+    anexo_i_signed_link: 'Anexo A',
     anexo_cesion_signed_link: 'Anexo Cesión de Ahorro',
     cert_cifo_signed_link: 'Certificado CIFO',
     ficha_res060_signed_link: 'Ficha RES',
@@ -118,7 +118,7 @@ const BORRADORES_CLIENTE = {
     anexo_i: {
         draft: 'anexo_i_drive_link', sent: 'anexo_i_sent_at', at: 'anexo_i_drive_at',
         signed: 'anexo_i_signed_link', signedAt: 'anexo_i_signed_at',
-        refirma: 'anexo_i_refirma_at', firmante: 'CLIENTE', label: 'Anexo I',
+        refirma: 'anexo_i_refirma_at', firmante: 'CLIENTE', label: 'Anexo A',
     },
     anexo_cesion: {
         draft: 'anexo_cesion_drive_link', sent: 'anexo_cesion_sent_at', at: 'anexo_cesion_drive_at',

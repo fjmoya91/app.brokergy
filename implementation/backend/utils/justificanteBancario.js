@@ -171,7 +171,7 @@ function evaluarJustificante(lectura = {}, cliente = {}) {
     if (iban.estado === 'sin_dato' && !rellenar && iban.leido?.includes('*')) avisos.push('El justificante oculta parte del IBAN: no se puede rellenar desde él.');
     if (titular.estado === 'sin_lectura') avisos.push('No se ha podido leer el titular de la cuenta.');
     else if (titular.estado === 'no_coincide') avisos.push(`El titular del justificante (${titular.leidos.join(' · ')}) no parece el cliente.`);
-    else if (titular.estado === 'errata') avisos.push(`El titular coincide salvo una letra (${titular.erratas.map(e => `ficha «${e.ficha}» / justificante «${e.leido}»`).join(', ')}): revisa el nombre de la ficha, que es el que sale en el Anexo I y el Convenio.`);
+    else if (titular.estado === 'errata') avisos.push(`El titular coincide salvo una letra (${titular.erratas.map(e => `ficha «${e.ficha}» / justificante «${e.leido}»`).join(', ')}): revisa el nombre de la ficha, que es el que sale en el Anexo A y el Convenio.`);
     else if (titular.estado === 'parcial') avisos.push(`El titular (${titular.leidos.join(' · ')}) coincide solo en parte con ${titular.casa_con}.`);
     else if (titular.rol === 'copropietario') avisos.push(`La cuenta es del copropietario ${titular.casa_con}, no del titular del expediente.`);
 

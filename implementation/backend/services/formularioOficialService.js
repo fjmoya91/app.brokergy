@@ -44,6 +44,10 @@ const PLANTILLAS = {
     RES093: { fichero: 'FichaRES093.pdf', titulo: 'Ficha RES093' },
     TER100: { fichero: 'FichaTER100.pdf', titulo: 'Ficha TER100' },
     TER173: { fichero: 'FichaTER173.pdf', titulo: 'Ficha TER173' },
+    // ANEXO_A: el impreso oficial que SUSTITUYE al Anexo I desde el 03/12/2026
+    // («hasta ahora llamado Anexo I», dice su título). Es el que genera la app. El
+    // ANEXO_I se queda solo para poder regenerar/medir documentos viejos.
+    ANEXO_A: { fichero: 'AnexoADeclaracionResponsable.pdf', titulo: 'Anexo A · Declaración responsable' },
     ANEXO_I: { fichero: 'AnexoIDeclaracionResponsable.pdf', titulo: 'Anexo I · Declaración responsable' },
 };
 
@@ -76,6 +80,37 @@ const CENTRADOS = {
         'AEtotal', 'Di',
     ],
     ANEXO_I: ['día', 'año'],
+    // «firma la presente en ____, a [día] de [mes] de 20[aa]»
+    ANEXO_A: ['a', 'de 20'],
+};
+
+/**
+ * Casillas que el impreso declara de UNA línea pero que miden dos o tres de alto.
+ * Sin partirlas, un nombre de ficha largo (RES093, TER173) se encogía a 4 pt para
+ * caber a lo ancho en una sola línea. Se escriben partidas, como a mano.
+ */
+const MULTILINEA = {
+    ANEXO_A: [
+        'Nombre de la actuación',
+        'Código y nombre de la ficha',
+        'Dirección postal de la instalación en que se ejecu',
+    ],
+};
+
+/**
+ * Las 19 comunidades y ciudades autónomas como las nombra el Ministerio (eran las
+ * opciones del desplegable del Anexo I). En el Anexo A la casilla es de TEXTO
+ * libre, pero se sigue escribiendo el nombre oficial —la BD guarda «CASTILLA-LA
+ * MANCHA», «Comunidad Valenciana», «Baleares»…—. Lo que no case se escribe tal cual.
+ */
+const CCAA_OFICIALES = [
+    'Andalucía', 'Aragón', 'Canarias', 'Cantabria', 'Castilla y León', 'Castilla-La Mancha', 'Cataluña',
+    'Ciudad de Ceuta', 'Ciudad de Melilla', 'Comunidad Foral de Navarra', 'Comunidad de Madrid',
+    'Comunitat Valenciana', 'Excede el ámbito territorial de una comunidad autónoma', 'Extremadura',
+    'Galicia', 'Illes Balears', 'La Rioja', 'País Vasco', 'Principado de Asturias', 'Región de Murcia',
+];
+const OPCIONES_TEXTO = {
+    ANEXO_A: { 'Comunidad autónoma en la que se ejecutó laactuació': CCAA_OFICIALES },
 };
 
 const rutaPlantilla = (p) => path.join(DIR, PLANTILLAS[p].fichero);
@@ -90,6 +125,10 @@ const rutaPlantilla = (p) => path.join(DIR, PLANTILLAS[p].fichero);
  * primero que mira quien lo recibe.
  */
 const FDO_ANEXO_I = { pagina: 4, x: 118, y: 349.4, size: 11 };
+// El Anexo A: la misma línea en la página 3 ("Fdo.:" con la base en y=287,3;
+// medido igual, con PyMuPDF sobre la plantilla, el 03/12/2026).
+const FDO_ANEXO_A = { pagina: 3, x: 118, y: 287.3, size: 11 };
+const FDO = { ANEXO_I: FDO_ANEXO_I, ANEXO_A: FDO_ANEXO_A };
 
 // ─── Tipografía ───────────────────────────────────────────────────────────────
 // Los impresos declaran /Arial (las fichas) y /Helv (el Anexo I). Helvetica es
@@ -271,7 +310,7 @@ function autoSize(field, valor, font) {
  *                            campo de texto o selecciona una opción del desplegable;
  *                            un booleano marca (o deja sin marcar) una casilla.
  * @param {object} opts       { fdo?: string }  el nombre que va en la línea "Fdo.:"
- *                            del Anexo I, que no es un campo del formulario.
+ *                            del Anexo A (o I), que no es un campo del formulario.
  * @returns {Promise<{ pdf: Buffer, avisos: string[] }>}
  */
 async function rellenar(plantilla, campos = {}, opts = {}) {
@@ -306,7 +345,9 @@ async function rellenar(plantilla, campos = {}, opts = {}) {
                 continue;
             }
             if (field instanceof PDFTextField) {
-                field.setText(valor);
+                if ((MULTILINEA[plantilla] || []).includes(nombre)) field.enableMultiline();
+                const opciones = OPCIONES_TEXTO[plantilla]?.[nombre];
+                field.setText(opciones ? (resolverOpcion(valor, opciones) || valor) : valor);
                 fijarTamano(field, tamanoDeclarado(field) || autoSize(field, valor, helv));
                 if ((CENTRADOS[plantilla] || []).includes(nombre)) field.setAlignment(TextAlignment.Center);
                 continue;
@@ -317,12 +358,10 @@ async function rellenar(plantilla, campos = {}, opts = {}) {
         }
     }
 
-    // El "Fdo.:" del Anexo I: no hay campo, se escribe sobre la línea de puntos.
-    if (plantilla === 'ANEXO_I' && opts.fdo) {
-        const pagina = pdf.getPage(FDO_ANEXO_I.pagina - 1);
-        pagina.drawText(sanear(opts.fdo), {
-            x: FDO_ANEXO_I.x, y: FDO_ANEXO_I.y, size: FDO_ANEXO_I.size, font: helv,
-        });
+    // El "Fdo.:" del Anexo A (o I): no hay campo, se escribe sobre la línea.
+    if (FDO[plantilla] && opts.fdo) {
+        const f = FDO[plantilla];
+        pdf.getPage(f.pagina - 1).drawText(sanear(opts.fdo), { x: f.x, y: f.y, size: f.size, font: helv });
     }
 
     form.updateFieldAppearances(helv);
@@ -356,7 +395,7 @@ async function rellenar(plantilla, campos = {}, opts = {}) {
  */
 async function rellenarDesdePeticion(formulario) {
     const { plantilla, campos, fdo, copias } = formulario || {};
-    // VARIOS CEDENTES: el Anexo I lleva un impreso por cedente, uno detrás de
+    // VARIOS CEDENTES: el Anexo A lleva un impreso por cedente, uno detrás de
     // otro (frontend/.../logic/anexoIFormulario.js). Cada copia se rellena por
     // separado y se APLANA antes de unirla: las copias tienen los mismos nombres
     // de campo, y unidas sin aplanar se pisarían en el mismo formulario. La
@@ -386,4 +425,5 @@ module.exports = {
     rellenar,
     rellenarDesdePeticion,
     FDO_ANEXO_I,
+    FDO_ANEXO_A,
 };

@@ -8,7 +8,7 @@ import {
 import { bonoDeclaradoDe, bonoSocialParaSubvenciones, etiquetaBonoSocial } from '../logic/confirmacionCliente';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// SubvencionesModule — lo que el titular declara en el Anexo I sobre BONO SOCIAL
+// SubvencionesModule — lo que el titular declara sobre BONO SOCIAL (ya fuera del Anexo A)
 // y AYUDAS PÚBLICAS para esta misma actuación.
 //
 // Se declara AQUÍ una sola vez y lo leen los tres sitios que lo necesitan: el
@@ -171,7 +171,7 @@ export function SubvencionesModule({ expediente, onSave, onLiveUpdate, saving, r
             <div>
                 <SectionHeader
                     title="Bono social"
-                    sub="Apartado 4 del Anexo I. Se pueden marcar varias; si no se marca ninguna, el Anexo I imprime «Ninguno de los anteriores»."
+                    sub="Ya NO va en el Anexo A (el BOE quitó ese apartado): sirve para elegir la ficha (RES060S si es por renta) y para el Anexo B. Se pueden marcar varias."
                 />
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                     {BONO_SOCIAL_OPCIONES.filter(o => o.id !== BONO_NINGUNO).map(o => {
@@ -196,7 +196,7 @@ export function SubvencionesModule({ expediente, onSave, onLiveUpdate, saving, r
                 </div>
                 {tiposMarcados.length === 0 && (
                     <p className="text-[11px] text-white/30 mt-3">
-                        Sin marcar nada, en el Anexo I se marca «Ninguno de los anteriores».
+                        Sin marcar nada: el titular no percibe el bono social.
                     </p>
                 )}
                 {/* Lo que dijo el cliente al aceptar la propuesta (logic/confirmacionCliente.js).
@@ -223,7 +223,7 @@ export function SubvencionesModule({ expediente, onSave, onLiveUpdate, saving, r
             <div>
                 <SectionHeader
                     title="Ayudas o subvenciones públicas"
-                    sub="Para ESTA misma actuación. Se declara en el Anexo I y viaja a la solicitud de verificación."
+                    sub="Para ESTA misma actuación. Se declara en el Anexo A y viaja a la solicitud de verificación."
                 />
 
                 <Toggle
@@ -311,7 +311,7 @@ export function SubvencionesModule({ expediente, onSave, onLiveUpdate, saving, r
                         </div>
 
                         <Field
-                            label="Texto del estado en el Anexo I (opcional)"
+                            label="Texto del estado en el Anexo A (opcional)"
                             hint="Si se escribe, es lo que imprime la casilla «Estado» en vez del nombre del estado. La casilla marcada sigue siendo la del estado elegido arriba.">
                             <input disabled={readOnly} className={INPUT}
                                 placeholder="Solicitada sin contestación por ausencia de fondos"
@@ -360,7 +360,7 @@ export function SubvencionesModule({ expediente, onSave, onLiveUpdate, saving, r
                         {Number(local.ayuda.cuantia_eur) > 0 && (
                             <p className="text-[11px] text-white/35">
                                 Se declararán <b className="text-white/70">{importeEs(local.ayuda.cuantia_eur)} €</b> en
-                                el Anexo I y en la solicitud de verificación. Recuerda comprobar que la ayuda más el
+                                el Anexo A y en la solicitud de verificación. Recuerda comprobar que la ayuda más el
                                 bono CAE no superan la inversión de la obra.
                             </p>
                         )}

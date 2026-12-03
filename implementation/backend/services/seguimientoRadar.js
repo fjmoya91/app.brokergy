@@ -560,7 +560,7 @@ function detectarFinObra(e, out) {
  */
 const DOCS_TRAMITACION = [
     { which: 'cert_cifo', label: 'CIFO' },
-    { which: 'anexo_i', label: 'Anexo I' },
+    { which: 'anexo_i', label: 'Anexo A' },
     { which: 'anexo_cesion', label: 'Convenio de Cesión' },
     { which: 'anexo_fotografico', label: 'Anexo Fotográfico' },
 ];

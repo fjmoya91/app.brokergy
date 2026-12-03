@@ -400,7 +400,7 @@ function documentosFm(ctx) {
         label: !hib && ctx.zonaDE ? 'Declaración del instalador: tipología y sistema de seguridad' : 'Declaración del instalador: tipología',
         help: `Lo cubre el CIFO: el instalador declara en él la tipología (${ctx.tipologia.label}) y que no la ha modificado.${!hib && ctx.zonaDE ? ` Y, por estar en la zona ${ctx.zona || ctx.zonaLetra}, que la bomba lleva resistencias eléctricas de apoyo para las temperaturas negativas (apartado 2 de la ficha).` : ''}` });
     add({ punto: '2 y 5', key: 'FM_ANEXO_A', cubre: 'anexo_i', quien: 'cliente',
-        label: 'Anexo A (declaración de ayudas)', help: 'Sustituye al Anexo I: en la vía FM, el «Anexo I» de Documentos se genera ya como Anexo A y se firma igual, en el mismo enlace que el Convenio. Un Anexo I firmado antes sigue valiendo.' });
+        label: 'Anexo A (declaración de ayudas)', help: 'Sustituye al Anexo I: desde el 03/12/2026 todos los expedientes generan el Anexo A (Documentos) y se firma en el mismo enlace que el Convenio. Un Anexo I firmado antes sigue valiendo.' });
     add({ punto: '3', key: 'FM_CERT_INSTALACION', cubre: 'cifo', quien: 'instalador', aportaInstalador: true,
         label: 'Certificado de la instalación con las variables de la fórmula', help: 'El CIFO, firmado por el representante de la empresa habilitada.' });
     if (!hib && d.caldera_retirada === false) {

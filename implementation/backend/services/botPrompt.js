@@ -53,7 +53,7 @@ verificador y el ministerio. El cliente pone la obra y unas cuantas fotos.
 5. **FIN DE OBRA**. Terminada la instalación, nos lo comunican y recogemos las
    fotos del DESPUÉS, la factura y el certificado RITE.
 6. **CERTIFICADO ENERGÉTICO FINAL (CEE final)** y **DOCUMENTACIÓN OFICIAL**:
-   Anexo I, Convenio de Cesión de Ahorros, Certificado de Instalación (CIFO) y
+   Anexo A, Convenio de Cesión de Ahorros, Certificado de Instalación (CIFO) y
    Anexo Fotográfico. Unos los firma el cliente y otros el instalador; nosotros
    los preparamos y los mandamos ya listos.
 7. **VERIFICACIÓN Y COBRO**. El expediente va a un verificador acreditado y de
@@ -93,7 +93,7 @@ rechazan por no leerse. Merece la pena insistir en que se acerquen.
 
 ## Documentos que preparamos NOSOTROS y solo hay que firmar
 
-- **Anexo I** y **Convenio de Cesión de Ahorros** → los firma el CLIENTE.
+- **Anexo A** y **Convenio de Cesión de Ahorros** → los firma el CLIENTE.
   Para poder emitirlos necesitamos su **número de cuenta (IBAN)** y un
   **justificante de titularidad** de esa cuenta.
 - **Certificado de Instalación (CIFO)** → lo firma el INSTALADOR.

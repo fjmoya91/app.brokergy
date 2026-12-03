@@ -1,10 +1,10 @@
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import axios from 'axios';
-// Cuando este popup manda TAMBIÉN el Anexo I, lo hace con el impreso OFICIAL, el
+// Cuando este popup manda TAMBIÉN el Anexo A, lo hace con el impreso OFICIAL, el
 // mismo que sale por las demás superficies: dos formatos del mismo documento según
 // por dónde se envíe es justo lo que esto viene a evitar.
 import { anexoIFormulario } from '../logic/anexoIFormulario';
-// Vía FM: en lugar del Anexo I va el Anexo A (logic/documentosFm.js).
+// El Anexo A (antes Anexo I): impreso oficial para todos (logic/documentosFm.js).
 import { fuenteAnexoIoA, nombreAnexoIoA } from '../logic/documentosFm';
 import { buildAnexoCesionHtml, getDualMessage, getClientCaeRate, esCesionPrevia, ANEXO_CESION_CSS } from '../utils/docGenerators';
 import { useAuth } from '../../../context/AuthContext';
@@ -203,7 +203,7 @@ export function AnexoCesionModal({ isOpen, onClose, expediente, results, onSaveD
             setConfirmConfig(null);
             setSendingEmail(true);
             try {
-                const summaryData = { id: numexpte, docType: sendDual ? 'Anexo de Cesion y Anexo I' : 'Anexo de Cesion', userName: [cliente.nombre_razon_social, cliente.apellidos].filter(Boolean).join(' ') };
+                const summaryData = { id: numexpte, docType: sendDual ? 'Anexo de Cesion y Anexo A' : 'Anexo de Cesion', userName: [cliente.nombre_razon_social, cliente.apellidos].filter(Boolean).join(' ') };
                 const htmlCesion = buildAnexoCesionHtml(expediente, results, docOpts);
                 const firstName = nombreSaludo(cliente.nombre_razon_social);
                 const docs = [{ html: htmlCesion, fileName: `${numexpte}_Anexo_Cesion.pdf` }];
@@ -241,7 +241,7 @@ export function AnexoCesionModal({ isOpen, onClose, expediente, results, onSaveD
         setConfirmConfig({
             title: '¿Enviar por Email?',
             message: `Vas a enviar el Anexo de Cesión a ${toEmail}.` + (missingCesion.length ? `\n(Nota: Le faltan datos: ${missingCesion.join(', ')})` : '') + 
-                     `\n\n¿Quieres enviar también el Anexo I?` + (missingAnexoI.length ? `\n(Nota: Le faltan datos: ${missingAnexoI.join(', ')})` : ''),
+                     `\n\n¿Quieres enviar también el Anexo A?` + (missingAnexoI.length ? `\n(Nota: Le faltan datos: ${missingAnexoI.join(', ')})` : ''),
             confirmText: 'Enviar Ambos',
             cancelText: 'Enviar sólo Cesión',
             onConfirm: () => checkIncompletes(true),
@@ -282,7 +282,7 @@ export function AnexoCesionModal({ isOpen, onClose, expediente, results, onSaveD
                     const resC = await axios.post('/api/pdf/generate', { html: htmlCesion });
                     const resI = await axios.post('/api/pdf/generate', fuenteAnexoIoA(expediente, {}, () => anexoIFormulario(expediente, results)));
                     await axios.post('/api/whatsapp/send-media', { phone: toPhone, caption, media: { base64: resC.data.pdf, filename: `${numexpte}_Anexo_Cesion.pdf`, mimetype: 'application/pdf' }, asDocument: true });
-                    await axios.post('/api/whatsapp/send-media', { phone: toPhone, caption: 'Anexo I (Declaración Responsable)', media: { base64: resI.data.pdf, filename: `${numexpte}_Anexo_I.pdf`, mimetype: 'application/pdf' }, asDocument: true });
+                    await axios.post('/api/whatsapp/send-media', { phone: toPhone, caption: 'Anexo A (Declaración Responsable)', media: { base64: resI.data.pdf, filename: `${numexpte}_Anexo_A.pdf`, mimetype: 'application/pdf' }, asDocument: true });
                     setConfirmConfig({ title: 'Éxito', message: '✅ Ambos anexos enviados por WhatsApp correctamente.', confirmText: 'Genial', onConfirm: () => setConfirmConfig(null) });
                 } else {
                     const pdfResp = await axios.post('/api/pdf/generate', { html: htmlCesion });
@@ -317,7 +317,7 @@ export function AnexoCesionModal({ isOpen, onClose, expediente, results, onSaveD
         setConfirmConfig({
             title: '¿Enviar por WhatsApp?',
             message: `Vas a enviar la documentación al teléfono ${toPhone}.` + (missingCesion.length ? `\n(Nota: Le faltan datos: ${missingCesion.join(', ')})` : '') + 
-                     `\n\n¿Quieres enviar también el Anexo I?` + (missingAnexoI.length ? `\n(Nota: Le faltan datos: ${missingAnexoI.join(', ')})` : ''),
+                     `\n\n¿Quieres enviar también el Anexo A?` + (missingAnexoI.length ? `\n(Nota: Le faltan datos: ${missingAnexoI.join(', ')})` : ''),
             confirmText: 'Enviar Ambos',
             cancelText: 'Enviar sólo Cesión',
             onConfirm: () => checkIncompletes(true),

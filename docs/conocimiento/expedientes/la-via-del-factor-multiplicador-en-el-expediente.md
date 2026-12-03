@@ -240,6 +240,13 @@ Ocupa dos hojas por cedente, con la firma en la 2 (`anexoISignBox(2)`; con vario
 `anexoISignBoxCedente` decide por páginas). Un Anexo I firmado antes de pasar a la vía **sigue valiendo**
 (Fran). La Séptima del Convenio FM cita el «Anexo A».
 
+**03/12/2026 — ya no es solo de la vía FM.** Fran: «a partir de ahora todo debe salir como Anexo A».
+Desde ese día `usaAnexoA` es siempre verdadero y `fuenteAnexoIoA` da en TODOS los expedientes el **impreso
+oficial del Anexo A** (plantilla `AnexoADeclaracionResponsable.pdf`, regla 260): tres hojas por cedente y
+la firma en la 3 (`anexo_a_oficial` en `signBoxes.js`). La maqueta HTML `buildAnexoAHtml` (las dos hojas
+de arriba) queda en el código pero ya no sale; los Anexo A de dos hojas que ya estén en Drive se siguen
+firmando en la 2. La Séptima del Convenio cita el «Anexo A» en todos.
+
 **REGLA — los otros cuatro se GENERAN desde el panel y NO se envían.** «Generar para firmar» hace cuatro cosas:
 1. Guarda primero los datos del panel.
 2. Llama a `POST /api/expedientes/:id/via-fm/documento/:genera` (staffOnly). La ruta solo acepta la maqueta (`class="fm-page"`) y da 409 si el expediente no es FM.
@@ -298,7 +305,8 @@ Lo que falta no bloquea la generación: `avisosDocumentoFm` lo dice debajo de ca
 - sin casilla;
 - sin importe.
 
-Medido con `check_documentos_fm.mjs`. El Anexo A cabe en dos hojas por cedente (con tres cedentes, seis)
+Medido con `check_documentos_fm.mjs`. La maqueta del Anexo A (hasta el 03/12/2026; desde entonces sale el
+impreso oficial, de tres hojas) cabe en dos hojas por cedente (con tres cedentes, seis)
 y los otros cuatro en una, con el «Fdo.» dentro de su casilla. El caso más justo es la tipología con el
 texto más largo: le sobran 19 px.
 

@@ -1,7 +1,7 @@
 /**
  * test_impresos_oficiales.mjs — el impreso oficial se rellena entero y sin sorpresas.
  * ---------------------------------------------------------------------------
- * Las fichas y el Anexo I se generan rellenando el PDF de formulario del
+ * Las fichas y el Anexo A se generan rellenando el PDF de formulario del
  * Ministerio. Lo que puede romperse ahí no da error: deja un HUECO. Un nombre de
  * campo mal escrito, una CCAA que no casa con ninguna opción del desplegable, un
  * carácter que la tipografía no sabe escribir — el PDF sale, se firma y se presenta,
@@ -9,7 +9,7 @@
  *
  * Esto comprueba los casos que de verdad se dan y que no salen en un expediente
  * cualquiera: cliente EMPRESA (firma su representante), subvención declarada (las
- * casillas del apartado 4 y de la declaración responsable), cascada de equipos
+ * casillas de la declaración responsable), cascada de equipos
  * (varias series en una casilla), ACS fuera de alcance ("no aplica") y las CCAA que
  * la BD escribe distinto del impreso.
  *
@@ -104,8 +104,8 @@ console.log('\n3. Con el ACS fuera de alcance, D_ACS y SCOP_dhw dicen "no aplica
     check(escritos['SCOPdhw'] === 'no aplica', 'SCOP_dhw = "no aplica"', escritos['SCOPdhw']);
 }
 
-// ── 4. Cascada: TODAS las series en la casilla del Anexo I ──────────────────
-console.log('\n4. En cascada, el Anexo I lista todas las unidades');
+// ── 4. Cascada: TODAS las series en la casilla del Anexo A ──────────────────
+console.log('\n4. En cascada, el Anexo A lista todas las unidades');
 {
     const exp = con({
         instalacion: {
@@ -114,8 +114,8 @@ console.log('\n4. En cascada, el Anexo I lista todas las unidades');
         },
     });
     const { escritos, avisos } = await generar(anexoIFormulario(exp, {}, {}));
-    const series = escritos['n serie de equipos'] || '';
-    check(avisos.length === 0, 'el Anexo I acepta todos los campos', avisos.join(' · '));
+    const series = escritos['Número de serie de los equipos'] || '';
+    check(avisos.length === 0, 'el Anexo A acepta todos los campos', avisos.join(' · '));
     check(['SERIE-1', 'SERIE-2', 'SERIE-3'].every(s => series.includes(s)), 'las tres series están en la casilla', JSON.stringify(series));
     check(!series.includes('<br>'), 'no se cuela ni un <br> de la maqueta HTML', JSON.stringify(series));
 }
@@ -125,7 +125,7 @@ console.log('\n5. Sin nº de serie, la casilla se queda vacía (no "Ud. exterior
 {
     const exp = con({ instalacion: { ...base.instalacion, aerotermia_cal: { scop: 4.5 } } });
     const { escritos } = await generar(anexoIFormulario(exp, {}, {}));
-    check((escritos['n serie de equipos'] || '').trim() === '', 'la casilla de series queda en blanco', JSON.stringify(escritos['n serie de equipos']));
+    check((escritos['Número de serie de los equipos'] || '').trim() === '', 'la casilla de series queda en blanco', JSON.stringify(escritos['Número de serie de los equipos']));
 }
 
 // ── 6. Cliente EMPRESA: firma el representante legal (regla 23) ─────────────
@@ -141,14 +141,14 @@ console.log('\n6. Cliente empresa: el apartado 3 y el "Fdo." son del representan
     });
     const form = anexoIFormulario(exp, {}, {});
     const { escritos } = await generar(form);
-    check(escritos['Prop inicial de ahorro'] === 'CONSTRUCCIONES MARIANO 1999, SL', 'el propietario del ahorro es la SOCIEDAD', escritos['Prop inicial de ahorro']);
+    check(escritos['Propietario inicial del ahorro'] === 'CONSTRUCCIONES MARIANO 1999, SL', 'el propietario del ahorro es la SOCIEDAD', escritos['Propietario inicial del ahorro']);
     check(escritos['Representante'] === 'MARIANO GARCÍA DE LA HOZ', 'el representante va en el apartado 3', escritos['Representante']);
-    check(escritos['NIFNIE-1'] === '05123456X', 'con su propio NIF', escritos['NIFNIE-1']);
+    check(escritos['NIFNIE representante'] === '05123456X', 'con su propio NIF', escritos['NIFNIE representante']);
     check(form.fdo === 'MARIANO GARCÍA DE LA HOZ', 'y es quien firma ("Fdo.")', form.fdo);
-    check(escritos['Poder Notarial de fecha'] === true, 'marca «Poder Notarial»');
+    check(escritos['Poder Notarial'] === true, 'marca «Poder Notarial»');
     check(escritos['Poder Notarial de fecha-0'] === '14/03/2019', 'con su fecha en dd/mm/aaaa', escritos['Poder Notarial de fecha-0']);
-    check(escritos['Número de protocolo'] === '1.234', 'y su nº de protocolo', escritos['Número de protocolo']);
-    check(escritos['Otro'] === false, 'y NO marca «Otro documento»');
+    check(escritos['y número de protocolo'] === '1.234', 'y su nº de protocolo', escritos['y número de protocolo']);
+    check(escritos['Otro documento 0'] === false, 'y NO marca «Otro documento»');
 }
 
 // ── 6.b Particular REPRESENTADO (poder a favor del cónyuge): firma el representante
@@ -164,17 +164,17 @@ console.log('\n6.b Particular representado: apartado 3, «Otro documento» y el 
     const form = anexoIFormulario(exp, {}, {});
     const { escritos } = await generar(form);
     check(escritos['Representante'] === 'JUAN PÉREZ GÓMEZ', 'el representante va en el apartado 3', escritos['Representante']);
-    check(escritos['NIFNIE-1'] === '06111222B', 'con su NIF', escritos['NIFNIE-1']);
-    check(escritos['Otro'] === true && escritos['Poder Notarial de fecha'] === false, 'marca «Otro documento» y no el poder');
+    check(escritos['NIFNIE representante'] === '06111222B', 'con su NIF', escritos['NIFNIE representante']);
+    check(escritos['Otro documento 0'] === true && escritos['Poder Notarial'] === false, 'marca «Otro documento» y no el poder');
     check(escritos['Otro documento'] === 'AUTORIZACIÓN DE REPRESENTACIÓN de 01/10/2026', 'título y fecha de formalización', escritos['Otro documento']);
     check(form.fdo === 'JUAN PÉREZ GÓMEZ', 'firma el representante', form.fdo);
     // Sin contacto propio, el del titular (Fran, 22/10/2026: salían en blanco).
     const domTit = [base.clientes.direccion, base.clientes.codigo_postal, base.clientes.municipio].filter(Boolean).join(', ');
-    check(!!escritos['Domicilio-1'] && escritos['Domicilio-1'] === domTit, 'su domicilio: el del titular', escritos['Domicilio-1']);
-    check(!!escritos['Teléfono-1'] && !!escritos['Correo electrónico-1'], 'su teléfono y su email', `${escritos['Teléfono-1']} · ${escritos['Correo electrónico-1']}`);
+    check(!!escritos['Domicilio representante'] && escritos['Domicilio representante'] === domTit, 'su domicilio: el del titular', escritos['Domicilio representante']);
+    check(!!escritos['Teléfono Representante'] && !!escritos['Correo electrónico representante'], 'su teléfono y su email', `${escritos['Teléfono Representante']} · ${escritos['Correo electrónico representante']}`);
     const propio = anexoIFormulario(con({ clientes: { ...exp.clientes, representante_domicilio: 'CL OTRA 2, 13700, TOMELLOSO', representante_tlf: '699000111', representante_email: 'Juan@Ejemplo.es' } }), {}, {});
-    check(propio.campos['Domicilio-1'] === 'CL OTRA 2, 13700, TOMELLOSO' && propio.campos['Teléfono-1'] === '699000111' && propio.campos['Correo electrónico-1'] === 'juan@ejemplo.es',
-        'con contacto propio, el suyo', JSON.stringify([propio.campos['Domicilio-1'], propio.campos['Teléfono-1'], propio.campos['Correo electrónico-1']]));
+    check(propio.campos['Domicilio representante'] === 'CL OTRA 2, 13700, TOMELLOSO' && propio.campos['Teléfono Representante'] === '699000111' && propio.campos['Correo electrónico representante'] === 'juan@ejemplo.es',
+        'con contacto propio, el suyo', JSON.stringify([propio.campos['Domicilio representante'], propio.campos['Teléfono Representante'], propio.campos['Correo electrónico representante']]));
 }
 
 // ── 7. Subvención declarada: casillas y tabla del apartado de ayudas ────────
@@ -194,12 +194,12 @@ console.log('\n7. Una ayuda declarada llega entera al impreso');
         },
     });
     const { escritos } = await generar(anexoIFormulario(exp, {}, {}));
-    check(escritos['Se ha solicitado ayuda o subvención'] === true, 'marca "SE HA SOLICITADO"');
-    check(escritos['No se ha solicitado ayuda o subvención'] === false, 'y NO marca la contraria');
+    check(escritos['SE HA SOLICITADO a otros organismos'] === true, 'marca "SE HA SOLICITADO"');
+    check(escritos['NO'] === false, 'y NO marca la contraria');
     check(escritos['Está pendiente de resolución dicha ayuda'] === true, 'marca "pendiente de resolución"');
-    check(escritos['Bono social eléctrico para consumidores vulnerable'] === true, 'marca el bono social eléctrico (vulnerables)');
-    check(escritos['Bono social térmico'] === true, 'marca el bono social térmico');
-    check(escritos['Ninguno de los anteriores'] === false, 'y NO marca "ninguno de los anteriores"');
+    // El Anexo A ya no tiene el apartado del bono social (BOE-A-2026-23367): el
+    // bono declarado en Subvenciones no llega al impreso, y no hay casilla que marcar.
+    check(!Object.keys(escritos).some(k => /bono social/i.test(k)), 'el Anexo A no tiene casillas del bono social');
     check(escritos['Año'] === '2021', 'el año del programa', escritos['Año']);
     check(escritos['Disposición reguladora'] === 'Real Decreto 477/2021, de 29 de junio', 'la disposición reguladora', escritos['Disposición reguladora']);
     check(escritos['Fecha de solicitud'] === '10/08/2024', 'la fecha de solicitud en dd/mm/aaaa', escritos['Fecha de solicitud']);
@@ -208,20 +208,19 @@ console.log('\n7. Una ayuda declarada llega entera al impreso');
 }
 
 // ── 8. Sin ayuda: la declaración por defecto ───────────────────────────────
-console.log('\n8. Sin nada declarado: "NO SE HA SOLICITADO" y "ninguno de los anteriores"');
+console.log('\n8. Sin nada declarado: "NO SE HA SOLICITADO"');
 {
     const { escritos } = await generar(anexoIFormulario(base, {}, {}));
-    check(escritos['No se ha solicitado ayuda o subvención'] === true, 'marca "NO SE HA SOLICITADO"');
-    check(escritos['Ninguno de los anteriores'] === true, 'marca "ninguno de los anteriores"');
+    check(escritos['NO'] === true, 'marca "NO SE HA SOLICITADO"');
     // Particular que firma en su nombre: el apartado 3 en BLANCO y sin casillas
     // (antes marcaba siempre «Otro documento: … ANEXO CESIÓN AHORRO»).
-    check(escritos['Otro'] === false && escritos['Poder Notarial de fecha'] === false, 'particular sin representante: ninguna casilla de representación');
-    check(!escritos['Otro documento'] && !escritos['Representante'] && !escritos['NIFNIE-1'] && !escritos['Domicilio-1'] && !escritos['Teléfono-1'],
-        'y el apartado 3 en blanco', JSON.stringify([escritos['Otro documento'], escritos['Representante'], escritos['Domicilio-1']]));
+    check(escritos['Otro documento 0'] === false && escritos['Poder Notarial'] === false, 'particular sin representante: ninguna casilla de representación');
+    check(!escritos['Otro documento'] && !escritos['Representante'] && !escritos['NIFNIE representante'] && !escritos['Domicilio representante'] && !escritos['Teléfono Representante'],
+        'y el apartado 3 en blanco', JSON.stringify([escritos['Otro documento'], escritos['Representante'], escritos['Domicilio representante']]));
 }
 
 // ── 9. La CCAA se ELIGE del desplegable, la escriba como la escriba la BD ───
-console.log('\n9. La comunidad autónoma casa con la opción oficial');
+console.log('\n9. La comunidad autónoma se escribe con su nombre oficial');
 {
     const casos = [
         ['CASTILLA-LA MANCHA', 'Castilla-La Mancha'],
@@ -235,7 +234,7 @@ console.log('\n9. La comunidad autónoma casa con la opción oficial');
     for (const [guardada, esperada] of casos) {
         const exp = con({ instalacion: { ...base.instalacion, ccaa: guardada } });
         const { escritos } = await generar(anexoIFormulario(exp, {}, {}));
-        check(escritos['CC AA'] === esperada, `"${guardada}" → "${esperada}"`, escritos['CC AA']);
+        check(escritos['Comunidad autónoma en la que se ejecutó laactuació'] === esperada, `"${guardada}" → "${esperada}"`, escritos['Comunidad autónoma en la que se ejecutó laactuació']);
     }
 }
 
@@ -258,13 +257,13 @@ console.log('\n11. Solo se rellenan las plantillas conocidas');
     check(lanzo, 'una plantilla desconocida se rechaza');
 }
 
-// ── 12. Cada ficha se nombra en el Anexo I como la nombra el Ministerio ────
+// ── 12. Cada ficha se nombra en el Anexo A como la nombra el Ministerio ────
 // Esta casilla es lo primero que el verificador cruza con la ficha del catálogo y
 // con el anexo de la actuación. Un nombre inventado no da error: sale impreso, lo
 // firma el cliente y el requerimiento llega después. La RES080 llevaba "Mejora de
 // la eficiencia energética de instalaciones térmicas", que no es el nombre de
 // ninguna ficha.
-console.log('\n12. El nombre de la ficha del Anexo I es el oficial de cada tipología');
+console.log('\n12. El nombre de la ficha del Anexo A es el oficial de cada tipología');
 {
     const NOMBRES = {
         RES060: 'RES060: Sustitución de caldera de combustión por una bomba de calor tipo aire-aire, aire-agua, agua-agua o combinadas',

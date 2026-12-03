@@ -87,6 +87,49 @@ ahora una **FUNCIÓN** `({ numPaginas, oficial }) => caja`, que resuelven
 Las cajas `_oficial` salen del CAMPO DE FIRMA de la propia plantilla, leído con
 PyMuPDF: son las coordenadas que el impreso reserva, no una estimación.
 
+- **Anexo A oficial** (desde el 03/12/2026) — 3 páginas, firma en la 3ª. Coincide en
+  páginas con la maqueta clásica del Anexo I, así que aquí manda también `oficial`
+  (productor pdf-lib): 3 + oficial → `anexo_a_oficial`; 3 sin oficial → la maqueta; 4 →
+  Anexo I oficial; 2 → maqueta HTML del Anexo A de la vía FM. Con varios cedentes,
+  la copia `i` firma en la página `3·(i+1)`.
+
+### 03/12/2026 — el ANEXO A sustituye al Anexo I en TODOS los expedientes
+
+Fran dejó en Descargas el impreso oficial del **Anexo A** (declaración responsable de
+ayudas públicas, Resolución de 3/11/2026, BOE-A-2026-23367): «lo que antes era el
+Anexo I. A partir de ahora todo debe salir como Anexo A».
+
+**REGLA — todos los expedientes generan el Anexo A oficial; un Anexo I ya firmado
+sigue valiendo.** Plantilla `backend/plantillas/AnexoADeclaracionResponsable.pdf`,
+`PLANTILLAS.ANEXO_A`; el mapa de casillas sigue en `logic/anexoIFormulario.js` (el
+nombre del fichero se conserva por las importaciones). Sustituye a la vez al impreso
+del Anexo I (vía vigente) y a la maqueta HTML del Anexo A (vía FM). El popup ya no
+tiene el conmutador Oficial · Clásico: siempre el impreso.
+
+Lo que cambia respecto al Anexo I:
+- **Sin bono social, sin tabla del beneficiario del ahorro, sin segunda ayuda**: el BOE
+  los quitó. Subvenciones sigue preguntando el bono, porque elige la ficha (RES060S) y
+  rellena el Anexo B.
+- **La CCAA es texto libre** (`Comunidad autónoma en la que se ejecutó laactuació`,
+  truncado a 50 caracteres): el backend la normaliza al nombre oficial si casa
+  (`OPCIONES_TEXTO` + `resolverOpcion`), sin desplegable.
+- **Nombres de campo nuevos**, con sus erratas: `Denominación delprograma de ayuda`,
+  `Fecha de la resolución deconcesión`, el día `a` y el año `de 20` centrados.
+  `Nombre de la actuación` es una casilla de una línea en la plantilla: se rellena en
+  multilínea y sale a ~7,5 pt, legible.
+- **El "Fdo."** se escribe sobre la página 3 (`FDO_ANEXO_A`).
+
+**REGLA — las claves internas NO cambian; solo lo que se ve.** `anexo_i_*`, el slot
+`anexo_i`, `overrides.anexo1`, `anexo_i_firmado` siguen igual (BD y Drive tienen
+datos con esas claves). Lo que se ve dice «Anexo A»: popups, mensajes de WhatsApp y
+email, el fichero firmado (`{nº} - Anexo A_fdo.pdf`), el parte diario, el asistente,
+el bot y el MCP. Lo que es OTRO documento sigue siendo «Anexo I»: el listado de
+cesión del lote al S.O., el Anexo I de la Orden TED / de la ficha y el del CEE.
+
+Comprobado: `test_impresos_oficiales.mjs` (70 bien · 0 mal), `test_via_fm.mjs`,
+`check_documentos_fm.mjs`, `test_subvenciones_bono.mjs`, `check_anexo_cesion_2pag.mjs`
+y un PDF de prueba mirado hoja a hoja (la caja de firma cae encima de la línea «Fdo.»).
+
 ### El "Fdo." del Anexo I no es un campo
 
 El impreso deja ahí unos guiones bajos. El nombre del firmante se ESCRIBE sobre la
@@ -95,8 +138,8 @@ firma, que es lo primero que mira quien lo recibe.
 
 ### Qué se conserva del formato anterior
 
-La maqueta HTML **no se ha borrado**. Los cuatro modales de ficha y el del Anexo I
-llevan un conmutador **Oficial · Clásico** (`FormatoDocumentoSwitch`) que cambia lo
+La maqueta HTML **no se ha borrado**. Los cuatro modales de ficha (y el del Anexo I
+hasta el 03/12/2026, cuando pasó a ser siempre el Anexo A oficial) llevan un conmutador **Oficial · Clásico** (`FormatoDocumentoSwitch`) que cambia lo
 que se previsualiza Y lo que se envía, para poder comparar los dos documentos del
 mismo expediente y como salida si el impreso cambiara. El OFICIAL es el valor por
 defecto y lo que sale por las superficies sin conmutador (envío de anexos, convenio

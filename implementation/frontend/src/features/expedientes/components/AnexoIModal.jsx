@@ -2,15 +2,13 @@ import React, { useRef, useState, useCallback, useEffect } from 'react';
 import axios from 'axios';
 import { buildAnexoIHtml, buildAnexoCesionHtml, getDualMessage, getClientCaeRate, DOC_WIDTH, ANEXO_I_CSS } from '../utils/docGenerators';
 import { anexoIStates } from '../logic/subvenciones';
-// El Anexo I se genera rellenando el IMPRESO OFICIAL; la maqueta HTML de
-// docGenerators se conserva como formato CLÁSICO (y es la que permite marcar las
-// casillas a mano en pantalla).
+// Desde el 03/12/2026 el documento es el ANEXO A («hasta ahora llamado Anexo I»),
+// SIEMPRE el impreso oficial que rellena el backend (logic/anexoIFormulario.js),
+// también en la vía FM. Ya no hay formato «clásico» ni maqueta HTML del Anexo A:
+// lo declarado (ayudas) se marca en la pestaña Subvenciones.
 import { anexoIFormulario } from '../logic/anexoIFormulario';
 import { representacionDe } from '../logic/representacion';
-// Vía FM (26RES060FM_N): en lugar del Anexo I va el ANEXO A del BOE-A-2026-23367,
-// en maqueta HTML de hojas fijas (no hay impreso oficial rellenable).
-import { buildAnexoAHtml, usaAnexoA } from '../logic/documentosFm';
-import { DocumentoOficialPreview, FormatoDocumentoSwitch } from './DocumentoOficialPreview';
+import { DocumentoOficialPreview } from './DocumentoOficialPreview';
 import { useAuth } from '../../../context/AuthContext';
 import AppConfirm from '../../../components/AppConfirm';
 import { postEmail } from '../../../utils/emailFallback';
@@ -41,15 +39,13 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
     const [sendingEmail,  setSendingEmail]  = useState(false);
     const [sendingWhatsapp, setSendingWhatsapp] = useState(false);
     const [scale,         setScale]         = useState(1);
-    // 'oficial' = el impreso del Ministerio relleno (lo que se envía y se firma).
-    const [formato,       setFormato]       = useState('oficial');
     const [confirmConfig, setConfirmConfig] = useState(null);
 
     // Estado para interactividad (checkboxes y radios).
     // Arranca de lo DECLARADO en la pestaña Subvenciones del expediente, no de
     // cero: si no, abrir este popup enseñaba "no solicitado" en un expediente
     // que sí tiene una ayuda declarada, y lo que se generase desde aquí
-    // contradiría al Anexo I firmado.
+    // contradiría al Anexo A firmado.
     const declarado = anexoIStates(expediente);
     const [bonoSocial, setBonoSocial] = useState(declarado.bonoSocial);
     const [noSolicitado,   setNoSolicitado]   = useState(declarado.noSolicitado);
@@ -153,8 +149,7 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
     if (!isOpen || !expediente) return null;
 
     const { oportunidades: op = {}, clientes: cliente = {}, instalacion: inst = {}, numero_expediente: numexpte = '' } = expediente;
-    const anexoA = usaAnexoA(expediente);
-    const nombreAnexo = anexoA ? 'Anexo A' : 'Anexo I';
+    const nombreAnexo = 'Anexo A';
     const aeKwh = Math.round(results?.savingsKwh || 0).toLocaleString('es-ES');
     const opInputs     = op?.datos_calculo?.inputs || {};
     const { rate: rateMwh } = getClientCaeRate(expediente);
@@ -168,21 +163,13 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
         ayudaFields: ayudaRef.current,
     });
 
-    const buildFullHtmlForPdf = () => buildAnexoIHtml(expediente, results, estadoDeclarado(), true);
 
     // ── El documento ──────────────────────────────────────────────────────────
-    // En formato OFICIAL viaja como `formulario` (el impreso, que rellena el
-    // backend); en CLÁSICO, como la maqueta HTML de siempre. Todas las salidas
-    // —descargar, Drive, email, WhatsApp y el popup de envío— pasan por aquí, para
-    // que no puedan mandar formatos distintos del mismo Anexo I.
+    // Viaja como `formulario` (el impreso oficial del Anexo A, que rellena el
+    // backend). Todas las salidas —descargar, Drive, email, WhatsApp y el popup de
+    // envío— pasan por aquí, para que no puedan mandar documentos distintos.
     const formularioOficial = () => anexoIFormulario(expediente, results, estadoDeclarado());
-    // En la vía FM, siempre el Anexo A (con lo declarado aquí: ayudas y casillas).
-    const htmlAnexoA = () => buildAnexoAHtml(expediente, estadoDeclarado());
-    const docPayload = () => (anexoA
-        ? { html: htmlAnexoA() }
-        : formato === 'oficial'
-            ? { formulario: formularioOficial() }
-            : { html: buildFullHtmlForPdf() });
+    const docPayload = () => ({ formulario: formularioOficial() });
 
     const handleDownload = async () => {
         setGenerating(true);
@@ -216,9 +203,9 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
             setConfirmConfig(null);
             setSendingEmail(true);
             try {
-                const summaryData = { id: numexpte, docType: sendDual ? 'Anexo I y Anexo de Cesión' : 'Anexo I', userName: [cliente.nombre_razon_social, cliente.apellidos].filter(Boolean).join(' ') };
+                const summaryData = { id: numexpte, docType: sendDual ? 'Anexo A y Anexo de Cesión' : 'Anexo A', userName: [cliente.nombre_razon_social, cliente.apellidos].filter(Boolean).join(' ') };
                 const firstName = nombreSaludo(cliente.nombre_razon_social);
-                const docs = [{ ...docPayload(), fileName: `${numexpte}_${anexoA ? 'Anexo_A' : 'Anexo_I'}.pdf` }];
+                const docs = [{ ...docPayload(), fileName: `${numexpte}_Anexo_A.pdf` }];
                 let customMessage = null;
                 if (sendDual) {
                     const htmlCesion = buildAnexoCesionHtml(expediente, results);
@@ -226,7 +213,7 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
                     customMessage = getDualMessage(firstName, beneficioStr, numexpte);
                 }
                 await postEmail('/api/pdf/send-annex', { to: toEmail, userName: summaryData.userName, customMessage, summaryData, docs });
-                setConfirmConfig({ title: 'Éxito', message: `✅ ${sendDual ? 'Ambos anexos enviados' : 'Anexo I enviado'} correctamente a ${toEmail}`, confirmText: 'Entendido', onConfirm: () => setConfirmConfig(null) });
+                setConfirmConfig({ title: 'Éxito', message: `✅ ${sendDual ? 'Ambos anexos enviados' : 'Anexo A enviado'} correctamente a ${toEmail}`, confirmText: 'Entendido', onConfirm: () => setConfirmConfig(null) });
             } catch (error) {
                 setConfirmConfig({ title: 'Error', message: "❌ Error al enviar el correo: " + (error.response?.data?.message || error.message), confirmText: 'Entendido', onConfirm: () => setConfirmConfig(null) });
             } finally { setSendingEmail(false); }
@@ -253,10 +240,10 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
 
         setConfirmConfig({
             title: '¿Enviar por Email?',
-            message: `Vas a enviar el Anexo I a ${toEmail}.` + (missingAnexoI.length ? `\n(Nota: Le faltan datos: ${missingAnexoI.join(', ')})` : '') + 
+            message: `Vas a enviar el Anexo A a ${toEmail}.` + (missingAnexoI.length ? `\n(Nota: Le faltan datos: ${missingAnexoI.join(', ')})` : '') + 
                      `\n\n¿Quieres enviar también el Anexo de Cesión?` + (missingCesion.length ? `\n(Nota: Le faltan datos: ${missingCesion.join(', ')})` : ''),
             confirmText: 'Enviar Ambos',
-            cancelText: 'Enviar sólo Anexo I',
+            cancelText: 'Enviar sólo Anexo A',
             onConfirm: () => checkIncompletes(true),
             onCancel: () => checkIncompletes(false)
         });
@@ -294,14 +281,14 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
                     const caption = getDualMessage(firstName, beneficioStr, numexpte);
                     const resI = await axios.post('/api/pdf/generate', docPayload());
                     const resC = await axios.post('/api/pdf/generate', { html: htmlCesion });
-                    await axios.post('/api/whatsapp/send-media', { phone: toPhone, caption, media: { base64: resI.data.pdf, filename: `${numexpte}_Anexo_I.pdf`, mimetype: 'application/pdf' }, asDocument: true });
+                    await axios.post('/api/whatsapp/send-media', { phone: toPhone, caption, media: { base64: resI.data.pdf, filename: `${numexpte}_Anexo_A.pdf`, mimetype: 'application/pdf' }, asDocument: true });
                     await axios.post('/api/whatsapp/send-media', { phone: toPhone, caption: 'Anexo de Cesión de Ahorros', media: { base64: resC.data.pdf, filename: `${numexpte}_Anexo_Cesion.pdf`, mimetype: 'application/pdf' }, asDocument: true });
                     setConfirmConfig({ title: 'Éxito', message: '✅ Ambos anexos enviados por WhatsApp correctamente.', confirmText: 'Genial', onConfirm: () => setConfirmConfig(null) });
                 } else {
                     const pdfResp = await axios.post('/api/pdf/generate', docPayload());
-                    const caption = `Hola ${firstName},\n\nTe adjunto el *Anexo I (Declaración Responsable)* para tu expediente *${numexpte}*.\n\nPor favor, revísalo y quedo a tu disposición para cualquier duda.\n\nUn saludo,\n*BROKERGY*`;
-                    await axios.post('/api/whatsapp/send-media', { phone: toPhone, caption, media: { base64: pdfResp.data?.pdf, filename: `${numexpte}_Anexo_I.pdf`, mimetype: 'application/pdf' }, asDocument: true });
-                    setConfirmConfig({ title: 'Éxito', message: '✅ Anexo I enviado por WhatsApp correctamente.', confirmText: 'Genial', onConfirm: () => setConfirmConfig(null) });
+                    const caption = `Hola ${firstName},\n\nTe adjunto el *Anexo A (Declaración Responsable)* para tu expediente *${numexpte}*.\n\nPor favor, revísalo y quedo a tu disposición para cualquier duda.\n\nUn saludo,\n*BROKERGY*`;
+                    await axios.post('/api/whatsapp/send-media', { phone: toPhone, caption, media: { base64: pdfResp.data?.pdf, filename: `${numexpte}_Anexo_A.pdf`, mimetype: 'application/pdf' }, asDocument: true });
+                    setConfirmConfig({ title: 'Éxito', message: '✅ Anexo A enviado por WhatsApp correctamente.', confirmText: 'Genial', onConfirm: () => setConfirmConfig(null) });
                 }
             } catch (error) {
                 setConfirmConfig({ title: 'Error', message: "❌ Error al enviar por WhatsApp: " + (error.response?.data?.message || error.message), confirmText: 'Entendido', onConfirm: () => setConfirmConfig(null) });
@@ -332,7 +319,7 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
             message: `Vas a enviar la documentación al teléfono ${toPhone}.` + (missingAnexoI.length ? `\n(Nota: Le faltan datos: ${missingAnexoI.join(', ')})` : '') + 
                      `\n\n¿Quieres enviar también el Anexo de Cesión?` + (missingCesion.length ? `\n(Nota: Le faltan datos: ${missingCesion.join(', ')})` : ''),
             confirmText: 'Enviar Ambos',
-            cancelText: 'Enviar sólo Anexo I',
+            cancelText: 'Enviar sólo Anexo A',
             onConfirm: () => checkIncompletes(true),
             onCancel: () => checkIncompletes(false)
         });
@@ -362,7 +349,7 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
                             </button>
                             <div className="border-l border-white/10 pl-3">
                                 <h2 className="text-sm font-black text-white tracking-wider uppercase">{nombreAnexo} - Declaración Responsable</h2>
-                                <p className="text-white/30 text-xs mt-0.5">{numexpte} · {anexoA ? 'vía del factor multiplicador · Anexo A del BOE' : formato === 'oficial' ? 'impreso oficial · 4 páginas' : 'formato clásico · 3 páginas'}</p>
+                                <p className="text-white/30 text-xs mt-0.5">{numexpte} · impreso oficial · 3 páginas</p>
                             </div>
                         </div>
                         <div className="flex items-center gap-3">
@@ -370,7 +357,6 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
                                 <div className="text-center"><div className="text-brand font-black text-sm">{aeKwh} kWh</div><div className="text-white/25 text-[10px] uppercase tracking-wider">Ahorro</div></div>
                                 <div className="text-center"><div className="text-amber-400 font-black text-sm">{beneficioStr} €</div><div className="text-white/25 text-[10px] uppercase tracking-wider">Bono CAE ({rateMWhStr} €)</div></div>
                             </div>
-                            {!anexoA && <FormatoDocumentoSwitch formato={formato} onChange={setFormato} disabled={generating || savingDrive || sendingEmail || sendingWhatsapp} />}
                             {user?.rol?.toUpperCase() === 'ADMIN' && (
                                 <button
                                     onClick={handleSaveDrive}
@@ -416,8 +402,7 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
 
                     {/* La vista previa del OFICIAL es el propio PDF: lo que se revisa es
                         exactamente lo que se descarga, se guarda y se envía. Las casillas
-                        se marcan en la pestaña Subvenciones del expediente (o a mano en el
-                        formato clásico, que sigue siendo interactivo). */}
+                        se marcan en la pestaña Subvenciones del expediente. */}
                     {/* Representación declarada a medias: el apartado 3 saldría con
                         huecos o prometiendo una copia que no va en el expediente. */}
                     {(() => {
@@ -429,25 +414,14 @@ export function AnexoIModal({ isOpen, onClose, expediente, results, onSaveDrive,
                             </div>
                         );
                     })()}
-                    {anexoA && (() => {
-                        // El Anexo A tal cual se guarda y se envía. Lo declarado sale de
-                        // la pestaña Subvenciones (en esta maqueta no se marca a mano).
-                        const html = htmlAnexoA();
-                        const hojas = Math.max(1, (html.match(/class="fm-page"/g) || []).length);
-                        return (
-                            <div className="flex-1 overflow-auto bg-[#16181D] py-6 px-4">
-                                <iframe title="Anexo A" srcDoc={html} className="block mx-auto bg-white shadow-xl" style={{ width: 794, height: 1122 * hojas + 8, border: 0 }} />
-                            </div>
-                        );
-                    })()}
-                    {!anexoA && formato === 'oficial' && (
-                        <div className="flex-1 min-h-0">
-                            <DocumentoOficialPreview formulario={formularioOficial()} titulo="Anexo I"
-                                nota="Este PDF es una VISTA: lo que se escriba con las herramientas del visor (texto, lápiz) no se guarda ni se envía. Lo declarado sale de la pestaña Subvenciones; para marcarlo aquí mismo, cambia a «Clásico»."
-                                onFallback={() => setFormato('clasico')} />
-                        </div>
-                    )}
-                    <div ref={containerRef} className={`flex-1 overflow-auto bg-[#16181D] py-8 px-4 text-center ${anexoA || formato === 'oficial' ? 'hidden' : ''}`}>
+                    <div className="flex-1 min-h-0">
+                        <DocumentoOficialPreview formulario={formularioOficial()} titulo="Anexo A"
+                            nota="Este PDF es una VISTA: lo que se escriba con las herramientas del visor (texto, lápiz) no se guarda ni se envía. Lo declarado (ayudas) se marca en la pestaña Subvenciones del expediente." />
+                    </div>
+                    {/* La maqueta HTML del Anexo I (formato «clásico») ya no se genera ni se
+                        enseña: se deja oculta solo porque sus efectos (escala, casillas)
+                        cuelgan de este contenedor. */}
+                    <div ref={containerRef} className="hidden">
                         <div className="inline-block text-left" style={{ transform: `scale(${scale})`, transformOrigin: 'top center' }}>
                             <div
                                 className="doc-content-container"

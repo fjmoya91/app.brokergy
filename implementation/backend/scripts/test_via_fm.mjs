@@ -246,7 +246,11 @@ console.log('\n— Los documentos que GENERA la app (Anexo A, declaración, F/G,
     const caja = sb.cajaFirmaFmPt(1);
     ok(caja.page === 1 && caja.llx > 0 && caja.urx <= 595 && caja.lly > 0 && caja.ury < 842 && caja.urx > caja.llx && caja.ury > caja.lly, `recuadro FM dentro de un A4 (${caja.llx},${caja.lly})–(${caja.urx},${caja.ury}) pt`);
     ok(sb.anexoISignBox(2).page === 2 && sb.anexoISignBox(4) === sb.SIGN_BOXES.anexo_i_oficial && sb.anexoISignBox(3) === sb.SIGN_BOXES.anexo_i,
-        'Anexo A (2 hojas) firma en la 2; el Anexo I oficial (4) y el clásico (3), como siempre');
+        'Anexo A HTML (2 hojas) firma en la 2; el Anexo I oficial viejo (4) y el clásico (3), como siempre');
+    ok(sb.anexoISignBox({ numPaginas: 3, oficial: true }) === sb.SIGN_BOXES.anexo_a_oficial && sb.anexoISignBox({ numPaginas: 3, oficial: false }) === sb.SIGN_BOXES.anexo_i,
+        'Anexo A oficial (3 hojas, pdf-lib) firma en la 3 sobre el «Fdo.»; 3 hojas sin pdf-lib es el clásico');
+    ok(sb.anexoISignBoxCedente(1, 3)({ numPaginas: 9, oficial: true }).page === 6,
+        'varios cedentes: el 2.º de 3 firma la hoja 6 del Anexo A oficial (9 hojas)');
     ok(sb.anexoISignBoxCedente(1, 3)({ numPaginas: 6 }).page === 4 && sb.anexoISignBoxCedente(1, 3)({ numPaginas: 12 }).page === 8,
         'varios cedentes: el 2.º de 3 firma la hoja 4 del Anexo A (6 hojas) y la 8 del oficial (12)');
 
@@ -257,13 +261,13 @@ console.log('\n— Los documentos que GENERA la app (Anexo A, declaración, F/G,
         instalacion: {}, oportunidades: { datos_calculo: { zona: 'D3', inputs: {} } }, documentacion: { via_fm: {} },
     };
     const hojas = (h) => (String(h).match(/class="fm-page"/g) || []).length;
-    ok(docFm.usaAnexoA(expFm) && !docFm.usaAnexoA({ numero_expediente: '26RES060_9' }), 'usaAnexoA: solo con número FM');
+    ok(docFm.usaAnexoA(expFm) && docFm.usaAnexoA({ numero_expediente: '26RES060_9' }), 'usaAnexoA: desde el 03/12/2026, en todos');
     ok(hojas(docFm.buildAnexoAHtml(expFm, {})) === 2, 'Anexo A: dos hojas con un cedente');
     const dos = { ...expFm, clientes: { ...expFm.clientes, copropietarios: [{ id: 'cop0', nombre: 'LUIS', apellidos: 'GÓMEZ', dni: '11111111H', cedente: true }] } };
     ok(hojas(docFm.buildAnexoAHtml(dos, {})) === 4, 'y dos por cada cedente (dos cedentes → cuatro)');
-    ok(docFm.fuenteAnexoIoA(expFm, {}, () => 'F').html && docFm.fuenteAnexoIoA({ numero_expediente: '26RES060_9' }, {}, () => 'F').formulario === 'F',
-        'fuenteAnexoIoA: HTML del Anexo A en FM, el impreso oficial fuera');
-    ok(docFm.nombreAnexoIoA(expFm) === 'Anexo A' && docFm.nombreAnexoIoA({ numero_expediente: '26RES093_2' }) === 'Anexo I', 'nombreAnexoIoA');
+    ok(docFm.fuenteAnexoIoA(expFm, {}, () => 'F').formulario === 'F' && docFm.fuenteAnexoIoA({ numero_expediente: '26RES060_9' }, {}, () => 'F').formulario === 'F',
+        'fuenteAnexoIoA: el impreso oficial del Anexo A, en FM y fuera');
+    ok(docFm.nombreAnexoIoA(expFm) === 'Anexo A' && docFm.nombreAnexoIoA({ numero_expediente: '26RES093_2' }) === 'Anexo A', 'nombreAnexoIoA: siempre «Anexo A»');
     const cxF = { tipologia: { clase: 'unifamiliar' }, zona: 'E1', letraFg: 'G' };
     for (const g of Object.keys(G)) {
         const h = docFm.GENERADORES_FM[g](expFm, cxF, { vulnerable: true, mantenimiento: 'acepta', anexo_b_casilla: 'renta' });

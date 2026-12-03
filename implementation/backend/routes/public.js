@@ -992,7 +992,7 @@ ${bloqueDocs(true)}
                         // Quien paga la obra es CEDENTE: firma el convenio y su
                         // Anexo I, y la factura tiene que ir también a su nombre.
                         const ced = p.cedente
-                            ? ` · 💶 PAGA LA OBRA${p.cuota_pct ? ` (${String(p.cuota_pct).replace('.', ',')} %)` : ' (a partes iguales)'} → firma convenio y Anexo I; factura también a su nombre`
+                            ? ` · 💶 PAGA LA OBRA${p.cuota_pct ? ` (${String(p.cuota_pct).replace('.', ',')} %)` : ' (a partes iguales)'} → firma convenio y Anexo A; factura también a su nombre`
                             : ' · solo propietario (no paga la obra)';
                         const cuenta = p.iban
                             ? ` · 🏦 cobra en SU cuenta (…${p.iban.slice(-4)})${justificantesCop.some(j => j.id === p.id) ? ' ✅ justificante' : ' ⚠️ sin justificante'}`
@@ -3620,7 +3620,7 @@ router.get('/anexos-upload/:expedienteId', async (req, res) => {
             numero_expediente: exp.numero_expediente,
             cliente: [exp.clientes?.nombre_razon_social, exp.clientes?.apellidos].filter(Boolean).join(' ') || '—',
             cedentes,
-            anexo_a: require('../utils/fichas').esNumeroFm(exp.numero_expediente),
+            anexo_a: true, // desde el 03/12/2026 todos los expedientes firman el Anexo A
             fm_docs: fmDocs,
             // qué documentos se enviaron / esperamos de vuelta
             anexo_i_pedido: !!(doc.anexo_i_drive_link || doc.anexo_i_sent_at),
@@ -4248,13 +4248,12 @@ router.post('/anexos-upload/:expedienteId',
             const recibido = [];
             const camposSubidos = [];
 
-            // Anexo I firmado (en la vía FM, el ANEXO A: mismo hueco, otro nombre)
-            const esFm = require('../utils/fichas').esNumeroFm(numexpte);
+            // Anexo A firmado (antes Anexo I: mismo hueco, otro nombre; desde el 03/12/2026 en todos)
             if (anexoIFile) {
                 const buf = await toPdfBuffer(anexoIFile);
-                const r = await saveReplacing(`${numexpte} - ${esFm ? 'Anexo A' : 'Anexo I'}_fdo.pdf`, buf);
+                const r = await saveReplacing(`${numexpte} - Anexo A_fdo.pdf`, buf);
                 if (r?.link) {
-                    docUpdate.anexo_i_signed_link = r.link; camposSubidos.push('anexo_i_signed_link'); recibido.push(`${esFm ? 'Anexo A' : 'Anexo I'} firmado`);
+                    docUpdate.anexo_i_signed_link = r.link; camposSubidos.push('anexo_i_signed_link'); recibido.push(`Anexo A firmado`);
                     if (firmaOrigen) docUpdate.anexo_i_firma_origen = firmaOrigen;
                 }
             }
@@ -4494,7 +4493,7 @@ router.get('/anexos-upload/:expedienteId/descargar/:doc', async (req, res) => {
         const { getFileContent } = require('../services/driveService');
         const buf = await getFileContent(fileId);
         if (!buf || !buf.length) return res.status(404).json({ error: 'No se pudo obtener el documento' });
-        const anexoI = require('../utils/fichas').esNumeroFm(exp.numero_expediente) ? 'Anexo A' : 'Anexo I';
+        const anexoI = 'Anexo A';
         const fname = doc === 'anexo_i' ? `${exp.numero_expediente} - ${anexoI}.pdf` : `${exp.numero_expediente} - Anexo Cesion.pdf`;
         res.setHeader('Content-Type', 'application/pdf');
         res.setHeader('Content-Disposition', `attachment; filename="${fname}"`);

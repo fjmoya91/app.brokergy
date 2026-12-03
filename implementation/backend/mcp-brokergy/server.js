@@ -1557,7 +1557,7 @@ function createMcpServer() {
             numero: z.string().describe('Número del expediente, ej: 26RES060_118'),
             destinatario: z.enum(['CLIENTE', 'INSTALADOR']).describe('A quién se envía. El número lo resuelve el backend desde la BD.'),
             mensaje: z.string().describe('Texto del WhatsApp a enviar (ya redactado, con los enlaces de subida si aplica). Se admite *negrita* estilo WhatsApp.'),
-            solicitado: z.array(z.string()).optional().describe('Lista corta de lo que se pide (ej: ["Factura de la obra","Anexo I firmado"]). Se guarda en el historial para trazabilidad.'),
+            solicitado: z.array(z.string()).optional().describe('Lista corta de lo que se pide (ej: ["Factura de la obra","Anexo A firmado"]). Se guarda en el historial para trazabilidad.'),
             modo: z.enum(['borrador', 'enviar']).optional().describe('"borrador" (por defecto) = NO envía, solo previsualiza destinatario + mensaje. "enviar" = manda el WhatsApp de verdad. Usa "enviar" solo tras el visto bueno del usuario.')
         },
         async ({ numero, destinatario, mensaje, solicitado = [], modo = 'borrador' }) => {

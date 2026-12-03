@@ -3,11 +3,11 @@ import axios from 'axios';
 import confetti from 'canvas-confetti';
 import { useModal } from '../../../context/ModalContext';
 import { postEmail } from '../../../utils/emailFallback';
-// El Anexo I sale del IMPRESO OFICIAL del Ministerio (formato formulario). El
-// Convenio de Cesión sigue siendo maqueta propia: no hay impreso oficial de él.
+// El Anexo A («hasta ahora llamado Anexo I») sale del IMPRESO OFICIAL del
+// Ministerio (formato formulario), para todos desde el 03/12/2026. El Convenio
+// de Cesión sigue siendo maqueta propia: no hay impreso oficial de él.
 import { anexoIFormulario } from '../logic/anexoIFormulario';
-// Vía FM: el «Anexo I» es el ANEXO A (maqueta HTML, no hay impreso oficial).
-import { fuenteAnexoIoA, nombreAnexoIoA, usaAnexoA } from '../logic/documentosFm';
+import { fuenteAnexoIoA, nombreAnexoIoA } from '../logic/documentosFm';
 import { buildAnexoCesionHtml, getDualMessage, getClientCaeRate, buildInstalacionAddress, esCesionPrevia, tieneCuentaBancaria } from '../utils/docGenerators';
 import { clienteContacts, instaladorContacts, defaultContactIds, priorizarPorRol, phoneValid } from '../utils/docContacts';
 import { ContactoPickRow, NotaVariosDestinatarios } from './ContactoPickRow';
@@ -27,7 +27,7 @@ import { mensajeRequerimiento, importesRequerimiento, tituloRequerimiento, eur, 
 import { cifrasConvenioFm, lineaMensajeConvenioFm } from '../logic/convenioFm';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Envío unificado de los anexos del cliente (Anexo I + Anexo de Cesión de Ahorros).
+// Envío unificado de los anexos del cliente (Anexo A + Anexo de Cesión de Ahorros).
 // Homogéneo con el popup de envío de la Memoria RITE / CIFO:
 //   1. Elegir qué documentos se envían (uno o ambos).
 //   2. Elegir destinatario: CLIENTE FINAL o INSTALADOR (con sus contactos).
@@ -40,7 +40,7 @@ import { cifrasConvenioFm, lineaMensajeConvenioFm } from '../logic/convenioFm';
 // ─────────────────────────────────────────────────────────────────────────────
 
 const DOC_DEFS = {
-    anexo1: { key: 'anexo1', label: 'Anexo I', sublabel: 'Declaración Responsable', file: '_Anexo_I.pdf' },
+    anexo1: { key: 'anexo1', label: 'Anexo A', sublabel: 'Declaración Responsable', file: '_Anexo_A.pdf' },
     cesion: { key: 'cesion', label: 'Anexo de Cesión', sublabel: 'Convenio de Cesión CAE', file: '_Anexo_Cesion.pdf' },
 };
 
@@ -125,9 +125,8 @@ export function EnviarAnexosModal({ isOpen, onClose, onExit, expediente, results
     const inst     = expediente?.instalacion || {};
     const pres     = expediente?.prescriptores || {};
     const numexpte = expediente?.numero_expediente || '';
-    const anexoA = usaAnexoA(expediente);
     const nombreAnexo = nombreAnexoIoA(expediente);
-    const defDe = (k) => (k === 'anexo1' && anexoA ? { ...DOC_DEFS.anexo1, label: nombreAnexo } : DOC_DEFS[k]);
+    const defDe = (k) => DOC_DEFS[k];
 
     const opInputs   = op?.datos_calculo?.inputs || {};
     const { rate: rateMwh, explicit: rateExplicit } = getClientCaeRate(expediente);
@@ -304,7 +303,7 @@ export function EnviarAnexosModal({ isOpen, onClose, onExit, expediente, results
             if (both) return getDualMessage(saludo, benefStr, numexpte) + footerCliente;
             if (docKeys[0] === 'anexo1') {
                 return `Hola ${saludo}:\n\n`
-                    + `Te adjunto el *Anexo I (Declaración Responsable)* de tu expediente *${numexpte}*, necesario para tramitar la ayuda.\n\n`
+                    + `Te adjunto el *Anexo A (Declaración Responsable)* de tu expediente *${numexpte}*, necesario para tramitar la ayuda.\n\n`
                     + `*Firma del documento:*\n`
                     + `1. *Firma electrónica* (recomendado si dispones de certificado digital).\n`
                     + `2. *Firma manuscrita*, acompañada del nombre completo, apellidos y DNI escritos a mano, más fotografías del DNI por ambas caras.\n\n`
@@ -321,8 +320,8 @@ export function EnviarAnexosModal({ isOpen, onClose, onExit, expediente, results
         }
         // Instalador
         const docsLabel = both
-            ? 'el *Anexo I (Declaración Responsable)* y el *Anexo de Cesión de Ahorros*'
-            : (docKeys[0] === 'anexo1' ? 'el *Anexo I (Declaración Responsable)*' : 'el *Anexo de Cesión de Ahorros*');
+            ? 'el *Anexo A (Declaración Responsable)* y el *Anexo de Cesión de Ahorros*'
+            : (docKeys[0] === 'anexo1' ? 'el *Anexo A (Declaración Responsable)*' : 'el *Anexo de Cesión de Ahorros*');
         return `¡Hola${saludo ? ` ${saludo}` : ''}!\n\n`
             + `Desde *Brokergy* os hacemos llegar ${docsLabel} del expediente *${numexpte}*${clienteNombre ? ` (cliente: *${clienteNombre}*)` : ''}.\n\n`
             + `Por favor, hacedlos llegar al titular para su firma o gestionad la recogida de firma según corresponda.\n\n`
@@ -330,11 +329,11 @@ export function EnviarAnexosModal({ isOpen, onClose, onExit, expediente, results
             + `Quedamos a vuestra disposición para cualquier duda.\n\nUn saludo,\n*Brokergy · Ingeniería energética.*`
             + footerInstalador;
     };
-    // Vía FM (26RES060FM_N): el «Anexo I» es el ANEXO A en todos los textos
+    // El «Anexo I» es ya el ANEXO A en todos los textos, desde el 03/12/2026
     // (también en los de `getDualMessage` y el requerimiento, que no lo saben).
     const buildDefaultMessage = (...args) => {
         const t = buildDefaultMessageBase(...args);
-        return anexoA ? t.replace(/\bAnexo I\b/g, 'Anexo A') : t;
+        return t.replace(/\bAnexo I\b/g, 'Anexo A');
     };
 
     // Texto de "observaciones" = incidencias marcadas + nota libre (una por línea).
@@ -569,7 +568,7 @@ export function EnviarAnexosModal({ isOpen, onClose, onExit, expediente, results
             const fuente = typeof ov === 'string' ? { html: ov }
                 : (ov && (ov.formulario || ov.html)) ? ov
                     : fuenteAnexoIoA(expediente, {}, () => anexoIFormulario(expediente, resultsDoc, {}));
-            return { key: 'anexo1', label: nombreAnexo, fileName: `${numexpte}${anexoA ? '_Anexo_A.pdf' : DOC_DEFS.anexo1.file}`, ...fuente };
+            return { key: 'anexo1', label: nombreAnexo, fileName: `${numexpte}${DOC_DEFS.anexo1.file}`, ...fuente };
         }
         const html = (overrides && overrides.cesion) ? overrides.cesion : buildAnexoCesionHtml(expediente, resultsDoc);
         return { key: 'cesion', label: 'Anexo de Cesión', fileName: `${numexpte}${DOC_DEFS.cesion.file}`, html };
@@ -1171,7 +1170,7 @@ export function EnviarAnexosModal({ isOpen, onClose, onExit, expediente, results
                 Se revisan AQUÍ, sin salir del envío. El visor es COMPARTIDO con el
                 del CIFO; cada documento sale de `docDefFor`, la misma función que
                 construye los adjuntos, así que lleva los overrides del popup del
-                Anexo I y, en un requerimiento, el importe nuevo. */}
+                Anexo A y, en un requerimiento, el importe nuevo. */}
             {verDoc && (
                 <VisorDocumentosEnvio
                     activo={verDoc}

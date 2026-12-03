@@ -1967,7 +1967,7 @@ function buildAnexosFirmadosEmail({ numExp, partes, clienteData, cesionLink, ane
 
     const enlaces = [
         cesionLink ? emailButton(cesionLink, '📄 Anexo de Cesión firmado', BRAND.orange) : null,
-        anexoILink ? emailButton(anexoILink, '📄 Anexo I firmado', BRAND.orange) : null,
+        anexoILink ? emailButton(anexoILink, '📄 Anexo A firmado', BRAND.orange) : null,
     ].filter(Boolean);
     const enlacesHtml = enlaces.length
         ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-bottom:22px;">${enlaces.map(b => `<tr><td align="center" style="padding-bottom:10px;">${b}</td></tr>`).join('')}</table>`
@@ -2005,7 +2005,7 @@ function buildAnexosFirmadosEmail({ numExp, partes, clienteData, cesionLink, ane
                 : ''),
     });
 
-    const text = `Anexos firmados recibidos — ${numExp}\n\n${clienteDataText(clienteData)}Recibido: ${partes}\n${pendienteContrafirma ? `\nFALTA LA FIRMA DE BROKERGY en el Anexo de Cesión (el cliente firmó electrónicamente).${contrafirmaUrl ? `\nFirmar ahora: ${contrafirmaUrl}` : ''}\n` : ''}${cesionLink ? `\nAnexo de Cesión firmado: ${cesionLink}` : ''}${anexoILink ? `\nAnexo I firmado: ${anexoILink}` : ''}${portalLink ? `\n\n${portalLink}` : ''}`;
+    const text = `Anexos firmados recibidos — ${numExp}\n\n${clienteDataText(clienteData)}Recibido: ${partes}\n${pendienteContrafirma ? `\nFALTA LA FIRMA DE BROKERGY en el Anexo de Cesión (el cliente firmó electrónicamente).${contrafirmaUrl ? `\nFirmar ahora: ${contrafirmaUrl}` : ''}\n` : ''}${cesionLink ? `\nAnexo de Cesión firmado: ${cesionLink}` : ''}${anexoILink ? `\nAnexo A firmado: ${anexoILink}` : ''}${portalLink ? `\n\n${portalLink}` : ''}`;
     return { subject, html, text };
 }
 

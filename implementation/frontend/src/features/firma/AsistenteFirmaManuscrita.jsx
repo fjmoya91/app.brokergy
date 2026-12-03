@@ -163,7 +163,7 @@ export function AsistenteFirmaManuscrita({ expedienteId, info, apiUrl, onHecho, 
     // Vía FM (26RES060FM_N): el «Anexo I» es el ANEXO A, y detrás van los
     // documentos que genera la app (informado F/G, oferta de mantenimiento,
     // Anexo B). Esos los firma UNA persona, el titular: `firmantes: 1`.
-    const nombreAnexo = info?.anexo_a ? 'Anexo A' : 'Anexo I';
+    const nombreAnexo = 'Anexo A';
     const fmFirmar = info?.fm_firmar;
     const docsAnexos = useMemo(() => {
         const lista = [];

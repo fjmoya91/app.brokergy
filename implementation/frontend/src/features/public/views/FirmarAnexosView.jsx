@@ -49,7 +49,7 @@ function infoDemo() {
         anexo_i_disponible: !datos && !preparando, anexo_cesion_disponible: !datos && !preparando && !q.has('requerimiento'),
         anexo_i_firmado: false, anexo_cesion_firmado: false, dni_subido: false,
         cedentes: q.has('varios') ? [{ nombre: 'MARÍA GARCÍA LÓPEZ' }, { nombre: 'JUAN PÉREZ RUIZ' }] : [{ nombre: 'MARÍA GARCÍA LÓPEZ' }],
-        rechazos: q.has('rechazo') ? [{ doc: 'anexo_i', label: 'Anexo I', preparando: false, motivo: 'la fecha de la factura no era la buena' }] : [],
+        rechazos: q.has('rechazo') ? [{ doc: 'anexo_i', label: 'Anexo A', preparando: false, motivo: 'la fecha de la factura no era la buena' }] : [],
         requerimiento: q.has('requerimiento') ? { importe_anterior: 3400, importe_nuevo: 3100, fecha_limite: '2026-11-12' } : null,
     };
 }
@@ -398,7 +398,7 @@ export function FirmarAnexosView({ expedienteId }) {
     // Vía FM (26RES060FM_N): el «Anexo I» es el ANEXO A, y además firma los
     // documentos que genera la app (informado F/G, oferta de mantenimiento,
     // Anexo B): `fm_docs`, solo los que ya tienen borrador.
-    const nombreAnexo = info?.anexo_a ? 'Anexo A' : 'Anexo I';
+    const nombreAnexo = 'Anexo A';
     const fmDocs = Array.isArray(info?.fm_docs) ? info.fm_docs : [];
     const fmPend = fmDocs.filter(d => !d.firmado);
     // Fase 3 (firma): en cuanto los anexos se han ENVIADO al cliente (o generado en Drive).

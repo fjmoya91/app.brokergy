@@ -4,13 +4,12 @@
 // BOE-A-2026-23367, en vigor el 08/11/2026) y que hasta ahora solo se podían
 // SUBIR. Los genera la app con los datos del expediente:
 //
-//   · ANEXO A — la declaración de ayudas que SUSTITUYE al Anexo I en los
-//     26RES060FM_N / 26RES093FM_N (apartado Quinto de la Resolución). Texto y
-//     casillas LITERALES del BOE (págs. 150131-150132). No hay impreso rellenable
-//     del MITECO (comprobado el 07/11/2026: su catálogo solo publica el Anexo I),
-//     así que se maqueta. Viaja por el MISMO hueco que el Anexo I (`anexo_i_*`):
-//     se firma en el mismo enlace, se valida y va al lote igual. Un Anexo I ya
-//     firmado sigue valiendo (Fran, 07/11/2026): solo los documentos NUEVOS.
+//   · ANEXO A — la declaración de ayudas que SUSTITUYE al Anexo I. Hasta el
+//     03/12/2026 se maquetaba aquí (`buildAnexoAHtml`, solo vía FM) porque no
+//     había impreso del MITECO. Desde el 03/12/2026 hay IMPRESO OFICIAL del Anexo
+//     A y es el que sale para TODOS los expedientes, FM o no
+//     (logic/anexoIFormulario.js → plantilla ANEXO_A). La maqueta se conserva solo
+//     para el script de medición y documentos viejos; ya no se genera.
 //   · Declaración responsable del INSTALADOR con la tipología (punto 1).
 //   · Documento INFORMADO del punto 13 (zona D/E y CEE F o G).
 //   · Oferta del contrato de MANTENIMIENTO de 2 años, aceptada o desistida (punto 8).
@@ -31,7 +30,7 @@
 import { deriveAnexoI, buildInstalacionAddress, empresasActuacion, domicilioEmpresa } from '../utils/docGenerators.js';
 import { buildFontFaces, FUENTE_INTER } from './fuentesDoc.js';
 import { cedentesDe } from './cedentes.js';
-import { fichaOficialDeExpediente, esNumeroFm } from './viaFm.js';
+import { fichaOficialDeExpediente } from './viaFm.js';
 import { FIRMA_FM, PAGINAS_ANEXO_A } from './signBoxes.js';
 import { firmanteCifo } from './instaladorPendientes.js';
 import { formatMarcas, formatModelos } from './aerotermiaUnits.js';
@@ -45,8 +44,12 @@ const PUNTOS = '..............................';
 const val = (v, hueco = PUNTOS) => (String(v ?? '').trim() ? esc(v) : hueco);
 const cb = (v) => (v ? 'X' : '');
 
-/** ¿El Anexo I de este expediente es ya el ANEXO A? Solo en la vía FM. */
-export const usaAnexoA = (expediente) => esNumeroFm(expediente?.numero_expediente);
+/**
+ * ¿El Anexo I de este expediente es ya el ANEXO A? Desde el 03/12/2026, SIEMPRE
+ * (impreso oficial del Anexo A para todos). Se conserva la función por sus
+ * llamadas; `_expediente` ya no decide nada.
+ */
+export const usaAnexoA = (_expediente) => true;
 
 // ── Estilo común ────────────────────────────────────────────────────────────
 const CSS = `
@@ -234,18 +237,19 @@ export function buildAnexoAHtml(expediente, states = {}) {
 }
 
 /**
- * Lo que se manda a `/api/pdf/generate` y a `save-to-drive` para el «Anexo I» de
- * un expediente: en la vía FM, el Anexo A (HTML); fuera de ella, el impreso
- * oficial del Anexo I (`formulario`, como siempre). Una sola decisión para los
- * tres sitios que lo generan (popup de envío, popup del Anexo I y el de la Cesión).
+ * Lo que se manda a `/api/pdf/generate` y a `save-to-drive` para el «Anexo A» de
+ * un expediente: el IMPRESO OFICIAL del Anexo A (`formulario`) para todos, FM o
+ * no (03/12/2026). Una sola decisión para los tres sitios que lo generan (popup
+ * de envío, popup del Anexo y el de la Cesión).
  */
+// eslint-disable-next-line no-unused-vars
 export function fuenteAnexoIoA(expediente, states = {}, formularioAnexoI) {
-    if (usaAnexoA(expediente)) return { html: buildAnexoAHtml(expediente, states) };
     return { formulario: formularioAnexoI() };
 }
 
-/** Nombre del documento en pantalla y en Drive: «Anexo A» en la vía FM. */
-export const nombreAnexoIoA = (expediente) => (usaAnexoA(expediente) ? 'Anexo A' : 'Anexo I');
+/** Nombre del documento en pantalla y en Drive: «Anexo A» para todos. */
+// eslint-disable-next-line no-unused-vars
+export const nombreAnexoIoA = (_expediente) => 'Anexo A';
 
 // ── 2 · Declaración del INSTALADOR: tipología (punto 1) ─────────────────────
 const TIPOLOGIAS_DECL = [

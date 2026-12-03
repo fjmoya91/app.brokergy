@@ -754,7 +754,7 @@ export function ClienteFormModal({ isOpen, onClose, onSuccess, oportunidad, init
                                             value={form.dni} onChange={e => updateForm({ dni: e.target.value })} />
                                     </Field>
                                     {/* Representación: el representante legal de la sociedad o el
-                                        apoderado de un particular (apartado 3 del Anexo I). La copia
+                                        apoderado de un particular (apartado 3 del Anexo A). La copia
                                         del poder se sube después, desde la ficha. */}
                                     {(esEmpresa || isStaff) && (
                                         <RepresentacionCliente form={form} onChange={updateForm} esEmpresa={esEmpresa} />

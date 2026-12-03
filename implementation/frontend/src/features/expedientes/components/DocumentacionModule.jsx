@@ -1859,7 +1859,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
                     hist.push({
                         id: `${Date.now()}_refirma`,
                         tipo: 'requerimiento_doc',
-                        texto: `Requerimiento: reenviados para volver a firmar ${anulados.map(w => w === 'anexo_i' ? 'Anexo I' : 'Anexo de Cesión de Ahorros').join(' + ')}`
+                        texto: `Requerimiento: reenviados para volver a firmar ${anulados.map(w => w === 'anexo_i' ? 'Anexo A' : 'Anexo de Cesión de Ahorros').join(' + ')}`
                             + `${impReq.nuevo != null ? ` · ayuda ${eur(impReq.anterior) || 'sin dato'} → ${eur(impReq.nuevo)}` : ''}`
                             + ` · plazo ${meta.plazoDias || '—'} días. La firma anterior queda anulada.`,
                         fecha: now,
@@ -2408,7 +2408,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
     // solo tiene sentido sobre lo que YA está firmado: si el documento todavía no ha
     // vuelto, no hay ninguna firma que anular — basta con reenviarlo.
     const REFIRMABLES = {
-        anexo_i_signed_link:      { key: 'anexo1', label: 'Anexo I', firmante: 'cliente' },
+        anexo_i_signed_link:      { key: 'anexo1', label: 'Anexo A', firmante: 'cliente' },
         anexo_cesion_signed_link: { key: 'cesion', label: 'Anexo de Cesión de Ahorros', firmante: 'cliente' },
     };
     const esRefirmable = !!(rejectDoc && REFIRMABLES[rejectDoc.field] && local[rejectDoc.field]);
@@ -2447,7 +2447,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
             return `${nombre}:\n\n`
                 + `Le informamos de que, tras la revisión del expediente ${numExp}, hemos recibido un requerimiento del verificador. Lo hemos atendido revisando el expediente punto por punto y defendiendo la actuación con toda la documentación disponible. ${resultado}\n\n`
                 + (motivo ? `• ${motivo}\n\n` : '')
-                + `Para poder contestarlo dentro del plazo de ${reqPlazo} días, necesitaremos que nos devuelva firmados de nuevo el Anexo I y el Anexo de Cesión de Ahorros, ya actualizados. `
+                + `Para poder contestarlo dentro del plazo de ${reqPlazo} días, necesitaremos que nos devuelva firmados de nuevo el Anexo A y el Anexo de Cesión de Ahorros, ya actualizados. `
                 + `Se los remitimos a continuación; la versión anterior queda anulada.\n\n`
                 + `Atentamente,\nBROKERGY — Ingeniería Energética`;
         }
@@ -2709,7 +2709,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
         if (!file) return;
 
         const displayNames = {
-            anexo_i_signed_link: 'Anexo I',
+            anexo_i_signed_link: 'Anexo A',
             anexo_cesion_signed_link: 'Anexo Cesión ahorro',
             cert_cifo_signed_link: isReforma ? 'Certificado Reforma RES080' : 'Certificado CIFO',
             ficha_res060_signed_link: fichaLabel,
@@ -3462,7 +3462,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
                                 {/* ANEXO I */}
                                 <div className={`flex items-center justify-between gap-6 max-md:flex-col max-md:items-stretch max-md:gap-3 p-4 max-md:p-3 rounded-2xl transition-all group ${dragRow === 'anexo_i' ? 'ring-2 ring-brand/40 bg-brand/[0.05]' : 'bg-white/[0.01] hover:bg-white/[0.03]'}`} {...rowDragProps('anexo_i', f => handleSignedUpload('anexo_i_signed_link', f))}>
                                     <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-black text-white uppercase tracking-tight mb-0.5">Anexo I</p>
+                                        <p className="text-sm font-black text-white uppercase tracking-tight mb-0.5">Anexo A</p>
                                         <p className="text-white/30 text-[9px] font-bold uppercase tracking-widest leading-tight">Declaración Responsable Beneficiario</p>
                                         <RefirmaAviso field="anexo_i_signed_link" />
                                         {local.anexo_i_drive_link && user?.rol === 'ADMIN' && (
@@ -3473,7 +3473,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
                                         {/* 1. BORRADOR */}
                                         <div className="w-[100px]">
                                             <button 
-                                                onClick={() => handleGenerateClick('anexo1', 'Anexo I', () => setShowAnexoI(true))}
+                                                onClick={() => handleGenerateClick('anexo1', 'Anexo A', () => setShowAnexoI(true))}
                                                 className={`w-full py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all active:scale-95 ${
                                                     local.anexo_i_drive_link 
                                                     ? 'bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 hover:bg-emerald-500 hover:text-bkg-deep shadow-[0_0_15px_rgba(16,185,129,0.1)]' 
@@ -3509,7 +3509,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
                                             <SignedSlot
                                                 link={local.anexo_i_signed_link}
                                                 field="anexo_i_signed_link"
-                                                label="Anexo I Firmado"
+                                                label="Anexo A Firmado"
                                                 dragActive={dragRow === 'anexo_i'}
                                                 onUpload={(file) => handleSignedUpload('anexo_i_signed_link', file)}
                                             />
