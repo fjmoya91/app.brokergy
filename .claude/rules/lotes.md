@@ -75,7 +75,7 @@ paths:
 - `docs/conocimiento/lotes/el-equipo-de-verificacion-del-lote.md` — El EQUIPO de verificación del lote: quién verifica y cómo se le contacta (2026-11-12) · 4,2 KB
 - `docs/conocimiento/lotes/el-paquete-de-cada-actuacion-renombrar-a-e-n-y-zipear.md` — El PAQUETE de cada actuación — renombrar a E{n} y zipear (2026-09-08) · 15,5 KB
 - `docs/conocimiento/lotes/el-registro-miteco-y-los-requerimientos-del-gestor.md` — El Nº de REGISTRO del MITECO en el lote, y los requerimientos del Gestor (2026-10-27) · 6,0 KB
-- `docs/conocimiento/lotes/el-total-que-nos-ingresa-el-so-y-el-cobro.md` — El TOTAL que nos ingresa el S.O., y marcarlo COBRADO (2026-10-15) · 4,1 KB
+- `docs/conocimiento/lotes/el-total-que-nos-ingresa-el-so-y-el-cobro.md` — El TOTAL que nos ingresa el S.O., y marcarlo COBRADO (2026-10-15) · 6,1 KB
 - `docs/conocimiento/lotes/el-zip-que-se-sube-a-becae-es-el-mismo-paquete-del-miteco.md` — El ZIP que se sube a beCAE es el MISMO paquete del MITECO (2026-09-09) · 14,3 KB
 - `docs/conocimiento/lotes/la-api-de-marwen-v1-6.md` — La API de Marwen v1.6.0: el lote habla solo con beCAE (2026-11-11) · 21,3 KB
 - `docs/conocimiento/lotes/la-ficha-del-lote-en-crema.md` — La ficha del lote, en crema: qué toca, dónde está y cómo se ve (2026-11-12) · 6,5 KB
@@ -175,6 +175,9 @@ llegar.**
   - **REGLA — y al revés: pasar el lote a «PTE. PAGO BROKERGY A CLIENTE» (o a FINALIZADO) con la factura
 emitida SIN cobrar pide la fecha del ingreso en ese momento**
   - **REGLA — regenerar o reenviar una factura COBRADA no la devuelve a EMITIDA.**
+  - **REGLA — el vencimiento se enseña solo con la factura EMITIDA**
+  - **REGLA — a 7 días o menos (`DIAS_AVISO_VENCIMIENTO_SO`), y vencida, en ÁMBAR; nunca en rojo.**
+  - **REGLA — solo lo ve el ADMIN**
 - `docs/conocimiento/lotes/el-zip-que-se-sube-a-becae-es-el-mismo-paquete-del-miteco.md`
   - **REGLA — el contenido NO depende de la ficha.**
   - **REGLA — la FICHA TÉCNICA va dos veces, y tienen que ser LA MISMA.**

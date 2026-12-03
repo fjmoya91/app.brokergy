@@ -171,3 +171,37 @@ export function totalCobroSo(lote, eco = computeLoteEco(lote)) {
     const iva = Math.round(base * IVA_FACTURA_SO * 100) / 100;
     return { fuente: usaVerif ? 'verificado' : 'estimado', numero: null, base, iva, total: base + iva, kwh, precioMwh: eco.ofertaLote };
 }
+
+// Avisa en ámbar cuando faltan estos días o menos para que venza.
+export const DIAS_AVISO_VENCIMIENTO_SO = 7;
+
+/**
+ * Cuándo nos tiene que pagar el S.O.: el VENCIMIENTO de la factura emitida
+ * (`facturas_so.vencimiento`, dd/mm/aaaa, el que se imprime en la factura).
+ * Solo con la factura EMITIDA (con número y fuera de BORRADOR): un borrador no
+ * se le ha pedido a nadie. Cobrada, se dice cuándo se cobró en vez de cuánto
+ * falta. `tono`: 'ok' (cobrada) · 'vencida' · 'pronto' (≤ 7 días) · 'normal'.
+ */
+export function vencimientoFacturaSo(lote, hoy = new Date()) {
+    const f = lote?.factura_so;
+    if (!f?.numero || !f.estado || f.estado === 'BORRADOR') return null;
+    if (f.estado === 'PAGADA') {
+        return { cobrada: true, fecha: f.vencimiento || null, fechaCobro: f.fecha_cobro || null, tono: 'ok',
+            texto: f.fecha_cobro ? `Cobrada el ${f.fecha_cobro}` : 'Cobrada' };
+    }
+    const m = String(f.vencimiento || '').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+    if (!m) return null;
+    const vence = Date.UTC(+m[3], +m[2] - 1, +m[1]);
+    const hoyUtc = Date.UTC(hoy.getFullYear(), hoy.getMonth(), hoy.getDate());
+    const dias = Math.round((vence - hoyUtc) / 86400000);
+    const cuando = dias > 1 ? `en ${dias} días`
+        : dias === 1 ? 'mañana'
+        : dias === 0 ? 'hoy'
+        : dias === -1 ? 'ayer'
+        : `hace ${-dias} días`;
+    return {
+        cobrada: false, fecha: f.vencimiento, dias, vencida: dias < 0, cuando,
+        tono: dias < 0 ? 'vencida' : dias <= DIAS_AVISO_VENCIMIENTO_SO ? 'pronto' : 'normal',
+        texto: dias < 0 ? `Vencida el ${f.vencimiento} · ${cuando}` : `Vence el ${f.vencimiento} · ${cuando}`,
+    };
+}

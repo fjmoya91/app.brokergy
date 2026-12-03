@@ -54,3 +54,29 @@ de Facturación avisa en ámbar por cada lote en ese estado con su factura sin c
 **REGLA — regenerar o reenviar una factura COBRADA no la devuelve a EMITIDA.**
 `upsertFacturaSo` conserva `PAGADA`: perder el cobro es volver a reclamarle al S.O. lo que
 ya pagó.
+
+### Cuándo nos tiene que pagar: el VENCIMIENTO a la vista (2026-12-03)
+
+Fran: «cuando emito la factura del sujeto obligado, quiero saber la fecha de vencimiento para saber
+cuándo me tienen que pagar», en la lista de lotes y dentro del lote. El dato ya existía
+(`facturas_so.vencimiento`, dd/mm/aaaa, el que se imprime en la factura; por defecto, fecha + 30 días
+en el popup de la factura), pero solo se veía abriendo la factura.
+
+Un único cálculo, `vencimientoFacturaSo(lote)` en
+[loteEco.js](implementation/frontend/src/features/lotes/logic/loteEco.js), y tres sitios:
+
+| Dónde | Qué se ve |
+|---|---|
+| Tarjeta del lote en la lista ([LotesView.jsx](implementation/frontend/src/features/lotes/views/LotesView.jsx)) | Franja «Vencimiento factura S.O. · 05/12/2026 · en 2 días» encima de «N / 5 expedientes»; cobrada, «✓ Cobrada el …» en verde |
+| Cabecera de la ficha del lote ([LoteDetailModal.jsx](implementation/frontend/src/features/lotes/components/LoteDetailModal.jsx)) | Chip «Factura S.O. vence 05/12/2026 · en 2 días», en las tres pestañas, mientras no esté cobrada |
+| Tarjeta «Total a cobrar del S.O.» y fila de la factura en la fase 6 ([LoteProcesoFases.jsx](implementation/frontend/src/features/lotes/components/LoteProcesoFases.jsx)) | «Vence el …» y cuánto falta; cobrada, «Vencía el …» |
+
+**REGLA — el vencimiento se enseña solo con la factura EMITIDA** (con número y fuera de BORRADOR): un
+borrador no se le ha pedido a nadie. Cobrada (`PAGADA`) se dice cuándo se cobró, no cuánto falta.
+
+**REGLA — a 7 días o menos (`DIAS_AVISO_VENCIMIENTO_SO`), y vencida, en ÁMBAR; nunca en rojo.** El resto,
+en gris. Los días se cuentan en fechas de calendario (UTC), no en horas, para que «hoy», «mañana» y
+«ayer» no bailen con la hora del día.
+
+**REGLA — solo lo ve el ADMIN**, sin código aparte: `factura_so` solo le llega al ADMIN
+(`scrubLoteForUser` la quita a los demás en `routes/lotes.js`), así que sin ella no hay franja ni chip.

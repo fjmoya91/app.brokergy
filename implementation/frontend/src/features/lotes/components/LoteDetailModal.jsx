@@ -6,7 +6,7 @@ import { useAuth } from '../../../context/AuthContext';
 import { getRoleFlags } from '../../../utils/roleFlags';
 import { LOTE_ESTADOS } from '../loteConstants';
 import { computeExpedienteFinancials } from '../../expedientes/logic/expedienteFinancials';
-import { computeLoteEco, totalCobroSo, IVA_FACTURA_SO } from '../logic/loteEco';
+import { computeLoteEco, totalCobroSo, IVA_FACTURA_SO, vencimientoFacturaSo } from '../logic/loteEco';
 import { estimar, tarifaPara, comparar } from '../logic/tarifasVerificacion';
 import { getFicha } from '../../expedientes/logic/expedienteTaxonomia';
 import { analizarProceso } from '../logic/loteProceso';
@@ -566,6 +566,18 @@ export function LoteDetailModal({ loteId, soList: soListProp, verList: verListPr
                 <span className="fx-pildora">{nExp}{nExp <= MAX_EXPEDIENTES_LOTE ? ` de ${MAX_EXPEDIENTES_LOTE}` : ''} expedientes</span>
                 {lote.expediente_verificador && <span className="fx-pildora" title="Nº de expediente del verificador">{lote.expediente_verificador}</span>}
                 {lote.registro_miteco && <span className="fx-pildora" title="Nº de registro de la solicitud de emisión en el MITECO">{lote.registro_miteco}</span>}
+                {/* Cuándo nos tiene que pagar el S.O.: a la vista en todas las pestañas. */}
+                {(() => {
+                    const vto = vencimientoFacturaSo(lote);
+                    if (!vto || vto.cobrada) return null;
+                    return (
+                        <span className={`fx-chip ${vto.tono === 'normal' ? 'fx-chip-gris' : 'fx-chip-vence'}`}
+                            style={{ height: 28 }}
+                            title={`Vencimiento de la factura ${lote.factura_so.numero} al S.O. · ${vto.cuando}`}>
+                            {vto.vencida ? 'Factura S.O. vencida' : 'Factura S.O. vence'} {vto.fecha} · {vto.cuando}
+                        </span>
+                    );
+                })()}
             </div>
 
             <div className="lt-estado">
@@ -694,6 +706,8 @@ export function LoteDetailModal({ loteId, soList: soListProp, verList: verListPr
             {canSeeMargin && cobroSo && (() => {
                 const f = lote.factura_so;
                 const pagada = f?.estado === 'PAGADA';
+                // Cuándo nos tiene que hacer el ingreso: el vencimiento de la factura.
+                const vto = vencimientoFacturaSo(lote);
                 return (
                     <section className="fx-card fx-pad">
                         <div className="lt-cobro">
@@ -706,6 +720,17 @@ export function LoteDetailModal({ loteId, soList: soListProp, verList: verListPr
                                         ? <>factura <b>{cobroSo.numero}</b>{cobroSo.kwh != null && cobroSo.precioMwh != null && ` · ${kwh(cobroSo.kwh)} × ${num2(cobroSo.precioMwh)} €/MWh`}</>
                                         : <>{cobroSo.fuente === 'verificado' ? 'sobre el ahorro verificado' : <span className="lt-ambar-txt">estimado: falta el ahorro verificado</span>} · sin factura todavía</>}
                                 </p>
+                                {vto && !vto.cobrada && (
+                                    <p className="lt-nota" style={{ marginTop: 8 }}>
+                                        <span className={`fx-chip ${vto.tono === 'normal' ? 'fx-chip-gris' : 'fx-chip-vence'}`}>
+                                            {vto.vencida ? 'Vencida' : 'Vence'} el {vto.fecha}
+                                        </span>{' '}
+                                        <b className={vto.tono === 'normal' ? '' : 'lt-ambar-txt'}>{vto.cuando}</b>
+                                    </p>
+                                )}
+                                {vto?.cobrada && vto.fecha && (
+                                    <p className="lt-nota" style={{ marginTop: 6 }}>Vencía el {vto.fecha}</p>
+                                )}
                             </div>
                             <div className="lt-cobro-acc">
                                 {pagada ? (

@@ -11,7 +11,7 @@ import { BotonCarpetaLocal } from '../components/BotonCarpetaLocal';
 import { SujetoObligadoPanel } from '../components/SujetoObligadoPanel';
 import { loteEstadoBadge } from '../loteConstants';
 import { useVistaGuardada, useGuardarVista } from '../../../utils/memoriaVista';
-import { computeLoteEco } from '../logic/loteEco';
+import { computeLoteEco, vencimientoFacturaSo } from '../logic/loteEco';
 import { puntoPagoClientes } from '../logic/pagoClientesLote';
 
 const presName = (p) => p ? (p.acronimo || p.razon_social || '—') : null;
@@ -208,7 +208,7 @@ export function LotesView({ onNavigate }) {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                    {visibles.map(l => { const eco = computeLoteEco(l); const pago = puntoPagoClientes(l); return (
+                    {visibles.map(l => { const eco = computeLoteEco(l); const pago = puntoPagoClientes(l); const vto = vencimientoFacturaSo(l); return (
                         // Div y no button: dentro va el botón de carpeta local, y un
                         // <button> anidado en otro <button> es HTML inválido.
                         <div key={l.id} role="button" tabIndex={0}
@@ -293,6 +293,23 @@ export function LotesView({ onNavigate }) {
                                     </div>
                                 )}
                             </div>
+                            {/* Cuándo nos tiene que pagar el S.O.: el vencimiento de SU factura
+                                (solo emitida; `factura_so` solo le llega al ADMIN). */}
+                            {vto && (
+                                <div title={`Factura ${l.factura_so.numero}${vto.cobrada ? '' : ` · vencimiento ${vto.fecha}`}`}
+                                    className={`mt-2 flex items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 border text-[11px] ${
+                                        vto.tono === 'ok' ? 'border-emerald-400/20 bg-emerald-500/[0.06] text-emerald-300'
+                                        : vto.tono === 'vencida' ? 'border-amber-400/40 bg-amber-500/[0.12] text-amber-300'
+                                        : vto.tono === 'pronto' ? 'border-amber-400/25 bg-amber-500/[0.06] text-amber-200'
+                                        : 'border-white/10 bg-bkg-base/40 text-white/70'}`}>
+                                    <span className="text-[8px] uppercase tracking-widest font-black opacity-60 shrink-0">
+                                        {vto.cobrada ? 'Factura S.O.' : vto.vencida ? 'Factura S.O. vencida' : 'Vencimiento factura S.O.'}
+                                    </span>
+                                    <span className="font-black truncate">
+                                        {vto.cobrada ? `✓ ${vto.texto}` : <>{vto.fecha} <span className="font-bold opacity-75">· {vto.cuando}</span></>}
+                                    </span>
+                                </div>
+                            )}
                             <div className="mt-3 pt-3 border-t border-white/5 flex items-center justify-between">
                                 <span className={`text-[11px] font-black ${l.num_expedientes > 5 ? 'text-amber-400' : 'text-white/60'}`}>
                                     {l.num_expedientes} / 5 expedientes
