@@ -65,7 +65,8 @@ REGLAS:
 - NO inventes ni completes nada que no se lea con claridad: es preferible null a una fecha adivinada. Una fecha equivocada aquí desplaza plazos y facturación de todo el expediente.
 - La fecha va SIEMPRE como texto dd/mm/aaaa, nunca como número ni en otro formato.
 - NO confundas la fecha de registro con: la fecha de emisión o de firma del certificado, la fecha de la visita del técnico, la fecha de validez o caducidad, ni la fecha de descarga o impresión del documento.
-- Si el documento muestra varias fechas, la que se pide es la asociada al NÚMERO DE REGISTRO.`;
+- Si el documento muestra varias fechas, la que se pide es la asociada al NÚMERO DE REGISTRO.
+- En el "DOCUMENTO DE REGISTRO" de la Comunitat Valenciana (IVACE, código tipo "E2026VF120725") la fecha de inscripción va ESCRITA en la línea de la firma: "Valencia, a miércoles, 2 de diciembre de 2026." Ésa es la fecha_registro (02/12/2026) y la frase es esa línea entera. NO uses "Documento generado a fecha …": es la fecha en que se descargó el documento.`;
 
 const SCHEMA = {
     type: 'OBJECT',
@@ -164,6 +165,16 @@ function fechaDesdeFrase(frase) {
     for (const re of patrones) {
         const m = s.match(re);
         if (m) return aISO(m[1]);
+    }
+    // La Comunitat Valenciana (IVACE) la escribe EN LETRA en la línea de la firma:
+    // «Valencia, a miércoles, 2 de diciembre de 2026.» (26RES060_291, 02/12/2026). Solo
+    // con ese «a <día>,» delante: una fecha en letra suelta puede ser cualquier otra.
+    const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+        'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const enLetra = s.match(/\ba\s+(?:lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s*,?\s*(\d{1,2})\s+de\s+([a-zñ]+)\s+de\s+(\d{4})/i);
+    if (enLetra) {
+        const mes = MESES.indexOf(enLetra[2].toLowerCase().replace('setiembre', 'septiembre')) + 1;
+        if (mes) return aISO(`${enLetra[1]}/${mes}/${enLetra[3]}`);
     }
     return null;
 }

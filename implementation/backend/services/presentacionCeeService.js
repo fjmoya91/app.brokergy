@@ -751,6 +751,20 @@ async function subirDevueltoInterno(origen, id, fase, { tipo, buffer, mimetype, 
     const fz = normFase(fase);
     const row = await cargarFila(origen, id);
     const texto = String(quien || 'BROKERGY').slice(0, 60);
+    // `cee_registrado`: el CEE que DEVUELVE el registro con su código (IVACE: logos
+    // arriba y «Código E2026VF…») es, en la Comunitat Valenciana, el que se da por
+    // bueno: va a la casilla PDF FIRMADO (`_fdo.pdf`) y el del técnico, a OLD.
+    // Solo desde dentro de la casa: el enlace público del certificador no lo ofrece.
+    if (tipo === 'cee_registrado') {
+        if (origen !== 'expediente') throw err(400, 'El CEE registrado solo se guarda así en un expediente.');
+        if (!/\.pdf$/i.test(nombreOriginal || '') && mimetype !== 'application/pdf') {
+            throw err(400, 'El CEE registrado tiene que ser un PDF.');
+        }
+        const { subirCae } = require('./cee/subidaCeePublica');
+        const r = await subirCae({ expedienteId: row.id, fase: fz, slot: 'pdf', buffer, mimetype: 'application/pdf', quien: { texto, usuario: texto.toUpperCase() } });
+        await anotar(origen, row.id, `📄 ${texto} ha puesto el CEE ${fz} con el código del registro como PDF FIRMADO.`, texto.toUpperCase());
+        return r;
+    }
     return devolver(
         { origen, row, fz, encargo: encargoDe(row, fz), quien: { texto, usuario: texto.toUpperCase() }, avisar },
         { tipo, buffer, mimetype, nombreOriginal },

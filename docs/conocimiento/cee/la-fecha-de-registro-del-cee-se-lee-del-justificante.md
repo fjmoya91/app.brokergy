@@ -18,6 +18,14 @@ La fecha está IMPRESA en la primera página del justificante:
 
 > «Este es el número de registro 3014080/2025 solicitado el 19/07/2025 a las 09:35:54»
 
+**La Comunitat Valenciana la escribe EN LETRA** (2026-12-02, 26RES060_291): el «Documento de
+registro» del IVACE no tiene esa frase; la fecha de inscripción va en la línea de la firma,
+«Valencia, a miércoles, 2 de diciembre de 2026.», y abajo pone «Documento generado a fecha
+02/12/2026 22:08:40», que es la de la DESCARGA. El lector cayó a «hoy» (coincidía por suerte).
+Ahora el prompt lo dice y `fechaDesdeFrase` lee la fecha en letra **solo con «a &lt;día de la
+semana&gt;,» delante** (una fecha en letra suelta puede ser una visita); la de descarga sigue
+sin valer. Probado con el real: sella 02/12/2026 con origen `justificante`.
+
 | Qué | Dónde |
 |---|---|
 | Lectura (prompt + esquema + recorte a la 1ª página) | [registroCeeOcrService.js](implementation/backend/services/registroCeeOcrService.js) |

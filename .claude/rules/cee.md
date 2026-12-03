@@ -64,6 +64,8 @@ paths:
 
 255. **Donde la comunidad lo pide, el PROPIETARIO firma con el dedo en el móvil los papeles para REGISTRAR el CEE, con su DNI, que es OBLIGATORIO** (2026-12-01, Fran, 26RES060_291). Comunitat Valenciana (IVACE): delegación + acta de visita; Andalucía (Junta): Anexo II; Castilla-La Mancha (JCCM, desde el 02/12/2026): Anexo V, modelo de representación a favor del certificador, que `presentar_cee.js preparar` adjunta (DOC_5) solo si está firmado y autoriza al NIF que va en el 02 (`registro_ccaa.tecnico_autorizado`); las demás, nada. La comunidad sale de la dirección de la INSTALACIÓN (regla 149). Los PDF son los impresos oficiales rellenos en el servidor con el expediente y la fecha de hoy (el acta, con la visita del CEE inicial y la firma del técnico ya impresa). Se firman en `/firmar-registro-cee/:id` con el MISMO `AsistenteFirmaManuscrita` del Convenio (prop `config`) y van a «1. CEE / CEE INICIAL» como `{nº} - … _fdo.pdf` con el DNI detrás; el DNI nuevo, además, a «6. ANEXOS CAE» (`dni_link`). El enlace va al CLIENTE por WhatsApp (su contacto de notificaciones) y por email si lo tiene; al instalador (contactos comerciales) solo si el cliente no tiene teléfono (03/12/2026); sale solo al ACEPTAR con `REGISTRO_CCAA_ENVIO_AUTO=true` y una vez (`registro_ccaa.enviado_at`), y a mano con «Firmas registro CEE» del módulo CEE (staff, `SendActionOverlay`). `documentacion.registro_ccaa` va en la BLACKLIST de `normalizeData` y en `CLAVES_PROTEGIDAS`. Una comunidad nueva es una entrada en `COMUNIDADES` + su plantilla + su recuadro en `CAJAS_REGISTRO_CCAA`. Fuente única: [utils/registroCeeCcaa.js](implementation/backend/utils/registroCeeCcaa.js) y [services/registroCeeCcaa.js](implementation/backend/services/registroCeeCcaa.js). Tras tocarlo: `auditar_rutas_sin_guardian.js`, el build y una firma con el móvil emulado con el POST bloqueado (local escribe en PRODUCCIÓN). Ver "Los PAPELES del PROPIETARIO que pide cada comunidad".
 
+264. **En la COMUNITAT VALENCIANA el CEE que se da por bueno es el que DEVUELVE el IVACE, y va a la casilla PDF FIRMADO** (2026-12-03, Fran, 26RES060_291: «el que lleva los logos del IVACE arriba»). Es el informe `Certificado.aspx` del portal (cabecera Generalitat / IVACE y «Código E2026VF…»). Entra con `presentacionCeeService.subirDevueltoInterno(…, { tipo: 'cee_registrado' })` —solo desde dentro de la casa y solo en un expediente—, que lo sube por `subirCae` con `slot: 'pdf'`: queda como `{nº} – CEE {FASE}_fdo.pdf`, el `_fdo` del técnico va a OLD y la casilla vuelve a ámbar. Sin copia aparte «CON CÓDIGO DE REGISTRO» en la carpeta (viaja entera al cliente). Y los papeles del PROPIETARIO de la regla 255 (delegación, acta, Anexo II, representación) **no son nunca** esa casilla aunque acaben en `_fdo.pdf`: `matchSlot` de [ceeUploadService.js](implementation/backend/services/ceeUploadService.js) los excluye (en 26RES060_291 la casilla apuntaba al ACTA DE VISITA). Ver "PRESENTAR el CEE en la COMUNITAT VALENCIANA".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
@@ -74,7 +76,7 @@ paths:
 - `docs/conocimiento/cee/el-aviso-de-cee-inicial-presentado-pide-solo-lo-que-falta.md` — El aviso de «CEE inicial presentado» pide SOLO lo que falta, y sale solo cuando presenta la casa (2026-10-25) · 5,8 KB
 - `docs/conocimiento/cee/el-certificador-por-defecto-es-fran.md` — El certificador POR DEFECTO de todo CEE es Fran, y el AGENTE IA trabaja sin figurar en la barra (2026-10-26) · 3,7 KB
 - `docs/conocimiento/cee/el-modulo-cee-del-expediente-en-el-movil-asignar-tecnico.md` — El módulo CEE del expediente, en el MÓVIL — asignar técnico (2026-08-21) · 7,3 KB
-- `docs/conocimiento/cee/la-fecha-de-registro-del-cee-se-lee-del-justificante.md` — La FECHA DE REGISTRO del CEE se LEE del justificante (2026-09-07) · 4,2 KB
+- `docs/conocimiento/cee/la-fecha-de-registro-del-cee-se-lee-del-justificante.md` — La FECHA DE REGISTRO del CEE se LEE del justificante (2026-09-07) · 4,8 KB
 - `docs/conocimiento/cee/la-guia-de-la-deduccion-del-irpf-para-el-cliente.md` — La GUÍA de la deducción del IRPF para el cliente (2026-10-01) · 15,0 KB
 - `docs/conocimiento/cee/la-pagina-del-encargo-del-tecnico.md` — La PÁGINA DEL ENCARGO del técnico (2026-09-30) · 4,9 KB
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/00-presentar-el-cee-en-el-registro-el-borrador.md` — PRESENTAR el CEE en el Registro — el borrador (2026-09-15) · 11,1 KB
@@ -85,6 +87,7 @@ paths:
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/la-calificacion-de-emisiones-no-se-guardaba.md` — La calificación de EMISIONES no se guardaba · 1,6 KB
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/los-dos-pasos-del-certificador-presentar-cee-id-token-phase.md` — Los DOS PASOS del certificador — `/presentar-cee/:id?token=&phase=` · 3,5 KB
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/los-papeles-del-propietario-que-pide-cada-comunidad.md` — Los PAPELES del PROPIETARIO que pide cada comunidad para registrar el CEE (2026-12-01) · 10,8 KB
+- `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/presentar-en-valencia-skill-presentar-cee-valencia.md` — PRESENTAR el CEE en la COMUNITAT VALENCIANA — skill `presentar-cee-valencia` (2026-12-01) · 8,6 KB
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/presentarlo-sin-tocar-el-pc-skill-presentar-cee.md` — PRESENTARLO sin tocar el PC — skill `presentar-cee` (2026-10-15) · 21,9 KB
 - `docs/conocimiento/cee/revisar-el-cee-que-entrega-el-certificador/00-revisar-el-cee-que-entrega-el-certificador.md` — REVISAR el CEE que entrega el certificador (2026-09-21) · 2,4 KB
 - `docs/conocimiento/cee/revisar-el-cee-que-entrega-el-certificador/con-el-cex-delante-y-la-medida-de-mejora.md` — Con el `.cex` delante, y la MEDIDA DE MEJORA (2026-09-29) · 6,8 KB
@@ -225,6 +228,19 @@ fuera su saludo, y el texto en tercera persona.**
   - **REGLA — lo que ya se tiene no se vuelve a pedir.**
   - **REGLA — en CLM el Anexo V se adjunta al presentar SOLO si está firmado, y solo si autoriza a quien va en
 el 02.**
+- `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/presentar-en-valencia-skill-presentar-cee-valencia.md`
+  - **REGLA — en Valencia el técnico solo presenta con la DELEGACIÓN del propietario y su DNI.**
+  - **REGLA — pagar ES registrar.**
+  - **REGLA — el técnico tiene que estar dado de alta y validado en el registro.**
+  - **REGLA — la entrada por Cl@ve abre el selector de certificados de Chrome**
+  - **REGLA — en Valencia el propietario firma DOS papeles, la delegación y el ACTA DE VISITA, y se
+le piden juntos.**
+  - **REGLA — en el portal manda el certificado con el que se entra, y hacen falta los DOS.**
+  - **REGLA — antes de abrir un expediente se mira si el inmueble ya tiene un CEE registrado.**
+  - **REGLA — los informes del IVACE se bajan por el PUENTE DE DRIVE.**
+  - **REGLA — en la carpeta, `_reg` y nunca `_REG`.**
+  - **REGLA — en Valencia, el CEE que vale es el que DEVUELVE el IVACE, y va a la casilla PDF FIRMADO.**
+  - **REGLA — los papeles del propietario no son el PDF FIRMADO del CEE.**
 - `docs/conocimiento/cee/presentar-el-cee-en-el-registro-el-borrador/presentarlo-sin-tocar-el-pc-skill-presentar-cee.md`
   - **REGLA — la firma se automatiza FIJANDO el certificado por HUELLA, nunca pulsando a ciegas**
   - **REGLA — la solicitud se ENVÍA con `enviar.js`, nunca con el botón «Enviar»**

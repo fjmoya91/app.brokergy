@@ -110,6 +110,11 @@ const matchSlot = (filename) => {
     // (26RES060_186) la rejilla se quedaba con el primero que listara Drive, y
     // «reparar enlaces» lo vinculaba como el XML del certificado.
     if (/_revisar(\s*\(\d+\))?\.(cex|xml)$/.test(lower)) return null;
+    // ⚠️ Los papeles que firma el PROPIETARIO para registrar el CEE (regla 255:
+    // delegación y acta del IVACE, Anexo II de la Junta, representación de la JCCM)
+    // viven en esta carpeta y acaban en `_fdo.pdf`, pero NO son el CEE firmado: en
+    // 26RES060_291 la casilla PDF FIRMADO apuntaba al ACTA DE VISITA (03/12/2026).
+    if (/(delegaci[oó]n registro|acta de visita|anexo ii autorizaci[oó]n|representaci[oó]n registro)/.test(lower)) return null;
     if (lower.endsWith('.xml')) return 'xml';
     if (lower.endsWith('.cex')) return 'cex';
     if (lower.endsWith('_reg.pdf')) return 'registro';
