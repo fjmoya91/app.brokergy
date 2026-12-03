@@ -28,7 +28,7 @@ import {
 import AnexoPaginasModal from './AnexoPaginasModal';
 // La página de capturas del CE3X NO se duplica aquí: vive en res080Doc.js, que es
 // lo que usa el backend para generar el mismo certificado server-side.
-import { buildCe3xPages, buildJustificacionAhorroPages, buildEmpresasBox, fichasVentanaDe, textoObsVentanas } from '../logic/res080Doc';
+import { buildCe3xPages, buildJustificacionAhorroPages, buildEmpresasBox, fichasVentanaDe, textoObsVentanas, scopAcsDelCeeFinal } from '../logic/res080Doc';
 import { hitosActuacion, hitosBoxHtml } from '../logic/hitosActuacion';
 import { postEmail } from '../../../utils/emailFallback';
 // Los nombres van en MAYÚSCULAS en la ficha: en el saludo se escriben bien y
@@ -1026,7 +1026,11 @@ export function CertificadoRes080Modal({ isOpen, onClose, expediente, results, r
     const sameAero = !!inst.misma_aerotermia_acs;
     const acsNuBrand = sameAero ? calNuBrand : formatMarcas(inst.aerotermia_acs);
     const acsNuMod   = sameAero ? calNuMod : formatModelos(inst.aerotermia_acs);
-    const acsNuScop  = sameAero ? calNuScop : (inst.aerotermia_acs?.scop || '—');
+    // SCOP de ACS con la misma bomba: el del CEE final (espejo de res080Doc.js).
+    const scopAcsMisma = sameAero ? scopAcsDelCeeFinal(cee) : null;
+    const acsNuScop  = sameAero
+        ? (scopAcsMisma ? scopAcsMisma.toFixed(2).replace('.', ',') : calNuScop)
+        : (inst.aerotermia_acs?.scop || '—');
     const acsNuSerie = sameAero
         ? (calNuUds > 1 ? 'Mismas unidades' : 'Misma unidad')
         : formatSeries(inst.aerotermia_acs);
@@ -1052,7 +1056,7 @@ export function CertificadoRes080Modal({ isOpen, onClose, expediente, results, r
         ? 'Cálido' : (zoneStr === 'E1' ? 'Medio' : 'Cálido');
     const scopCalRaw = redondeaScop(inst.aerotermia_cal?.scop) || 0;
     const scopCalStr = scopCalRaw ? scopCalRaw.toFixed(2).replace('.', ',') : '—';
-    const scopAcsRaw = tieneAcs ? (redondeaScop(sameAero ? inst.aerotermia_cal?.scop : inst.aerotermia_acs?.scop || 0) || 0) : 0;
+    const scopAcsRaw = tieneAcs ? (redondeaScop(sameAero ? (scopAcsMisma || inst.aerotermia_cal?.scop) : inst.aerotermia_acs?.scop || 0) || 0) : 0;
     const scopAcsStr = tieneAcs ? (scopAcsRaw ? scopAcsRaw.toFixed(2).replace('.', ',') : '—') : 'no aplica';
     // Ver logic/emisores.js: con emisores mixtos se enumeran (gemelo de res080Doc).
     const emiLabel   = emisorLabelDocumento(expediente);

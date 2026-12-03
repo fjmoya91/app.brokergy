@@ -68,3 +68,15 @@ y su espejo `CertificadoRes080Modal.jsx` (`matchByName` + `cambiados`).
 la hoja de ventanas lo decía siempre; ahora sale de `fichasVentanaDe(documentacion)` (`ft_marco_*`,
 `ft_cristal_*`) con `textoObsVentanas`, en el certificado y en el modal. Tras tocarlo:
 `node implementation/backend/scripts/check_res080_paginas.mjs`.
+
+## El SCOP de ACS con la MISMA bomba sale del CEE final (2026-12-03)
+
+**REGLA — en el Certificado RES080, con `misma_aerotermia_acs`, el SCOP de ACS es el rendimiento de
+ACS del CEE FINAL cargado, no el SCOP de calefacción.** En un RES080 el ahorro sale del CEE y el
+certificado tiene que declarar lo mismo que él. CE3X declara la bomba dos veces: calefacción a su SCOP
+y ACS a su COP. 26RES080_109 imprimía SCOP de ACS 6,14 (el de calefacción a 35 °C) con el CEE final a
+3,18 en ACS, y la auditoría lo marcó como grave. Fuente única: `scopAcsDelCeeFinal(cee)` en
+[res080Doc.js](implementation/frontend/src/features/expedientes/logic/res080Doc.js) (el generador de
+`cee.cee_final.generadores` que da ACS y no calefacción), usada también por `CertificadoRes080Modal`.
+Sin CEE final cargado, o con un generador único para los dos servicios, sigue saliendo el SCOP de
+calefacción. **Solo el RES080**: en el CIFO y en el cálculo de un RES060 no cambia nada.

@@ -193,6 +193,23 @@ const toDdMmYyyy = (val) => {
 };
 const numStr = (v) => (v === null || v === undefined || v === '') ? '' : String(v).replace('.', ',');
 
+/**
+ * Rendimiento de ACS que usa el CEE FINAL cargado: el del generador que da SOLO
+ * el ACS (con la misma bomba, CE3X la declara dos veces: calefacción a su SCOP y
+ * ACS a su COP). null si no hay CEE final o no hay un generador así.
+ * Fuente única del documento y de CertificadoRes080Modal (26RES080_109, 03/12/2026).
+ */
+export function scopAcsDelCeeFinal(cee = {}) {
+    const gens = cee?.cee_final?.generadores;
+    if (!Array.isArray(gens)) return null;
+    const lower = (x) => (Array.isArray(x?.servicios) ? x.servicios.map(s => String(s).toLowerCase()) : []);
+    const g = gens.find(x => lower(x).includes('acs') && !lower(x).includes('calefaccion'));
+    let eta = Number(g?.eta);
+    if (!Number.isFinite(eta) || eta <= 0) return null;
+    if (eta > 20) eta = eta / 100; // por si viene en %
+    return eta;
+}
+
 // ============================================================================
 // deriveRes080Data — de (expediente, results) a fields + variables del PDF.
 // `results` es el objeto de calculateRes080 (details, ahorroEnergiaFinalTotal,
@@ -319,7 +336,16 @@ export function deriveRes080Data({ expediente, results, parseHuecosFromXml }) {
     const acumAcs = !sameAero && esAcumuladorAcs(inst.aerotermia_acs) ? datosAcumuladorDocumento(inst.aerotermia_acs) : null;
     const acsNuBrand = acumAcs ? (acumAcs.marca || '—') : sameAero ? calNuBrand : formatMarcas(inst.aerotermia_acs);
     const acsNuMod = acumAcs ? (acumAcs.modelo || '—') : sameAero ? calNuMod : formatModelos(inst.aerotermia_acs);
-    const acsNuScop = sameAero ? calNuScop : (inst.aerotermia_acs?.scop || '—');
+    // Con la MISMA bomba para calefacción y ACS, el SCOP de ACS NO es el de
+    // calefacción: en un RES080 el ahorro sale del CEE final y el certificado
+    // tiene que declarar el rendimiento de ACS que ese CEE usa (el generador
+    // que da el ACS). 26RES080_109 (03/12/2026): imprimía 6,14 (calefacción a
+    // 35 °C) con el CEE final a 3,18 en ACS. Sin CEE final cargado, lo de antes.
+    const scopAcsCeeFinal = scopAcsDelCeeFinal(cee);
+    const scopAcsMisma = sameAero && scopAcsCeeFinal ? scopAcsCeeFinal : null;
+    const acsNuScop = sameAero
+        ? (scopAcsMisma ? scopAcsMisma.toFixed(2).replace('.', ',') : calNuScop)
+        : (inst.aerotermia_acs?.scop || '—');
     // «Misma unidad» solo vale cuando de verdad hay UN aparato. En un conjunto
     // BIBLOC el de dentro tiene su propia placa y su propia serie: si el nodo de
     // ACS la declara, se imprime, aunque el flag diga que es el mismo equipo.
@@ -345,7 +371,7 @@ export function deriveRes080Data({ expediente, results, parseHuecosFromXml }) {
         ? 'Cálido' : (zoneStr === 'E1' ? 'Medio' : 'Cálido');
     const scopCalRaw = redondeaScop(inst.aerotermia_cal?.scop) || 0;
     const scopCalStr = scopCalRaw ? scopCalRaw.toFixed(2).replace('.', ',') : '—';
-    const scopAcsRaw = tieneAcs ? (redondeaScop(sameAero ? inst.aerotermia_cal?.scop : inst.aerotermia_acs?.scop || 0) || 0) : 0;
+    const scopAcsRaw = tieneAcs ? (redondeaScop(sameAero ? (scopAcsMisma || inst.aerotermia_cal?.scop) : inst.aerotermia_acs?.scop || 0) || 0) : 0;
     const scopAcsStr = tieneAcs ? (scopAcsRaw ? scopAcsRaw.toFixed(2).replace('.', ',') : '—') : 'no aplica';
     // Con equipos de tipos distintos (un conductos y un split) se enumeran: el
     // certificado no puede decir uno solo mientras el CE3X declara dos generadores.
