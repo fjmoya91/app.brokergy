@@ -361,6 +361,19 @@ function DemoAviso() {
     );
 }
 
+// El PARTNER acepta en nombre de su cliente (03/12/2026): el mismo formulario, con
+// este aviso arriba. Quién la acepta lo decide el backend por la sesión, no este texto.
+function PartnerAviso({ hecho = false }) {
+    return (
+        <div className="fp-demo">
+            <IcoInfo size={18} />
+            {hecho
+                ? <span><b>La has aceptado en nombre de tu cliente.</b> Le escribimos para pedirle lo que falte. Ya puedes cerrar esta pestaña.</span>
+                : <span><b>Estás aceptando en nombre de tu cliente.</b> Rellena SUS datos, como si lo hiciera él: quedará registrado que la has aceptado tú.</span>}
+        </div>
+    );
+}
+
 function Aviso({ tono = 'ambar', icono, children, className = '', role }) {
     const Icono = icono || IcoAlerta;
     return (
@@ -601,6 +614,7 @@ export function AceptarPropuestaView({ idOportunidad }) {
     const [editCops, setEditCops] = useState([]);
     const [editMas, setEditMas] = useState(null);
     const demo = String(idOportunidad || '').toLowerCase() === DEMO_ID;
+    const porPartner = !demo && new URLSearchParams(window.location.search).get('partner') === '1';
 
     useEffect(() => {
         if (demo) {
@@ -719,6 +733,7 @@ export function AceptarPropuestaView({ idOportunidad }) {
             // Sin la pregunta del bono (empresa, terciario), su respuesta no viaja.
             const { bono, bono_tipo, bono_fn, ...sinBono } = conf;
             fd.append('confirmacion', JSON.stringify({ ...(preguntaBono ? conf : sinBono), version: CONFIRMACION_VERSION }));
+            if (porPartner) fd.append('en_nombre_del_cliente', '1');
             const res = await axios.post(`${API_URL}/aceptar/${idOportunidad}`, fd, {
                 headers: { 'Content-Type': 'multipart/form-data' }
             });
@@ -958,6 +973,7 @@ export function AceptarPropuestaView({ idOportunidad }) {
         return (
             <Marco numero={generatedExpediente || displayId}>
                 {demo && <DemoAviso />}
+                {porPartner && <PartnerAviso hecho />}
                 <div className="fp-ok fp-in">
                     <CheckDibujado />
                     <p className="fp-eyebrow fp-eyebrow-verde">Propuesta aceptada</p>
@@ -1031,6 +1047,7 @@ export function AceptarPropuestaView({ idOportunidad }) {
     return (
         <Marco numero={displayId}>
             {demo && <DemoAviso />}
+            {porPartner && <PartnerAviso />}
             {fase === 'vivienda' ? (
                 <ConfirmarVivienda
                     conf={conf}

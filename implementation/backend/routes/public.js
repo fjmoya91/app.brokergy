@@ -478,8 +478,26 @@ function uploadAceptacionAny(req, res, next) {
     });
 }
 
+// La aceptación la puede rellenar el PARTNER por su cliente (03/12/2026). La
+// ruta sigue siendo pública: la sesión solo se MIRA para sellar quién la rellenó,
+// y un token caducado o una BD lenta nunca impiden aceptar (se sigue sin nombre).
+function identificarSinBloquear(req, res, next) {
+    let hecho = false;
+    const seguir = () => { if (!hecho) { hecho = true; next(); } };
+    const resMudo = { status: () => ({ json: () => { req.user = null; seguir(); } }) };
+    Promise.resolve(requireAuth(req, resMudo, seguir)).catch(() => { req.user = null; seguir(); });
+}
+function quienRellena(user) {
+    if (!user) return null;
+    const p = user.perfilCompleto || {};
+    const persona = [p.nombre, p.apellidos].filter(Boolean).join(' ').trim();
+    const empresa = user.acronimo || user.razon_social || '';
+    if (persona && empresa) return `${persona} (${empresa})`;
+    return persona || empresa || 'el partner';
+}
+
 // POST /api/public/aceptar/:id_oportunidad
-router.post('/aceptar/:id', uploadAceptacionAny, async (req, res) => {
+router.post('/aceptar/:id', identificarSinBloquear, uploadAceptacionAny, async (req, res) => {
     try {
         const paramId = req.params.id;
         const id = await resolveOportunidadId(paramId);
@@ -689,12 +707,19 @@ router.post('/aceptar/:id', uploadAceptacionAny, async (req, res) => {
 
         if (prevEstado !== 'ACEPTADA') {
             const clienteNombre = [formFields.nombre_razon_social, formFields.apellidos].filter(Boolean).join(' ');
+            // La ha rellenado el partner por el cliente: se sella con SU sesión
+            // verificada, nunca con lo que diga el formulario.
+            const porPartner = formFields.en_nombre_del_cliente === '1' ? quienRellena(req.user) : null;
+            const firma = porPartner
+                ? `Aceptada por ${porPartner} en nombre del cliente (${clienteNombre})`
+                : `Firma Cliente (${clienteNombre})`;
             const newHistorial = [...currentHistorial, {
                 id: Date.now().toString() + '_aceptacion',
                 tipo: 'cambio_estado',
                 estado: 'ACEPTADA',
                 fecha: new Date().toISOString(),
-                usuario: `Firma Cliente (${clienteNombre})`,
+                usuario: firma,
+                ...(porPartner ? { aceptada_por_partner: porPartner } : {}),
                 ...(vAceptada ? { propuesta_version: vAceptada } : {}),
                 ...(condicionesVersion ? { condiciones_version: condicionesVersion } : {}),
                 ...selloReforzadas,
@@ -709,7 +734,7 @@ router.post('/aceptar/:id', uploadAceptacionAny, async (req, res) => {
             // Sello en la propia versión (RPC de MERGE): el historial dice
             // "aceptó la v2" y la v2 dice "fue aceptada". Las dos caras hacen
             // falta — el listado de versiones se lee sin el historial delante.
-            try { await propuestaVersiones.sellarAceptacion(opp, { aceptadoPor: `Firma Cliente (${clienteNombre})` }); } catch (_) { }
+            try { await propuestaVersiones.sellarAceptacion(opp, { aceptadoPor: firma }); } catch (_) { }
             console.log(`[Public] Oportunidad ${id} marcada como ACEPTADA${vAceptada ? ` (propuesta v${vAceptada})` : ''}${ceeDecision ? ` (CEE: ${ceeDecision})` : ''}${fechaInicio ? ` (inicio obra: ${fechaInicio})` : ''}`);
         } else if ((ceeDecision && opp.datos_calculo?.cee_decision !== ceeDecision) || fechasPrevistas || confirmacion) {
             // Re-aceptación, cambio de decisión CEE o fechas nuevas cuando ya estaba ACEPTADA.
@@ -975,7 +1000,11 @@ ${bloqueDocs(true)}
                         return `• ${nom}${p.dni ? ` (${p.dni})` : ''}${ced}${cuenta}`;
                     }).join('\n');
                 }
-                const adminMsg = `🚀 *ACEPTACIÓN (PORTAL PÚBLICO)*\n\nOportunidad *${id}*\n👤 *Cliente:* ${formFields.nombre_razon_social} ${formFields.apellidos || ''}\n📍 ${opp.datos_calculo?.inputs?.direccion || 'S/N'}\n👷 *Instalador:* ${installerName}\n📋 Expediente: *${numeroExpediente || 'Pte.'}*\n🏦 ${justificanteStr}${agente.ok ? '\n🤖 La documentación la revisa Claude: pedirá lo que falte o hará el CEE inicial.' : ''}${propietariosStr}${viviendaStr}\n\n${notesStr}\n\n${process.env.FRONTEND_URL || 'https://app.brokergy.es'}?exp=${numeroExpediente || ''}`;
+                // Si la ha rellenado el partner por el cliente, se dice: el cliente no ha
+                // visto el formulario y conviene saberlo antes de escribirle.
+                const rellenaPartner = formFields.en_nombre_del_cliente === '1' ? quienRellena(req.user) : null;
+                const partnerStr = rellenaPartner ? `\n🤝 *Rellenada por el partner:* ${rellenaPartner} (en nombre del cliente)` : '';
+                const adminMsg = `🚀 *ACEPTACIÓN (PORTAL PÚBLICO)*\n\nOportunidad *${id}*\n👤 *Cliente:* ${formFields.nombre_razon_social} ${formFields.apellidos || ''}${partnerStr}\n📍 ${opp.datos_calculo?.inputs?.direccion || 'S/N'}\n👷 *Instalador:* ${installerName}\n📋 Expediente: *${numeroExpediente || 'Pte.'}*\n🏦 ${justificanteStr}${agente.ok ? '\n🤖 La documentación la revisa Claude: pedirá lo que falte o hará el CEE inicial.' : ''}${propietariosStr}${viviendaStr}\n\n${notesStr}\n\n${process.env.FRONTEND_URL || 'https://app.brokergy.es'}?exp=${numeroExpediente || ''}`;
                 whatsappService.sendText(process.env.WHATSAPP_ADMIN_CHAT || '34623926179', adminMsg).catch(e => console.warn('[Public] Error WhatsApp Admin:', e.message));
 
                 await emailService.sendAdminNotificationEmail({

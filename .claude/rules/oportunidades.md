@@ -66,6 +66,8 @@ paths:
 
 253. **Al aceptar, el cliente NUEVO se crea sin `id_cliente`: el uuid lo pone la BD; y si el alta falla, la aceptación se PARA con un aviso** (01/12/2026, 26RES060_OP45 Ignacio, OP11 Elpidio, OP184). `POST /aceptar/:id` ([routes/public.js](implementation/backend/routes/public.js)) inventaba `'CL' + 6 cifras`; la columna es `uuid` (error 22P02), el fallo solo iba al log y la aceptación seguía: oportunidad ACEPTADA **sin cliente ni expediente**, y el DNI, email e IBAN tecleados, perdidos. Ahora el insert va como en cualquier alta (`routes/clientes.js`) y, si no devuelve fila, responde 500 **antes** de marcar ACEPTADA, para que el cliente reintente con sus datos aún en la página. Ver "Al aceptar, el cliente nuevo se crea sin id".
 
+263. **El PARTNER puede ACEPTAR la propuesta por su cliente, en el MISMO formulario que el cliente, o reenviársela** (Fran, 03/12/2026, a petición de un partner). Botón «Aceptar la propuesta» en la tarjeta «Siguiente paso» de [ResumenOportunidadPartner.jsx](implementation/frontend/src/features/calculator/components/partner/ResumenOportunidadPartner.jsx) (oscuro: la tarjeta conserva UNA acción naranja; desactivado con cambios sin guardar) y «Aceptar» en la fila del listado ([AdminPanelView.jsx](implementation/frontend/src/features/admin/views/AdminPanelView.jsx)), **solo para el partner** y sin expediente ni ACEPTADA. Los dos abren [AceptarPorPartnerModal.jsx](implementation/frontend/src/features/calculator/components/partner/AceptarPorPartnerModal.jsx): «La acepto yo» abre `/firma/<uuid>?partner=1` (el formulario de siempre con un aviso arriba) y «Que la acepte el cliente» es el envío de la propuesta de siempre. **Que la aceptó el partner lo decide el BACKEND por la sesión, nunca el formulario**: `POST /aceptar/:id` ([routes/public.js](implementation/backend/routes/public.js)) identifica con `identificarSinBloquear` (un token malo nunca para la aceptación de un cliente) y solo con `en_nombre_del_cliente=1` **y** sesión válida sella «Aceptada por {persona} ({empresa}) en nombre del cliente» en el historial (`aceptada_por_partner`) y en `sellarAceptacion`, y el aviso de administración lleva «🤝 Rellenada por el partner». La ruta sigue pública a propósito. Tras tocarlo: `test_rutas_sin_sesion.js`, `test_rutas_partner.js`, `auditar_rutas_sin_guardian.js` y el build; banco sin sesión: `/alta-partner-prueba.html?vista=oportunidad`. Ver "El PARTNER acepta la propuesta por su cliente".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
@@ -79,6 +81,7 @@ paths:
 - `docs/conocimiento/oportunidades/el-comisionista-de-una-oportunidad.md` — El COMISIONISTA de una oportunidad: la persona que trajo la obra (2026-11-16) · 4,9 KB
 - `docs/conocimiento/oportunidades/el-formulario-calcula-tu-ayuda-la-obra-viene-en-el-enlace.md` — El formulario «Calcula tu ayuda»: la obra viene en el enlace, y pregunta lo que decide el FM (2026-11-09) · 8,5 KB
 - `docs/conocimiento/oportunidades/el-mismo-vecino-volviendo-al-funnel-no-estrena-oportunidad.md` — El mismo vecino volviendo al funnel NO estrena oportunidad (2026-09-11) · 3,8 KB
+- `docs/conocimiento/oportunidades/el-partner-acepta-la-propuesta-por-su-cliente.md` — El PARTNER acepta la propuesta por su cliente (2026-12-03) · 4,6 KB
 - `docs/conocimiento/oportunidades/lo-que-no-se-le-pregunta-al-cliente.md` — Lo que NO se le pregunta al cliente (2026-10-24) · 3,5 KB
 - `docs/conocimiento/oportunidades/nueva-simulacion-con-cee-inicial-y-final.md` — Nueva simulación con CEE inicial y final (2026-08-10) · 10,0 KB
 - `docs/conocimiento/oportunidades/sin-acs-declarado-no-se-calcula-el-acs.md` — Si el instalador no dice nada del agua caliente, el ACS no se calcula (2026-10-23) · 2,9 KB
@@ -173,6 +176,10 @@ secas.**
   - **REGLA — solo se reutiliza un LEAD.**
   - **REGLA — al visitante se le AVISA, nunca se le bloquea.**
   - **REGLA — pero un alta sobre una vivienda que YA tiene oportunidad se ANOTA.**
+- `docs/conocimiento/oportunidades/el-partner-acepta-la-propuesta-por-su-cliente.md`
+  - **REGLA — que la aceptó el partner lo decide el backend por la sesión verificada, nunca un texto del
+formulario.**
+  - **REGLA — la ruta sigue siendo pública a propósito.**
 - `docs/conocimiento/oportunidades/lo-que-no-se-le-pregunta-al-cliente.md`
   - **REGLA — Antes de redactar un WhatsApp con «lo que falta», se comprueba si con lo que hay ya se
 saca la simulación y el CEE. Si se saca, no se pregunta nada y se sigue hasta la propuesta.**

@@ -12,6 +12,7 @@ import { VincularClienteModal } from '../../clientes/components/VincularClienteM
 // de dos colores ni quedarse una sin la nueva.
 import { FICHAS, fichaColor } from '../../expedientes/logic/expedienteTaxonomia';
 import { EntregaPropuestaTag } from '../components/EntregaPropuestaTag';
+import { AceptarPorPartnerModal } from '../../calculator/components/partner/AceptarPorPartnerModal';
 import { useVistaGuardada, useGuardarVista, useScrollLista } from '../../../utils/memoriaVista';
 import { ViaFmCelda, ViaFmChip, FILTRO_VIA_FM, pasaFiltroViaFm } from '../components/ViaFmCelda';
 import { ComisionistaSelector } from '../../comisionistas/ComisionistaSelector';
@@ -131,6 +132,7 @@ export function AdminPanelView({
     // CRM States
     const [updatingStatus, setUpdatingStatus] = useState(null);
     const [historyModalOp, setHistoryModalOp] = useState(null);
+    const [aceptarOp, setAceptarOp] = useState(null);
     const [deletingHistory, setDeletingHistory] = useState(false);
     const [showHistoryDeleteConfirm, setShowHistoryDeleteConfirm] = useState(false);
     const [newComment, setNewComment] = useState('');
@@ -747,6 +749,17 @@ export function AdminPanelView({
     // Con expediente el estado no se teclea: se deduce de él. El desplegable se
     // sustituye por una chapa fija para no ofrecer un cambio que no se guardaría.
     const loMandaElExpediente = (op) => !!op?.estado_visible;
+    // «Aceptar» en la fila, solo para el PARTNER (03/12/2026): abre el popup que le deja
+    // aceptarla él con los datos del cliente (/firma) o reenviársela al cliente.
+    const puedeAceptarPartner = (op) => !esStaffLista && !!op?.id && !loMandaElExpediente(op) && !['ACEPTADA', 'FINALIZADO'].includes(estadoDe(op));
+    const botonAceptar = (op, className = '') => (
+        <button type="button" onClick={(e) => { e.stopPropagation(); setAceptarOp(op); }}
+            className={`inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25 hover:text-emerald-200 text-[11px] font-bold uppercase tracking-wider transition-all ${className}`}
+            title="Aceptar la propuesta: la aceptas tú con los datos del cliente o se la reenvías">
+            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.4} d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+            Aceptar
+        </button>
+    );
 
     const getStatusColor = (status) => {
         switch (status) {
@@ -1763,6 +1776,7 @@ export function AdminPanelView({
                                                     </select>
                                                     )}
                                                     <EntregaPropuestaTag op={op} estado={estadoDe(op)} className="pl-1" />
+                                                    {puedeAceptarPartner(op) && botonAceptar(op, "px-2.5 py-1.5")}
                                                     </div>
                                                     <button
                                                         onClick={(e) => { e.stopPropagation(); setHistoryModalOp(op); }}
@@ -1990,6 +2004,7 @@ export function AdminPanelView({
                                     </select>
                                     )}
                                     <EntregaPropuestaTag op={op} estado={estado} className="order-last basis-full pl-1" />
+                                    {puedeAceptarPartner(op) && botonAceptar(op, "h-9 px-3")}
                                     <button
                                         onClick={(e) => { e.stopPropagation(); setHistoryModalOp(op); }}
                                         className="w-9 h-9 flex items-center justify-center text-white/40 hover:text-white rounded-lg hover:bg-white/[0.06] transition-all"
@@ -2180,6 +2195,15 @@ export function AdminPanelView({
                     </div>
                 </div>
             )}
+            <AceptarPorPartnerModal
+                abierto={!!aceptarOp}
+                onCerrar={() => setAceptarOp(null)}
+                urlId={aceptarOp?.id}
+                idOportunidad={aceptarOp?.id_oportunidad}
+                onEnviarAlCliente={aceptarOp ? () => abrirOportunidad(aceptarOp) : null}
+                textoEnviar="Abre la oportunidad y envíale la propuesta"
+            />
+
             {/* Modal de Huella Temporal (Historial) */}
             {historyModalOp && (
                 <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in" onClick={() => setHistoryModalOp(null)}>

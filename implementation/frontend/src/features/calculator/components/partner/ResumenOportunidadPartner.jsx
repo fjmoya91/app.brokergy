@@ -5,6 +5,7 @@ import { CSS_OPORTUNIDAD_PARTNER } from './estiloOportunidadPartner';
 import { RequisitosFmModal } from './RequisitosFmModal';
 import { ofrecerRevision } from '../../logic/revisionPartner';
 import { SolicitarRevisionModal } from './SolicitarRevisionModal';
+import { AceptarPorPartnerModal } from './AceptarPorPartnerModal';
 import { plazoFm } from '../../logic/fmPropuesta';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -145,6 +146,7 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
     const [pidiendo, setPidiendo] = useState(false);
     const [errRevision, setErrRevision] = useState(null);
     const [verRevision, setVerRevision] = useState(false);
+    const [verAceptar, setVerAceptar] = useState(false);
 
     // Con reforma, la opción que imprime la propuesta (regla 25): solo reforma, o las dos.
     const dual = !!(inputs.isReforma && result?.financialsRes080);
@@ -201,6 +203,9 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
         presu > 0 ? `${eur(presu)}${inputs.presupuestoEstimado ? ' (estimado)' : ''}` : null].filter(Boolean).join(' · ');
 
     const conAccion = !expediente && String(inputs.estado || '').toUpperCase() !== 'ACEPTADA';
+    // «Aceptar la propuesta» (03/12/2026): el partner la acepta con los datos del cliente
+    // en el MISMO formulario que el cliente (/firma), o se la reenvía para que la acepte él.
+    const puedeAceptar = conAccion && !!onAccion && !!inputs.id_oportunidad;
     const etiquetaAccion = ['ENVIADA', 'PRE-ACEPTADO'].includes(String(inputs.estado || '').toUpperCase())
         ? 'Volver a enviar la propuesta' : 'Ver y enviar la propuesta';
     // Con la revisión pedida y sin resolver, la acción naranja NO es enviar la propuesta
@@ -431,8 +436,14 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                             ) : (
                                 <p className="po-accion-t">{paso.texto}</p>
                             )}
+                            {puedeAceptar && (
+                                <button type="button" className="po-btn-aceptar" style={{ marginTop: 14 }} onClick={() => setVerAceptar(true)}
+                                    disabled={sinGuardar} title={sinGuardar ? 'Guarda antes los cambios' : undefined}>
+                                    <Ico d={ICO_OK} size={18} />Aceptar la propuesta
+                                </button>
+                            )}
                             {conAccion && onAccion && (
-                                <div className="po-solo-pc" style={{ marginTop: 14 }}>
+                                <div className="po-solo-pc" style={{ marginTop: puedeAceptar ? 8 : 14 }}>
                                     {accionFotos ? (
                                         <>
                                             <button type="button" className="po-btn po-btn-ico" onClick={accion('fotos')}><Ico d={ICO_SUBIR} size={18} />Subir fotos de la vivienda</button>
@@ -501,6 +512,15 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                 </div>,
                 document.body
             )}
+
+            <AceptarPorPartnerModal
+                abierto={verAceptar}
+                onCerrar={() => setVerAceptar(false)}
+                urlId={inputs.id_uuid || inputs.id_oportunidad}
+                idOportunidad={inputs.id_oportunidad}
+                onEnviarAlCliente={onAccion ? () => onAccion('pdf') : null}
+                textoEnviar={etiquetaAccion === 'Volver a enviar la propuesta' ? 'Volver a enviarle la propuesta' : 'Enviarle la propuesta'}
+            />
 
             <SolicitarRevisionModal
                 abierto={verRevision}

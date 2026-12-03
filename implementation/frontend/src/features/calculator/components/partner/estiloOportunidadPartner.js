@@ -185,6 +185,20 @@ export const CSS_OPORTUNIDAD_PARTNER = `
 .po-acciones .po-btn2{border-color:rgba(20,17,17,.14);min-height:52px}
 .po-err{margin:0;font-size:12.5px;color:#5c4100;background:#fff3d6;border-radius:12px;padding:8px 10px}
 .po-btn.po-btn-ico{display:flex;align-items:center;justify-content:center}
+/* «Aceptar la propuesta» del partner (03/12/2026): oscuro, para no competir con el naranja */
+.po-btn-aceptar{min-height:54px;width:100%;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:16px;background:var(--tinta);color:#fff;font:inherit;font-size:15.5px;font-weight:700;cursor:pointer;padding:0 20px}
+.po-btn-aceptar:hover{background:#2c2828}
+.po-btn-aceptar:disabled{opacity:.55;cursor:not-allowed}
+.po-btn-aceptar svg{color:var(--lima)}
+.po-btn-aceptar:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+.po-elige{width:100%;display:flex;align-items:flex-start;gap:14px;padding:16px 18px;border-radius:18px;background:#fff;border:1.5px solid rgba(20,17,17,.1);font:inherit;text-align:left;cursor:pointer;color:var(--tinta)}
+.po-elige:hover{border-color:var(--tinta)}
+.po-elige:disabled{opacity:.55;cursor:not-allowed}
+.po-elige:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+.po-elige-ico{flex:none;width:42px;height:42px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;background:#fff3d6;color:var(--naranja-txt)}
+.po-elige.yo .po-elige-ico{background:var(--tinta);color:var(--lima)}
+.po-elige b{display:block;font-size:15px;line-height:1.3}
+.po-elige small{display:block;margin-top:3px;font-size:13px;color:var(--gris);line-height:1.45}
 
 /* «Corregir datos»: el formulario de siempre, en claro (.theme-light) y en su tarjeta */
 .po-corregir{margin-top:16px;scroll-margin-top:16px}
