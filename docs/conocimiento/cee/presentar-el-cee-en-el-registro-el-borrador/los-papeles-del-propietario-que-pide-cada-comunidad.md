@@ -47,13 +47,19 @@ una prop `config` (`docs`, `urlDoc`, `urlEnviar`, `dniYaEsta`, `textoDni`, `intr
 el del Convenio. Leer hasta el final → firmar → revisar → DNI → enviar; la firma cae en el recuadro de
 `signBoxes.js` (regla 34). Para una comunidad nueva no se hace otra pantalla.
 
-**REGLA — a quién se le manda: al INSTALADOR de la obra; sin instalador, al cliente.** El partner del
-expediente (`instalador_asociado_id`, `prescriptor_id` o el instalador de la instalación) por sus
-contactos comerciales, con el texto «el propietario tiene que firmar… Pásale este enlace». Sin
-instalador (la 26RES060_291 no lo tenía en la BD, aunque la obra la trajo un instalador), al contacto
-de notificaciones del cliente o, si no, al titular, con el texto en segunda persona. El mensaje no lleva
-emojis ni presentación, termina recordando que el DNI es OBLIGATORIO y el enlace es siempre a
-`https://app.brokergy.es`.
+**REGLA — a quién se le manda: al CLIENTE, por WhatsApp y por email; al instalador solo si el cliente
+no tiene teléfono.** (03/12/2026, Fran: «el mensaje de firma le llega al instalador o distribuidor; si
+tenemos el teléfono y el email del cliente, le debe llegar directamente al cliente». Hasta ese día iba
+primero al instalador, y el instalador o el distribuidor no siempre se lo pasaba.) El WhatsApp va al
+contacto de notificaciones del cliente (su persona de contacto, si la tiene activa; si no, el titular),
+en segunda persona; y, si el cliente tiene email, el mismo texto le llega también por email, con el
+botón «Firmar desde el móvil» (`sendDocumentEmail`). Solo si el cliente NO tiene teléfono, el WhatsApp
+va al partner del expediente (`instalador_asociado_id`, `prescriptor_id` o el instalador de la
+instalación) por sus contactos comerciales, con el texto «el propietario tiene que firmar… Pásale este
+enlace»; el email, si lo hay, sigue yendo al cliente en segunda persona. Sin teléfono pero con email,
+sale solo el email. El historial dice por qué canal salió a quién y `registro_ccaa.email_a` guarda el
+email. El mensaje no lleva emojis ni presentación, termina recordando que el DNI es OBLIGATORIO y el
+enlace es siempre a `https://app.brokergy.es`.
 
 **REGLA — con un teléfono escrito a mano que no es el del destinatario elegido, no se sabe quién es:
 fuera su saludo, y el texto en tercera persona.** (02/12/2026, 26RES060_291: el número de Iván, el

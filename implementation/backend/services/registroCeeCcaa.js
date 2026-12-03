@@ -319,24 +319,31 @@ async function guardarFirmados(ctx, firmados, dni = {}, { origen = 'asistente' }
 // ── Envío ────────────────────────────────────────────────────────────────────
 
 /**
- * A quién se manda: a los contactos COMERCIALES del instalador de la obra (es quien
- * trata con el cliente y se lo pasa); si la obra no tiene instalador ni partner, al
- * contacto de notificaciones del CLIENTE (su persona de contacto, si la tiene
- * activa; si no, el titular). 26RES060_291 no tenía instalador en la BD.
+ * A quién se manda: al CLIENTE, que es quien firma (03/12/2026, Fran: «el mensaje de
+ * firma le llega al instalador o distribuidor; si tenemos el teléfono y el email del
+ * cliente, le debe llegar directamente al cliente»). Por WhatsApp a su contacto de
+ * notificaciones (su persona de contacto, si la tiene activa; si no, el titular) y,
+ * si tiene email, también por email. SOLO si el cliente no tiene teléfono, el
+ * WhatsApp va a los contactos COMERCIALES del instalador para que se lo pase (y el
+ * email, si lo hay, sigue yendo al cliente).
  */
 async function destinatarios(ctx) {
+    const cs = contactosDeCliente(ctx.cli);
+    const contacto = ctx.cli?.notificaciones_contacto_activas ? cs.find(c => c.id === 'cli_contacto') : null;
+    const conTlf = (contacto?.tlf ? contacto : null) || cs.find(c => c.tlf) || null;
+    const conEmail = (contacto?.email ? contacto : null) || cs.find(c => c.id === 'cli' && c.email) || cs.find(c => c.email) || null;
+    const email = conEmail ? { to: conEmail.email, nombre: conEmail.nombre, saludo: conEmail.saludo || '' } : null;
+    if (conTlf) return { tipo: 'cliente', nombre: conTlf.nombre, saludo: conTlf.saludo || '', tlfs: [conTlf.tlf], email };
+
     const partnerId = ctx.op?.instalador_asociado_id || ctx.op?.prescriptor_id
         || ctx.exp.instalacion?.instalador_id || null;
     if (partnerId && String(partnerId) !== '1') {
         const { data: p } = await supabase.from('prescriptores').select(PARTNER_CONTACT_FIELDS).eq('id_empresa', partnerId).maybeSingle();
         const t = p ? partnerNotifyTargets(p, 'comercial').filter(x => x.tlf) : [];
-        if (t.length) return { tipo: 'instalador', nombre: p.acronimo || p.razon_social, saludo: saludoPartner(p), tlfs: [...new Set(t.map(x => x.tlf))] };
+        if (t.length) return { tipo: 'instalador', nombre: p.acronimo || p.razon_social, saludo: saludoPartner(p), tlfs: [...new Set(t.map(x => x.tlf))], email };
     }
-    const cs = contactosDeCliente(ctx.cli);
-    const contacto = ctx.cli?.notificaciones_contacto_activas ? cs.find(c => c.id === 'cli_contacto' && c.tlf) : null;
-    const elegido = contacto || cs.find(c => c.tlf) || null;
-    if (!elegido) return { tipo: 'nadie', tlfs: [] };
-    return { tipo: 'cliente', nombre: elegido.nombre, saludo: elegido.saludo || '', tlfs: [elegido.tlf] };
+    if (email) return { tipo: 'cliente', nombre: email.nombre, saludo: email.saludo, tlfs: [], email };
+    return { tipo: 'nadie', tlfs: [], email: null };
 }
 
 /** El texto del WhatsApp. Sin emojis y sin presentarse (memorias de la casa). */
@@ -380,19 +387,25 @@ async function enviar(expedienteId, { dry_run = false, tlf = null, texto = null,
     if (manual && ultimos9(manual).length === 9 && !dest.tlfs.some(t => ultimos9(t) === ultimos9(manual))) {
         dest = {
             tipo: para === 'propietario' ? 'cliente' : 'otro', nombre: '', manual: true,
-            saludo: String(saludo || '').trim(), tlfs: [manual],
+            saludo: String(saludo || '').trim(), tlfs: [manual], email: dest.email || null,
         };
     } else if (manual) {
         dest.tlfs = [manual];
         if (saludo != null) dest.saludo = String(saludo).trim();
     }
     const msg = (texto && String(texto).trim()) || mensaje(ctx, dest);
+    // El email va SIEMPRE al cliente, así que le habla de tú. Si el WhatsApp también
+    // es para él (su teléfono, no uno escrito a mano), lleva el mismo texto retocado.
+    const mismoCliente = dest.tipo === 'cliente' && !dest.manual;
+    const msgEmail = dest.email
+        ? (mismoCliente ? msg : mensaje(ctx, { tipo: 'cliente', saludo: dest.email.saludo }))
+        : null;
     const borrador = {
         comunidad: ctx.comunidad, docs: ctx.docs, faltanDatos: ctx.faltanDatos,
-        destinatario: dest, mensaje: msg, enlace: enlaceFirma(ctx.exp.id), enviado_at: ctx.registro.enviado_at || null,
+        destinatario: dest, mensaje: msg, mensajeEmail: msgEmail, enlace: enlaceFirma(ctx.exp.id), enviado_at: ctx.registro.enviado_at || null,
     };
     if (dry_run) return { ok: true, dry_run: true, ...borrador };
-    if (!dest.tlfs.length) return { ok: false, motivo: 'SIN_DESTINATARIO', ...borrador };
+    if (!dest.tlfs.length && !dest.email) return { ok: false, motivo: 'SIN_DESTINATARIO', ...borrador };
 
     const wa = require('./whatsappService');
     const enviados = [];
@@ -400,20 +413,39 @@ async function enviar(expedienteId, { dry_run = false, tlf = null, texto = null,
         try { await wa.sendText(t, msg); enviados.push(t); }
         catch (e) { console.warn('[registro-ccaa] WhatsApp a', t, e.message); }
     }
-    if (!enviados.length) return { ok: false, motivo: 'WHATSAPP_FALLO', ...borrador };
+    let emailEnviado = null;
+    if (dest.email) {
+        try {
+            const asunto = `${ctx.numero} · Firma para registrar tu certificado energético`;
+            await require('./emailService').sendDocumentEmail({
+                to: dest.email.to, subject: asunto, title: 'Firma para registrar tu certificado energético',
+                message: msgEmail, primaryLink: enlaceFirma(ctx.exp.id), primaryLabel: 'Firmar desde el móvil',
+            });
+            emailEnviado = dest.email.to;
+        } catch (e) { console.warn('[registro-ccaa] email a', dest.email.to, e.message); }
+    }
+    if (!enviados.length && !emailEnviado) return { ok: false, motivo: dest.tlfs.length ? 'WHATSAPP_FALLO' : 'EMAIL_FALLO', ...borrador };
     const ahora = new Date().toISOString();
-    await supabase.rpc('merge_expediente_doc_json', {
-        p_expediente_id: ctx.exp.id, p_field: 'registro_ccaa',
-        p_value: { enviado_at: ahora, enviado_a: `${dest.tipo}:${dest.nombre || dest.saludo || enviados[0]}`, comunidad: ctx.comunidad.codigo },
-    });
     const aQuien = dest.manual
         ? `${dest.tipo === 'cliente' ? 'el propietario' : dest.saludo || 'otra persona'} (teléfono escrito a mano)`
         : `${dest.tipo === 'instalador' ? 'el instalador' : 'el cliente'} ${dest.nombre || ''}`.trim();
+    const canales = [
+        enviados.length ? `por WhatsApp a ${aQuien}` : null,
+        emailEnviado ? `por email al cliente${dest.email.nombre ? ` ${dest.email.nombre}` : ''}` : null,
+    ].filter(Boolean).join(' y ');
+    await supabase.rpc('merge_expediente_doc_json', {
+        p_expediente_id: ctx.exp.id, p_field: 'registro_ccaa',
+        p_value: {
+            enviado_at: ahora, comunidad: ctx.comunidad.codigo,
+            enviado_a: enviados.length ? `${dest.tipo}:${dest.nombre || dest.saludo || enviados[0]}` : `email:${emailEnviado}`,
+            ...(emailEnviado ? { email_a: emailEnviado } : {}),
+        },
+    });
     await anadirAlHistorial(supabase, ctx.exp.id, {
         fecha: ahora, tipo: 'registro_ccaa', usuario,
-        accion: `Enviado el enlace de firma para registrar el CEE en ${ctx.comunidad.organismo} (${ctx.pendientes.map(d => d.corto).join(' + ')}) a ${aQuien}`,
+        accion: `Enviado el enlace de firma para registrar el CEE en ${ctx.comunidad.organismo} (${ctx.pendientes.map(d => d.corto).join(' + ')}) ${canales}`,
     }).catch(() => {});
-    return { ok: true, enviados, ...borrador, enviado_at: ahora };
+    return { ok: true, enviados, email: emailEnviado, ...borrador, enviado_at: ahora };
 }
 
 /**

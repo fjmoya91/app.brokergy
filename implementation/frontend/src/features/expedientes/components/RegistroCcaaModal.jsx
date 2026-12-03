@@ -6,8 +6,8 @@ import { SendActionOverlay } from '../../../components/SendActionOverlay';
 // ─── Papeles del propietario para REGISTRAR el CEE en su comunidad (regla 255) ──
 // Valencia (IVACE): delegación + acta de visita; Andalucía (Junta): Anexo II. Con
 // su DNI, obligatorio. El backend decide la comunidad (por la dirección de la
-// INSTALACIÓN), los documentos que faltan, el destinatario (el instalador de la
-// obra; sin instalador, el contacto del cliente) y el texto: aquí se ENSEÑA entero,
+// INSTALACIÓN), los documentos que faltan, el destinatario (el CLIENTE, por WhatsApp
+// y por email; el instalador solo si el cliente no tiene teléfono) y el texto: aquí se ENSEÑA entero,
 // se puede retocar el texto y el teléfono, y sale con «Enviar» y el overlay de la casa.
 
 export function RegistroCcaaModal({ isOpen, onClose, expediente }) {
@@ -57,7 +57,8 @@ export function RegistroCcaaModal({ isOpen, onClose, expediente }) {
     if (!isOpen) return null;
 
     const noProcede = estado && estado.ok === false;
-    const puedeEnviar = estado?.ok && texto.trim() && /\d{9}/.test(tlf.replace(/\D/g, '')) && overlay.phase !== 'sending';
+    const conTlf = /\d{9}/.test(tlf.replace(/\D/g, ''));
+    const puedeEnviar = estado?.ok && texto.trim() && (conTlf || !!dest?.email) && overlay.phase !== 'sending';
 
     const enviar = async () => {
         if (!puedeEnviar) return;
@@ -71,9 +72,10 @@ export function RegistroCcaaModal({ isOpen, onClose, expediente }) {
             setOverlay({
                 phase: 'done', ok: true,
                 items: [
-                    otroTlf
+                    ...(data.enviados?.length ? [otroTlf
                         ? `WhatsApp · ${saludo.trim() || (para === 'propietario' ? 'propietario' : 'otra persona')} (${tlf.trim()})`
-                        : `WhatsApp · ${dest?.tipo === 'instalador' ? `instalador ${dest?.nombre || ''}` : dest?.nombre || 'cliente'}`.trim(),
+                        : `WhatsApp · ${dest?.tipo === 'instalador' ? `instalador ${dest?.nombre || ''}` : dest?.nombre || 'cliente'}`.trim()] : []),
+                    ...(data.email ? [`Email · ${data.email}`] : []),
                     { texto: 'Lo firmado llegará a «1. CEE / CEE INICIAL» con el DNI, y te avisaremos por WhatsApp.', tono: 'info' },
                 ],
             });
@@ -132,10 +134,15 @@ export function RegistroCcaaModal({ isOpen, onClose, expediente }) {
                             <div className="rounded-xl border border-white/[0.08] bg-white/[0.02] px-4 py-3">
                                 <div className="text-[9px] font-black text-white/50 uppercase tracking-widest mb-2">Para (WhatsApp)</div>
                                 <p className="text-[11px] text-white/55 normal-case mb-2">
-                                    {dest?.tipo === 'instalador' ? `Instalador: ${dest.nombre} (contacto comercial)`
-                                        : dest?.tipo === 'cliente' ? `Cliente: ${dest.nombre} — la obra no tiene instalador asignado`
+                                    {dest?.tipo === 'instalador' ? `Instalador: ${dest.nombre} (contacto comercial) — el cliente no tiene teléfono`
+                                        : dest?.tipo === 'cliente' && dest.tlfs?.length ? `Cliente: ${dest.nombre}`
                                             : 'Nadie con teléfono: escribe uno.'}
                                 </p>
+                                {dest?.email && (
+                                    <p className="text-[11px] text-white/55 normal-case mb-2">
+                                        Y por email al cliente: <span className="text-white/80">{dest.email.to}</span>
+                                    </p>
+                                )}
                                 <input value={tlf} onChange={(e) => setTlf(e.target.value)} placeholder="Teléfono"
                                     className="w-full rounded-xl bg-white/[0.03] border border-white/10 px-3 py-2 text-[12px] text-white normal-case focus:outline-none focus:border-brand/50" />
                                 {otroTlf && (
@@ -182,7 +189,7 @@ export function RegistroCcaaModal({ isOpen, onClose, expediente }) {
                     {estado?.ok && (
                         <button type="button" onClick={enviar} disabled={!puedeEnviar}
                             className="flex-1 min-h-[44px] px-4 rounded-xl bg-brand text-bkg-deep text-[10px] font-black uppercase tracking-widest hover:bg-brand-700 transition-colors disabled:opacity-40">
-                            Enviar por WhatsApp
+                            {conTlf && dest?.email ? 'Enviar por WhatsApp y email' : conTlf ? 'Enviar por WhatsApp' : 'Enviar por email'}
                         </button>
                     )}
                 </div>
