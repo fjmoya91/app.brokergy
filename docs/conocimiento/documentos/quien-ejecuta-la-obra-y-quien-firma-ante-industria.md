@@ -90,6 +90,16 @@ texto envuelto que repetían lo que el párrafo dice mejor— y ahí quedan solo
 afirmar una inscripción que no tiene a la vista. (El CIFO sigue imprimiendo el párrafo solo con
 delegación; su hoja 1 no da para más.)
 
+**REGLA — con una sola empresa, si OTRO NIF factura partidas térmicas, el párrafo no dice que la
+obra la «factura» el instalador** (2026-12-03, 26RES080_109): la bomba de calor, el ACS y el suelo
+radiante los facturaba un autónomo (ION PURCARU-ROSCULET) y el instalador asignado (INSTAL PRO) solo
+el control, y el certificado afirmaba «La obra la ejecuta y factura INSTAL PRO». Ahora
+`empresasActuacion` devuelve `otrasFacturadoras` (emisores de `documentacion.facturas` con partida
+AEROTERMIA, ACS o EMISORES cuyo NIF normalizado no es el de la ejecutora ni el de la habilitada) y
+`notaDelegacionRite` escribe: «La instalación térmica se ejecuta bajo la responsabilidad de X, …,
+que suscribe… Parte de los equipos y trabajos de la instalación los factura Y, y se instalan bajo esa
+misma responsabilidad.» Ventanas, fachada u obra civil de otros NIF no cuentan: no tocan el RITE.
+
 **REGLA — en el CIFO el bloque NO puede crecer.** La hoja 1 es la más apretada del documento
 (**+28px** de holgura en el peor caso medido, un RES093 de textos largos con dos empresas) y ahí
 está anclado el recuadro de firma. Una tabla a dos columnas la desbordaba 58px, y con un segundo

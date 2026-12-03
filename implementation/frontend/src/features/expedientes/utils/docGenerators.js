@@ -146,7 +146,32 @@ export const empresasActuacion = (expediente) => {
     // EFECTIVA (ver backend/utils/instaladorFirmante.js); la comparación de ids
     // es el cinturón por si algún llamante lo rellena siempre.
     const delegado = !!(firmante && firmante.id_empresa !== ejecutora.id_empresa);
-    return { delegado, ejecutora, habilitada: delegado ? firmante : ejecutora };
+    const habilitada = delegado ? firmante : ejecutora;
+    return { delegado, ejecutora, habilitada, otrasFacturadoras: otrasFacturadorasTermicas(exp, [ejecutora, habilitada]) };
+};
+
+/**
+ * Quien FACTURA parte de la instalación térmica sin ser ninguna de las dos
+ * empresas de la ficha (2026-12-03, 26RES080_109: la bomba de calor, el ACS y el
+ * suelo radiante los factura un autónomo y el instalador asignado solo el control).
+ * Sin esto el párrafo afirmaba que «la obra la ejecuta y factura» el instalador
+ * asignado, y el verificador ve facturas de otro NIF. Solo cuentan las partidas
+ * TÉRMICAS: ventanas, fachada o una reforma las factura quien sea y no tocan el RITE.
+ */
+const PARTIDAS_TERMICAS = new Set(['AEROTERMIA', 'ACS', 'EMISORES']);
+const normNif = (v) => String(v || '').replace(/[^A-Z0-9]/gi, '').toUpperCase();
+const otrasFacturadorasTermicas = (exp, empresas) => {
+    const facturas = Array.isArray(exp?.documentacion?.facturas) ? exp.documentacion.facturas : [];
+    const propios = new Set(empresas.map(p => normNif(p && (p.cif || p.nif))).filter(Boolean));
+    const vistas = new Map();
+    for (const f of facturas) {
+        const nif = normNif(f && f.emisor_nif);
+        if (!nif || propios.has(nif) || vistas.has(nif)) continue;
+        const partidas = (Array.isArray(f.partidas) ? f.partidas : []).map(p => String(p).toUpperCase());
+        if (!partidas.some(p => PARTIDAS_TERMICAS.has(p))) continue;
+        vistas.set(nif, { razon_social: f.emisor_nombre || '', cif: f.emisor_nif });
+    }
+    return [...vistas.values()];
 };
 
 /**
@@ -170,13 +195,23 @@ export const EMPRESAS_COL_HABILITADA = 'Habilitada RITE · firma la instalación
 const nombreEmpresa = (p) => (p && (p.razon_social || p.nombre)) || '—';
 const nifEmpresa = (p) => (p && (p.cif || p.nif)) || '';
 
-export const notaDelegacionRite = ({ delegado, ejecutora, habilitada }) => {
+export const notaDelegacionRite = ({ delegado, ejecutora, habilitada, otrasFacturadoras }) => {
     const eNom = nombreEmpresa(ejecutora), hNom = nombreEmpresa(habilitada);
     const eCif = nifEmpresa(ejecutora), hCif = nifEmpresa(habilitada);
     const rite = (habilitada && habilitada.numero_carnet_rite) || '';
     const registro = `empresa habilitada en el registro de empresas instaladoras${rite ? ` con el nº ${rite}` : ''}`;
     if (!delegado) {
         if (!rite) return '';
+        const otras = Array.isArray(otrasFacturadoras) ? otrasFacturadoras : [];
+        if (otras.length) {
+            // No se puede decir que la obra la «factura» el instalador asignado:
+            // parte la facturan otros, y se nombran.
+            const lista = otras.map(p => `<b>${nombreEmpresa(p)}</b>${nifEmpresa(p) ? ` (${nifEmpresa(p)})` : ''}`);
+            const quien = lista.length > 1 ? `${lista.slice(0, -1).join(', ')} y ${lista[lista.length - 1]}` : lista[0];
+            return `La instalación térmica se ejecuta bajo la responsabilidad de <b>${eNom}</b>${eCif ? ` (${eCif})` : ''}, `
+                + `${registro}, que suscribe el certificado de la instalación y la documentación exigida por el RITE. `
+                + `Parte de los equipos y trabajos de la instalación los factura ${quien}, y se instalan bajo esa misma responsabilidad.`;
+        }
         return `La obra la ejecuta y factura <b>${eNom}</b>${eCif ? ` (${eCif})` : ''}, ${registro}, `
             + 'que es también quien suscribe el certificado de la instalación y la documentación '
             + 'exigida por el RITE.';
