@@ -462,6 +462,10 @@ cifra FM) frente a
 
 ## La RES080_FM en la app (09/11/2026)
 
+> ⚠️ **Desde el 03/12/2026 la propuesta con REFORMA no ofrece el FM, ni la RES080_FM ni la Opción 1 de una
+> comparativa** (Fran, 26RES060_OP511: «de momento no está vigente»). El cálculo de abajo sigue funcionando;
+> lo que se apaga es la oferta: `FM_CON_REFORMA` en `avisoFc.js` y regla 262 de propuesta.
+
 **Fuente única del cálculo**: `calculateRes080FM` en
 [res080fm.js](../../../implementation/frontend/src/features/calculator/logic/res080fm.js). Parte del
 RES080 vigente ya calculado (`totalEnergiaInicialAno` = EF_i, `totalEnergiaFinalAno` = EF_f) y aplica la

@@ -31,6 +31,7 @@ import { EstimacionCiega } from './EstimacionCiega';
 import { ConmutadorViaFm } from './ConmutadorViaFm';
 import { prudenteViaFm, motivosPrudenteTxt } from '../logic/viaFm';
 import { Res080FmCard } from './Res080FmCard';
+import { fmApagadoPorReforma } from '../logic/avisoFc';
 
 const formatNumber = (val, decimals = null) => {
     const num = typeof val === 'number' ? val : parseFloat(val);
@@ -1325,12 +1326,13 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
                             )}
 
                             {/* ── Vía FM del RES080 (RES080_FM): rehabilitación profunda, solo ADMIN ── */}
-                            {showBrokergy && result.res080fm && (
+                            {/*    Con reforma, de momento no (`FM_CON_REFORMA`, Fran 03/12/2026): ni esta ni la de abajo. */}
+                            {showBrokergy && result.res080fm && !fmApagadoPorReforma(inputs) && (
                                 <Res080FmCard result={result} inputs={inputs} onInputChange={onInputChange} onOpenDetail={onOpenRes080FMDetail} />
                             )}
 
                             {/* ── Vía del FACTOR MULTIPLICADOR (Resolución publicada, BOE-A-2026-23367) — comparativa en tiempo real ── */}
-                            {showBrokergy && (() => {
+                            {showBrokergy && !fmApagadoPorReforma(inputs) && (() => {
                                 const fc = result.res060fc;
                                 const cabecera = (ficha) => (
                                     <span className="text-xs font-bold uppercase tracking-wider text-violet-300">Vía FM · {ficha} · BOE 7/11/2026</span>

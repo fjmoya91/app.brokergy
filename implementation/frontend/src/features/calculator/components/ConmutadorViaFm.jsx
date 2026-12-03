@@ -23,6 +23,7 @@ import axios from 'axios';
 import { FM_ACS_QUE_HACER } from '../logic/res060fc';
 import { esVulnerableFm } from '../logic/viaFm';
 import { vulnerableFmDeBono } from '../../expedientes/logic/confirmacionCliente';
+import { fmApagadoPorReforma } from '../logic/avisoFc';
 
 const cierto = (v) => v === true || v === 'true' || v === 1 || v === '1';
 
@@ -32,6 +33,9 @@ export function ConmutadorViaFm({ inputs, result, onInputChange, sinGuardar = fa
 
     // Donde la vía FM no existe, no hay nada que elegir.
     if (String(inputs?.sector || '').toLowerCase() === 'terciario') return null;
+    // Con reforma el FM no se ofrece de momento (`FM_CON_REFORMA`, Fran 03/12/2026).
+    // Si ya estaba elegida, se sigue enseñando para poder apagarla.
+    if (fmApagadoPorReforma(inputs) && inputs?.ruta_fm !== true) return null;
     // Solo rehabilitación: la vía FM es la RES080_FM (logic/res080fm.js), serie 26RES080FM.
     const soloReforma = cierto(inputs?.isReforma) && inputs?.comparativaReforma === false;
 

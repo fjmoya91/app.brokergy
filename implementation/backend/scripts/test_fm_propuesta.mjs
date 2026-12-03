@@ -2,7 +2,7 @@
 // y el párrafo del mensaje (avisoFc.js) en RES060, RES09x y RES080.
 // node implementation/backend/scripts/test_fm_propuesta.mjs
 import { fmPropuesta, textosHojaFm, fichaVigenteDe, cifrasSinAcs, ROTULO_SIN_ACS, ROTULO_CON_ACS } from '../../frontend/src/features/calculator/logic/fmPropuesta.js';
-import { estadoFc, lineaFactorCorreccion } from '../../frontend/src/features/calculator/logic/avisoFc.js';
+import { estadoFc, estadoFm080, lineaFactorCorreccion, FM_CON_REFORMA } from '../../frontend/src/features/calculator/logic/avisoFc.js';
 import { esVulnerableFm } from '../../frontend/src/features/calculator/logic/viaFm.js';
 import { createRequire } from 'module';
 const require = createRequire(import.meta.url);
@@ -36,23 +36,20 @@ ok(t.requisitos.some((r) => /paralelo/.test(r.t)) && !t.requisitos.some((r) => /
 ok(t.requisitos.some((r) => /boletín de baja tensión y/.test(r.d)), 'RES093: el boletín de BT, sin condición');
 ok(textosHojaFm(fmPropuesta(aero(fm060), { tipo: 'unifamiliar', zona: 'D3' })).requisitos.some((r) => /F o G/.test(r.t)), 'RES060 en D: con el documento F/G');
 
-// 3) Solo reforma (RES080): la RES080_FM, estimada, nunca la RES060_FM.
+// 3) y 4) Con REFORMA (RES080), sola o en comparativa, de momento NADA del FM
+// (Fran, 03/12/2026, 26RES060_OP511: «de momento no está vigente»; `FM_CON_REFORMA`).
+// Los textos de la RES080_FM (cuatro CEE, «unos», sin IRPF) se quedan en fmPropuesta.js
+// para cuando se vuelva a ofrecer: entonces se recuperan las pruebas de git.
 const soloRef = { isReforma: true, comparativaReforma: false, tipo: 'unifamiliar', zona: 'D2' };
+ok(!FM_CON_REFORMA, 'el FM con reforma está apagado');
 d = fmPropuesta({ ...reforma, ...aero(fm060) }, soloRef);
-ok(d.opciones.length === 1 && d.principal.ficha === 'RES080_FM', 'solo reforma: RES080_FM, sin la RES060_FM');
-t = textosHojaFm(d);
-ok(t.titular === 'unos 11.500 €' && /simulados/.test(t.riesgos[0]), 'RES080 estimada: «unos» y el riesgo lo dice');
-ok(t.requisitos.some((r) => /cuatro certificados/.test(r.d)) && !t.requisitos.some((r) => /F o G/.test(r.t)), 'RES080: cuatro CEE; F/G solo con aerotermia');
-ok(!t.requisitos.some((r) => /IRPF|mantenimiento/.test(r.d)), 'RES080: sin cláusula del IRPF ni oferta de mantenimiento');
-const e080 = estadoFc({ ...reforma }, soloRef);
-ok(e080.procede && e080.ficha === 'RES080_FM' && e080.estimada, 'estadoFc de una solo reforma: RES080_FM');
-const msg = lineaFactorCorreccion({ ...e080, actual: e080.actual, fc: e080.fc });
-ok(/de la reforma/.test(msg) && /estimación/.test(msg) && /rehabilitación/.test(msg), 'el mensaje habla de la reforma y de la estimación');
-
-// 4) Comparativa aerotermia + reforma: las dos opciones, principal la mayor.
+ok(!d.procede && d.opciones.length === 0 && /reforma/.test(d.motivo) && textosHojaFm(d) === null, 'solo reforma: sin hoja FM y con motivo');
+ok(!estadoFc({ ...reforma }, soloRef).procede, 'solo reforma: sin párrafo «Nueva normativa» en el mensaje');
+ok(!estadoFm080({ ...reforma }).procede, 'la RES080_FM no se ofrece');
 d = fmPropuesta({ ...reforma, ...aero(fm060) }, { isReforma: true, tipo: 'piso', zona: 'C2' });
-ok(d.opciones.length === 2 && d.principal.clave === 'reforma', 'dos opciones: aerotermia y reforma; principal la mayor');
-ok(d.opciones[0].titulo === 'Opción 1: Aerotermia', 'con su título');
+ok(!d.procede && d.opciones.length === 0, 'comparativa aerotermia + reforma: tampoco, ni la Opción 1');
+ok(!estadoFc(aero(fm060), { isReforma: 'true', tipo: 'piso', zona: 'C2' }).procede, 'comparativa: sin párrafo (también con isReforma en cadena)');
+ok(estadoFc(aero(fm060), { isReforma: 'false', tipo: 'piso', zona: 'C2' }).procede, 'isReforma «false» en cadena: la aerotermia sí lo ofrece');
 
 // 5) No sube o lo impide algo: no hay hoja.
 d = fmPropuesta({ res060fc: fm060, financials: { caeBonus: 7000 }, financialsRes060FC: { caeBonus: 6184 } }, {});

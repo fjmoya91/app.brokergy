@@ -9,6 +9,43 @@ Hasta ese día el FM salía solo en el TEXTO del mensaje (`lineaFactorCorreccion
 PDF solo una nota del IRPF cuando la oportunidad ya iba por esa vía. Una propuesta solo de reforma (RES080)
 no lo ofrecía nunca.
 
+> ⚠️ **Desde el 03/12/2026, con REFORMA no sale nada de esta hoja** (regla 262): ver «Con reforma, de
+> momento sin FM» más abajo. Lo que este documento cuenta de la RES080_FM vale para cuando se vuelva a
+> encender.
+
+## Con reforma, de momento sin FM (2026-12-03)
+
+**Caso:** 26RES060_OP511 (Tomelloso). Se pasó a RES080 y la propuesta salió por WhatsApp con el párrafo
+«Nueva normativa — el bono podría ser mayor» (de 8.049 a 9.132 €). Fran: «desactiva FM en RES080 para que
+no vuelva a salir. De momento no está vigente».
+
+**REGLA — con reforma, sola o en comparativa, el FM no se ofrece.** Un solo interruptor,
+`FM_CON_REFORMA = false` en `avisoFc.js`:
+- `estadoFc` devuelve «no procede» si la simulación lleva `isReforma`, también en cadena: `"true"` sí cuenta
+  y `"false"` no.
+- `estadoFm080` devuelve siempre «no procede».
+
+Con eso `fmPropuesta` se queda sin opciones, y caen solos:
+- el párrafo del mensaje;
+- la hoja 2 y la línea de la portada;
+- la cifra principal FM;
+- el bloque FM del panel de la oportunidad.
+
+Aparte, la calculadora oculta la tarjeta RES080_FM, la tarjeta «Vía FM» y el conmutador «Vía de
+tramitación». El conmutador sigue visible si la vía FM ya estaba elegida, para poder apagarla.
+
+En la comparativa (aerotermia + reforma) cae también la Opción 1. Fran pidió «cuando sea RES080»; se
+decidió así porque la propuesta lleva reforma. Si se quiere solo para la RES080 sola, basta con limitar
+`fmApagadoPorReforma` a `comparativaReforma === false`.
+
+**Se quedan los cálculos:**
+- `res080fm` y `res060fc`;
+- `datos_calculo.via_fm` y su columna en el listado de ADMIN;
+- el expediente.
+
+Para volver a ofrecerlo, se pone el interruptor a `true` y se recuperan de git las pruebas de la RES080_FM
+de `test_fm_propuesta.mjs`, apartados 3 y 4.
+
 ## Qué lleva
 
 **REGLA — toda propuesta en la que alguna opción sube por la vía FM lleva una HOJA más, la 2, detrás de la

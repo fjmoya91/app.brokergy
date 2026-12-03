@@ -24,6 +24,7 @@
  * la RES060_FM: aplicarle el factor de la sustitución sería prometer el bono de otra
  * actuación. Sin los dos CEE simulados la cifra de la RES080_FM es una ESTIMACIÓN
  * (`estimada`) y se dice. Las opciones de la propuesta: `fmPropuesta.js`.
+ * ⚠️ Desde el 03/12/2026 (Fran) con REFORMA no se ofrece NADA: `FM_CON_REFORMA`.
  *
  * REGLA — es del flujo INTERNO. Lo decide quien envía (staff), caso a caso y con el
  * toggle apagado por defecto: hay clientes a los que esperar a 2027 les compensa y
@@ -60,6 +61,20 @@ const fmt = (n) => new Intl.NumberFormat('es-ES', {
 const cierto = (v) => v === true || v === 'true' || v === 1 || v === '1';
 
 /**
+ * REGLA — con REFORMA (RES080), sola o en comparativa, el FM NO se ofrece: «de
+ * momento no está vigente» (Fran, 03/12/2026, 26RES060_OP511, que salió con el
+ * «Nueva normativa» siendo RES080). Ni el párrafo del mensaje, ni la hoja 2 ni la
+ * línea de la portada del PDF, ni la cifra del panel de la oportunidad, ni las
+ * tarjetas y el conmutador de la calculadora. Los CÁLCULOS se quedan (RES080_FM,
+ * RES060_FM, `via_fm`): para volver a ofrecerlo basta con poner esto a `true`.
+ */
+export const FM_CON_REFORMA = false;
+const MOTIVO_SIN_FM_REFORMA = 'la propuesta lleva reforma (RES080) y con reforma el factor multiplicador no se ofrece de momento';
+
+/** ¿Esta simulación lleva reforma y por eso no se ofrece el FM? */
+export const fmApagadoPorReforma = (inputs) => !FM_CON_REFORMA && cierto(inputs?.isReforma);
+
+/**
  * ¿Procede ofrecer el aviso del FM en esta simulación, y si no, POR QUÉ?
  *
  * REGLA — devuelve SIEMPRE un estado con motivo, nunca null a secas. Un control
@@ -80,6 +95,9 @@ export function estadoFc(result, inputs) {
     // Terciario (TER100 / TER173): no hay ficha FM y en la propuesta no sale NADA del
     // multiplicador (Fran, 10/11/2026, 26TER100_OP389).
     if (String(inputs?.sector || '').trim().toLowerCase() === 'terciario') return no('es del sector terciario: el factor multiplicador solo tiene fichas residenciales');
+
+    // Con reforma, de momento nada (`FM_CON_REFORMA`, Fran 03/12/2026).
+    if (fmApagadoPorReforma(inputs)) return no(MOTIVO_SIN_FM_REFORMA);
 
     const isReforma = cierto(inputs?.isReforma);
     // Propuesta de SOLO reforma: su ficha FM es la RES080_FM, no la RES060_FM.
@@ -125,6 +143,8 @@ export function estadoFc(result, inputs) {
  */
 export function estadoFm080(result) {
     const no = (motivo) => ({ procede: false, motivo, actual: 0, fc: 0, extra: 0, dosOpciones: false });
+    // La RES080_FM, de momento, no se ofrece (`FM_CON_REFORMA`, Fran 03/12/2026).
+    if (!FM_CON_REFORMA) return no(MOTIVO_SIN_FM_REFORMA);
     const fm = result?.res080fm;
     if (!fm) return no('faltan los CEE de la reforma con los que calcular la ficha RES080_FM');
     const bloquea = (fm.avisos || []).find((a) => a.tono === 'bloquea');

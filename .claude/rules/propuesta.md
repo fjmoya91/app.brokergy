@@ -57,6 +57,14 @@ paths:
 - La nota explica la base del ahorro y que no es una subvención. La hoja 4 la cita junto al neto.
 - Solo particular residencial con bono. La cifra principal (FM o vigente) NO es de esta regla: es la 252.
 - **Tras tocarlo:** `test_fm_propuesta.mjs`, `test_cifras_propuesta.mjs`, `test_importes_propuesta.js` y medir la portada en el banco `alta-partner-prueba.html?vista=propuesta&precio=1&irpf=1`.
+
+262. **Con REFORMA (RES080), sola o en comparativa, la propuesta NO ofrece el FACTOR MULTIPLICADOR, de momento** (2026-12-03, Fran, 26RES060_OP511, que salió con el «Nueva normativa» siendo RES080: «de momento no está vigente, no debe volver a salir»). Un interruptor, `FM_CON_REFORMA = false` en [logic/avisoFc.js](implementation/frontend/src/features/calculator/logic/avisoFc.js): `estadoFc` con `isReforma` y `estadoFm080` siempre dicen que no procede, así que `fmPropuesta` no da opciones.
+- Se quedan sin FM: el párrafo del mensaje, la hoja 2 y la línea de la portada, la cifra principal FM (regla 252) y el bloque FM del panel de la oportunidad.
+- En la calculadora se ocultan la tarjeta RES080_FM, la tarjeta «Vía FM» y el conmutador «Vía de tramitación». El conmutador sigue visible si la vía FM ya estaba elegida (`ruta_fm`), para poder apagarla.
+- En la comparativa se pierde también la Opción 1 (aerotermia): con reforma, nada.
+- Los CÁLCULOS se quedan (`res080fm`, `res060fc`, `datos_calculo.via_fm` y la columna FM del listado de ADMIN), y el expediente no se toca.
+- Para volver a ofrecerlo: `FM_CON_REFORMA = true` y recuperar de git las pruebas de la RES080_FM en `test_fm_propuesta.mjs`.
+- **Tras tocarlo:** `test_fm_propuesta.mjs`. Ver "Con reforma, de momento sin FM" en "La hoja del FACTOR MULTIPLICADOR en la propuesta".
 - Ver "La NOTA 2 del IRPF en la propuesta".
 
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
@@ -69,7 +77,7 @@ paths:
 - `docs/conocimiento/propuesta/enviada-con-cualquier-envio-y-a-quien-le-ha-llegado.md` — ENVIADA con cualquier envío, y la lista dice A QUIÉN le ha llegado (2026-10-14) · 2,7 KB
 - `docs/conocimiento/propuesta/hibridacion-caldera-retirada-o-mantenida.md` — Hibridación: la propuesta enseña el bono RETIRANDO y MANTENIENDO la caldera (2026-10-01) · 5,4 KB
 - `docs/conocimiento/propuesta/la-colaboracion-y-el-coste-de-los-servicios.md` — La colaboración se ve en la portada, y el coste de los servicios es UNO (2026-10-22) · 4,2 KB
-- `docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md` — La hoja del FACTOR MULTIPLICADOR en la propuesta (2026-11-09) · 20,8 KB
+- `docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md` — La hoja del FACTOR MULTIPLICADOR en la propuesta (2026-11-09) · 22,6 KB
 - `docs/conocimiento/propuesta/la-propuesta-al-titular-aunque-los-avisos-vayan-al-instalador.md` — La propuesta al TITULAR, aunque sus avisos vayan al instalador (2026-10-10) · 2,4 KB
 - `docs/conocimiento/propuesta/mensaje-de-envio-sin-irpf-empresa.md` — El mensaje de envío sin IRPF: empresa y terciario, escueto (2026-11-10) · 2,6 KB
 - `docs/conocimiento/propuesta/nota-2-del-irpf-en-la-propuesta.md` — La NOTA 2 del IRPF en la propuesta (2026-12-01) · 3,0 KB
@@ -113,6 +121,7 @@ en un mensaje APARTE**
   - **REGLA — con «Descuento Certificados» y un colaborador, la bonificación es SUYA.**
   - **REGLA — en la tabla de la portada NO se nombra la tarifa de 702,78 €**
 - `docs/conocimiento/propuesta/la-hoja-del-factor-multiplicador.md`
+  - **REGLA — con reforma, sola o en comparativa, el FM no se ofrece.**
   - **REGLA — toda propuesta en la que alguna opción sube por la vía FM lleva una HOJA más, la 2, detrás de la
 portada, y una línea en la fila del bono de la portada que remite a ella.**
   - **REGLA — sin ACS en el presupuesto, DOS cifras rotuladas y se recomienda la de con ACS**
