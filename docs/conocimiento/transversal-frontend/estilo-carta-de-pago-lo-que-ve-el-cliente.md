@@ -42,12 +42,26 @@ de `.theme-light`, que ya es el tema de día de la app. Arriba va [PanelOportuni
 con el prefijo `.oe-` ([estiloOportunidadEquipo.js](implementation/frontend/src/features/calculator/components/equipo/estiloOportunidadEquipo.js)).
 Sustituye a la insignia oscura del bono que iba fija arriba.
 
-- **Las CIFRAS**, en tarjetas:
-  - el bono que recibe el cliente, con la cifra de la otra vía debajo;
-  - el ahorro en MWh, con el €/MWh;
-  - el margen, solo ADMIN con «Ver BROKERGY» encendido;
-  - el coste final, «obra X € − ayudas · P % cubierto».
-  En el móvil van dos por fila.
+**Homogénea con la del PARTNER** (03/12/2026, Fran: «revisa la calculadora con la sesion de "partner
+proposal" que me gusta más o menos como se ha hecho y sobre eso trabaja, para que sea homogéneo», y
+«en la version movil ni pc no están fijas lo que gana el cliente, lo que gano yo»). Se copia de
+[ResumenOportunidadPartner.jsx](implementation/frontend/src/features/calculator/components/partner/ResumenOportunidadPartner.jsx)
+(`.po-`): las mismas tarjetas, el mismo total en tinta y lo que gana cada uno SIEMPRE a la vista.
+
+- **Columna principal**, arriba y en paralelo:
+  - la tarjeta **FM**, siempre en verde claro (nunca en tinta: competía con el total). Si la FM es la
+    principal (`fmEsPrincipal`, regla 252), su cifra ya está en el lateral, así que la tarjeta da la
+    OTRA vía, «Si no entra en el cupo X € por la vigente, en lugar de Y €, no además»; si no, «Si
+    cumple los requisitos, hasta Y € en lugar de X € por la vigente, no además». Nunca se suman
+    (regla 155). Con la FM bloqueada, apagada;
+  - **«Las cuentas del cliente»**, cuyo total («La obra le queda en») va en caja de TINTA con la cifra
+    en LIMA, como en el partner.
+- **Tramitación**: la CIFRA PRINCIPAL de la propuesta, «Auto · Vigente · FM» (`inputs.via_principal`;
+  «Auto» dice qué saldría y por qué, con la misma `fmEsPrincipal` del PDF). Se guarda con «Guardar».
+  Apagada la vía FM en la propuesta, no se puede tocar: la principal es la vigente. Y «Al aceptar, se
+  tramita por…», solo lectura, con «Cambiarla» hacia «Vía de tramitación». Es OTRA cosa (`ruta_fm`,
+  regla 200): si no coincide con la cifra principal, aviso ámbar («La propuesta da la cifra FM, pero
+  al aceptar se tramitaría por la vigente»).
 - **«Qué ve el cliente en la propuesta»**, con interruptores en dos grupos:
   - «Lo que sale en el PDF»: coste de la obra, precio CAE y ahorro, factor multiplicador, deducción
     IRPF de la obra y ahorro anual;
@@ -59,20 +73,25 @@ Sustituye a la insignia oscura del bono que iba fija arriba.
 - **El MARGEN, plegado** (solo ADMIN): el precio al S.O., el coste de verificación y el ITP, con el
   beneficio neto, el pago al prescriptor y lo que le cuesta al S.O. La comisión se sigue cambiando
   en «Datos económicos».
-- **A la derecha**:
-  - «El cliente recibe», con el IRPF del bono en ámbar;
-  - las DOS vías una al lado de la otra, la principal en tinta;
-  - lo que le falta para la FM;
-  - «Nunca se suman»;
-  - la CIFRA PRINCIPAL de la propuesta: «Auto · Vigente · FM» (`inputs.via_principal`; «Auto» dice
-    qué saldría y por qué, con la misma `fmEsPrincipal` del PDF, regla 252). Se guarda con «Guardar».
-    Apagada la vía FM en la propuesta, no se puede tocar: la principal es la vigente;
-  - «Al aceptar, se tramita por…», solo lectura, con «Cambiarla» hacia «Vía de tramitación». Es OTRA
-    cosa (`ruta_fm`, regla 200): si no coincide con la cifra principal, aviso ámbar («La propuesta da
-    la cifra FM, pero al aceptar se tramitaría por la vigente»).
+- **El lateral** (`LateralOportunidadEquipo`, sticky desde 1280 px): «El cliente recibe» con el bono
+  (`#oe-cifras`) y debajo «Si no cumple la FM: X €» (la otra vía); una lista con «La obra le queda en»,
+  el ahorro y el **margen** (solo ADMIN con «Ver BROKERGY», regla 260), y la tarjeta «Siguiente paso»
+  con UNA acción naranja; su «Aceptar» se desactiva con cambios sin guardar.
+- **Lo que gana cada uno, SIEMPRE a la vista** (`BarraOportunidadEquipo`): una píldora en tinta con el
+  bono en lima, «La obra le queda en» y el margen (solo ADMIN), más el botón de la propuesta.
+  - De 768 a 1279 px, `.oe-barra-pc`, sticky abajo en el flujo.
+  - Por debajo de 768 px, `.oe-barra-movil`, fija sobre `--barra-movil` (regla 239) y **con portal a
+    `body`** (regla 29.b: el `transform` de `animate-fade-in` rompía el `fixed`); el botón, redondo.
+  - Las dos se esconden mientras `#oe-cifras` se ve (IntersectionObserver), para no repetirlo.
+  - ⚠️ Ningún antepasado puede llevar `overflow:hidden`: el que scrollea es el `<main>` de
+    `DashboardLayout` y el sticky se rompería.
+- **El margen, en TINTA con un candado**, nunca en naranja oscuro: se leía como un aviso en rojo
+  (avisos en ámbar, nunca en rojo). Lateral, plegado y barra redondean igual (euros sin céntimos).
 
 El resto de pantallas internas siguen oscuras. Banco: `alta-partner-prueba.html?vista=equipo`
-(`&rol=trabajador`, `&ruta=fm`, `&principal=fm|vigente`, `&fm=no|bloquea`, `&irpf=1`), con las cifras de `calculateFinancials`.
+(`&rol=trabajador`, `&ruta=fm`, `&principal=fm|vigente`, `&fm=no|bloquea`, `&irpf=1`, `&sucio=1`), con las cifras de `calculateFinancials`.
+Se mira a 1440 px (lateral fijo), a 1024 (barra abajo) y a 390 (píldora con tres cifras y el botón
+redondo, sin cortar), y con `rol=trabajador` no puede salir ningún margen.
 
 **Las páginas de referencia** (copiar de ahí, no reinventar):
 - [RecibidoCobroView.jsx](implementation/frontend/src/features/cobro/views/RecibidoCobroView.jsx):

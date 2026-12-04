@@ -16,8 +16,10 @@
  *     para tramitar; `&rol=distribuidor`: con el instalador de la obra;
  *   · la OPORTUNIDAD vista por el EQUIPO (`?vista=equipo`, ADMIN; `&rol=trabajador`,
  *     `&ruta=fm` vía de tramitación, `&principal=fm|vigente` la cifra principal forzada,
- *     `&fm=no|bloquea`, `&irpf=1` con el IRPF del bono descontado), con el
- *     panel crema de arriba y el formulario de siempre en `.theme-light`.
+ *     `&fm=no|bloquea`, `&irpf=1` con el IRPF del bono descontado, `&sucio=1` con
+ *     cambios sin guardar): la misma forma que la del partner — cabecera, lateral fijo
+ *     con las cifras, panel, el formulario de siempre en `.theme-light` y la barra
+ *     de abajo cuando el bono se va de la vista.
  *   · la PROPUESTA (`?vista=propuesta`, ADMIN): el `ProposalModal` de verdad con el
  *     cálculo de la app (`computeFullCalculatorResult`) sobre una unifamiliar de prueba en
  *     zona D3; `&principal=fm|vigente` (forzar la cifra principal; sin él decide
@@ -44,7 +46,8 @@ import LandingFunnelView from '../features/landing/views/LandingFunnelView';
 import { ResumenOportunidadPartner } from '../features/calculator/components/partner/ResumenOportunidadPartner';
 import { CorregirDatosPartner } from '../features/calculator/components/partner/CorregirDatosPartner';
 import { CalculatorForm } from '../features/calculator/components/CalculatorForm';
-import { PanelOportunidadEquipo } from '../features/calculator/components/equipo/PanelOportunidadEquipo';
+import { CabeceraOportunidadEquipo, LateralOportunidadEquipo, PanelOportunidadEquipo, BarraOportunidadEquipo } from '../features/calculator/components/equipo/PanelOportunidadEquipo';
+import { CSS_PAGINA_EQUIPO } from '../features/calculator/components/equipo/estiloOportunidadEquipo';
 import { calculateFinancials } from '../features/calculator/logic/calculation';
 import { ProposalModal } from '../features/calculator/components/ProposalModal';
 import { computeFullCalculatorResult } from '../features/landing/data/landingCalculation';
@@ -197,18 +200,34 @@ function OportunidadEquipo({ user }) {
     }));
     const result = resultBanco(datos, { fm });
     const esAdmin = user.rol === 'ADMIN';
+    const sucio = params.get('sucio') === '1';
+    const accion = (a) => console.info('[banco] acción', a);
+    // Como en la app: el que hace scroll es un <main> (DashboardLayout), no la ventana.
     return (
-        <div className="min-h-screen bg-bkg-base p-3 md:p-6">
-            <div className="max-w-[1400px] mx-auto animate-fade-in text-white theme-light oe-pagina">
-                <style>{'.oe-pagina{background:#faf9f7;border-radius:28px;padding:20px 16px 28px;color-scheme:light}@media(min-width:768px){.oe-pagina{padding:26px 28px 34px}}'}</style>
-                <PanelOportunidadEquipo inputs={datos} result={result} setInputs={setDatos} isAdmin={esAdmin} verMargen={esAdmin}
-                    onAccion={(a) => console.info('[banco] acción', a)} onVerFm={() => console.info('[banco] ver FM')} onVerVia={() => console.info('[banco] ver vía')} />
-                <CalculatorForm inputs={datos} onInputChange={(fn) => setDatos((prev) => (typeof fn === 'function' ? fn(prev) : { ...prev, ...fn }))}
-                    onCalculate={() => {}} result={result} showBrokergy={esAdmin}
-                    demandMode={datos.demandMode} onDemandModeChange={(m) => setDatos((p) => ({ ...p, demandMode: m }))}
-                    xmlDemandData={datos.xmlDemandData} onOpenEmisionesTable={() => {}} dbModels={[]} />
+        <main className="h-screen overflow-y-auto bg-bkg-base p-3 md:p-6">
+            <div className="max-w-[1400px] mx-auto animate-fade-in text-white theme-light oe-pagina oe-con-barra">
+                <style>{CSS_PAGINA_EQUIPO}</style>
+                <div className="oe-layout">
+                    <CabeceraOportunidadEquipo inputs={datos} sinGuardar={sucio} onAccion={accion} />
+                    <LateralOportunidadEquipo inputs={datos} result={result} sinGuardar={sucio} verMargen={esAdmin}
+                        onAccion={accion} onAceptar={() => accion('aceptar')} onVerFm={() => console.info('[banco] ver FM')} />
+                    <PanelOportunidadEquipo inputs={datos} result={result} setInputs={setDatos} isAdmin={esAdmin} verMargen={esAdmin}
+                        onVerFm={() => console.info('[banco] ver FM')} onVerVia={() => console.info('[banco] ver vía')} />
+                    <div className="oe-a-form">
+                        <CalculatorForm inputs={datos} onInputChange={(fn) => setDatos((prev) => (typeof fn === 'function' ? fn(prev) : { ...prev, ...fn }))}
+                            onCalculate={() => {}} result={result} showBrokergy={esAdmin}
+                            demandMode={datos.demandMode} onDemandModeChange={(m) => setDatos((p) => ({ ...p, demandMode: m }))}
+                            xmlDemandData={datos.xmlDemandData} onOpenEmisionesTable={() => {}} dbModels={[]} />
+                    </div>
+                    <div className="oe-a-res">
+                        <div style={{ background: '#fff', borderRadius: 24, padding: 24, minHeight: 420, color: '#6b6460', fontSize: 14 }}>
+                            (Aquí va «Resultados» de siempre, el `ResultsPanel`: en el banco no se monta.)
+                        </div>
+                    </div>
+                </div>
+                <BarraOportunidadEquipo inputs={datos} result={result} verMargen={esAdmin} onAccion={accion} />
             </div>
-        </div>
+        </main>
     );
 }
 

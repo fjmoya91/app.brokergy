@@ -1,35 +1,54 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useModal } from '../../../../context/ModalContext';
 import { CSS_OPORTUNIDAD_EQUIPO } from './estiloOportunidadEquipo';
 import { fmPropuesta, fmEsPrincipal, principalFmPropuesta, plazoFm, motivoVigente } from '../../logic/fmPropuesta';
+import { pasoOportunidad, cuentasCliente } from '../partner/ResumenOportunidadPartner';
 
 // ─────────────────────────────────────────────────────────────────────────────
-// La OPORTUNIDAD vista por el EQUIPO (ADMIN y TRABAJADOR), arriba de la
-// calculadora, con la piel «carta de pago» (regla 164; Fran, 01/12/2026: rediseño
-// validado en Claude Design). Sustituye a la barra oscura del bono.
+// La OPORTUNIDAD vista por el EQUIPO (ADMIN y TRABAJADOR), con la piel «carta de
+// pago» (regla 164).
 //
-//   · Cuatro cifras: el bono (vigente o FM, la que MANDA en la propuesta, y la otra
-//     en pequeño, nunca sumada), el ahorro y su €/MWh, el margen (solo ADMIN, con
-//     la vista BKG) y el coste final para el cliente.
-//   · «Qué ve el cliente en la propuesta»: los interruptores del PDF por grupos, con
-//     una línea de qué hace cada uno, y «La portada dirá: …» en vivo.
-//   · El margen, PLEGADO (solo ADMIN).
-//   · Las dos vías; la CIFRA PRINCIPAL (Auto · Vigente · FM → `inputs.via_principal`,
-//     lo que lee `fmEsPrincipal`, regla 252) y «Al aceptar, se tramita por», que es
-//     otra cosa (`ruta_fm`, regla 200): si no coinciden, aviso en ámbar.
+// 03/12/2026 (Fran: «revisa la calculadora con la sesión de partner proposal, que me
+// gusta más o menos como se ha hecho, y sobre eso trabaja, para que sea homogéneo»;
+// y «ni en el móvil ni en el PC están fijas lo que gana el cliente, lo que gano yo»):
+// es la MISMA página que la del partner (`ResumenOportunidadPartner`, `.po-`) —
+// cabecera con la dirección y los cuatro pasos, el bono, lo que va a su lado, las
+// cuentas del cliente y «Siguiente paso» con UNA acción naranja— más lo que es solo
+// del equipo: qué ve el cliente en la propuesta, la tramitación y el margen.
+//
+// Las cifras (el bono, lo que le queda la obra al cliente y el margen, este SOLO
+// ADMIN con la vista BKG, regla 260) se quedan A LA VISTA mientras se baja por el
+// formulario:
+//   · ≥ 1280 px: la columna derecha (`LateralOportunidadEquipo`) es sticky;
+//   · 768–1279 px: una barra pegada abajo, en el flujo (`.oe-barra-pc`);
+//   · < 768 px: una barra fija sobre la barra de pestañas, con portal a <body>
+//     (`.oe-barra-movil`, regla 29.b: el `transform` de `animate-fade-in` rompe
+//     el `position:fixed` dentro de la página).
+// Las dos barras se esconden mientras la tarjeta del bono (`#oe-cifras`) se ve.
+//
+// Cinco piezas, para que la calculadora las coloque en su rejilla (`.oe-layout`):
+// `CabeceraOportunidadEquipo` (y el ÚNICO <style>), `LateralOportunidadEquipo`,
+// `PanelOportunidadEquipo`, `BarraOportunidadEquipo` y el cálculo que comparten,
+// `datosOportunidadEquipo` (puro, sin estado).
 //
 // Los interruptores escriben los MISMOS `inputs` que «Datos económicos» (siguen
 // también allí): solo estado de la pantalla, se guardan con «Guardar». La única
 // excepción es «Vía del factor multiplicador», que se guarda AL MOMENTO por su
 // ruta (`fm-en-propuesta`, regla 203.b), igual que el botón de la vista previa.
+// La cifra principal (vigente o FM) es la del PDF: `fmEsPrincipal` (regla 252),
+// nunca sumadas (155).
 // ─────────────────────────────────────────────────────────────────────────────
 
 const cierto = (v) => v === true || v === 'true';
 const eur = (n) => `${String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €`;
 const eur2 = (n) => `${new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(Number(n) || 0)} €`;
 const num = (n, d = 2) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: 'always' }).format(Number(n) || 0);
-const pct = (n) => `${Math.round(Number(n) || 0)} %`;
+const signo = (n) => (n < 0 ? `− ${eur(-n)}` : `+ ${eur(n)}`);
+const capital = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : '');
+
+const PASOS = ['Simulación', 'Propuesta enviada', 'Aceptada', 'Expediente'];
 
 const Ico = ({ d, size = 16, color = 'currentColor' }) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
@@ -37,6 +56,7 @@ const Ico = ({ d, size = 16, color = 'currentColor' }) => (
 const ICO_CANDADO = <><rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></>;
 const ICO_DOC = <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /></>;
 const ICO_FLECHA = <path d="M6 9l6 6 6-6" />;
+const ICO_OK = <path d="M5 12.5l4.5 4.5L19 7.5" />;
 
 function Interruptor({ on, onClick, etiqueta, disabled = false, title }) {
     return (
@@ -47,21 +67,44 @@ function Interruptor({ on, onClick, etiqueta, disabled = false, title }) {
     );
 }
 
+function titularConMunicipio(direccion, municipio) {
+    const d = String(direccion || '').trim();
+    const m = String(municipio || '').trim();
+    if (!d) return <>Oportunidad</>;
+    const k = m ? d.toUpperCase().indexOf(m.toUpperCase()) : -1;
+    if (k < 0) return <>{d}</>;
+    return <>{d.slice(0, k)}<span className="oe-mark">{d.slice(k, k + m.length)}</span>{d.slice(k + m.length)}</>;
+}
+
+function ListaCuentas({ cuentas }) {
+    return (
+        <ul>
+            {cuentas.lineas.map((l) => (
+                <li key={l.k} className={l.k === 'obra' ? 'obra' : ''}>
+                    <span>{l.texto}{l.nota ? <small> · {l.nota}</small> : null}</span>
+                    <b>{l.k === 'obra' ? eur(l.eur) : signo(l.eur)}</b>
+                </li>
+            ))}
+        </ul>
+    );
+}
+
+// La deducción llega con la renta, no al acabar la obra: el total lo dice.
+function TotalCuentas({ cuentas }) {
+    const conIrpf = cuentas.lineas.some((l) => l.k === 'irpf');
+    return (
+        <div className="oe-total">
+            <span>La obra le queda en{conIrpf && <small>tras la deducción en su declaración de la renta</small>}</span>
+            <strong>{eur(cuentas.total)}</strong>
+        </div>
+    );
+}
+
 /**
- * @param {object} p
- * @param {object} p.inputs
- * @param {object} p.result
- * @param {Function} p.setInputs       el `setInputs` de la calculadora (acepta función)
- * @param {boolean} p.isAdmin
- * @param {boolean} p.verMargen         ADMIN con la vista BKG
- * @param {Function} p.onAccion         'pdf' | 'guardar' (los popups de ResultsPanel)
- * @param {Function} p.onVerFm          abre el desglose de la ficha FM
- * @param {Function} p.onVerVia         baja a «Vía de tramitación»
+ * Lo que comparten las cuatro piezas, calculado UNA vez con las mismas reglas que el
+ * PDF. Puro: sin estado ni efectos. `null` si aún no hay resultado.
  */
-export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, isAdmin = false, verMargen = false, onAccion, onVerFm, onVerVia }) {
-    const { showAlert } = useModal();
-    const [margenAbierto, setMargenAbierto] = useState(false);
-    const [guardandoFm, setGuardandoFm] = useState(false);
+export function datosOportunidadEquipo(inputs = {}, result, expediente = null) {
     if (!result?.financials) return null;
 
     const particular = !inputs.titularType || inputs.titularType === 'particular';
@@ -86,12 +129,196 @@ export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, isAdmin
     const bloqueaFm = (fc?.avisos || []).find((a) => a.tono === 'bloquea')?.texto || null;
     const plazo = plazoFm(inputs);
     const rutaFm = cierto(inputs.ruta_fm);
+    const fmEnPropuesta = inputs.fm_en_propuesta !== false;
+
+    const otraFm = !principalFm && conFm && !bloqueaFm ? fmOp.fm : null;
+    const precioIva = inputs.titularType && inputs.titularType !== 'particular' ? ' + IVA' : '';
+    const avisosFm = conFm && !bloqueaFm ? (fc?.avisos || []).filter((a) => a.tono !== 'ok' && a.texto).slice(0, 4) : [];
+    const baseFm = Number(fmOp?.actual) || Number(vig.caeBonus) || 0;
+    const ratio = baseFm > 0 && Number(fmOp?.fm) > 0 ? fmOp.fm / baseFm : 0;
+    const ratioTexto = ratio >= 1.15 ? `×${num(ratio, 1)}` : null;
+
+    // Las cuentas del cliente, las MISMAS del partner (regla 156: el total es la suma
+    // de lo impreso), con la cifra que manda.
+    const cuentas = cuentasCliente(f);
+    const segunda = dual && !soloReforma ? result.financialsRes080 : null;
+    const cuentas2 = segunda ? cuentasCliente(segunda) : null;
+
+    // El paso y la acción.
+    const estado = String(inputs.estado || '').toUpperCase();
+    const paso = expediente
+        ? { i: 3, texto: `Ya es el expediente ${expediente.numero_expediente}.` }
+        : pasoOportunidad(inputs.estado, null);
+    const conAccion = !expediente && estado !== 'ACEPTADA';
+    const etiquetaAccion = conAccion
+        ? (['ENVIADA', 'PRE-ACEPTADO'].includes(estado) ? 'Volver a enviar la propuesta' : 'Ver y enviar la propuesta')
+        : 'Ver la propuesta';
+
+    return {
+        result, particular, terciario, dual, soloReforma, vig, fmFin, principalFm, f, fmEst, autoFm, modoPrincipal,
+        fmOp, conFm, fc, bloqueaFm, plazo, rutaFm, fmEnPropuesta, otraFm, precioIva, avisosFm, ratioTexto,
+        cuentas, segunda, cuentas2, estado, paso, conAccion, etiquetaAccion,
+    };
+}
+
+/**
+ * Arriba, a todo el ancho: dónde, de quién y en qué paso va. Lleva el ÚNICO <style>
+ * de la página del equipo (las otras piezas lo dan por cargado).
+ */
+export function CabeceraOportunidadEquipo({ inputs = {}, expediente = null, sinGuardar = false, onAccion }) {
+    const estado = String(inputs.estado || '').toUpperCase();
+    const paso = expediente
+        ? { i: 3, texto: '' }
+        : pasoOportunidad(inputs.estado, null);
+    return (
+        <header className="oe oe-a-cab">
+            <style>{CSS_OPORTUNIDAD_EQUIPO}</style>
+            <div className="oe-cab">
+                <div style={{ minWidth: 0 }}>
+                    <p className="oe-eti">{inputs.isReforma ? 'Reforma con aerotermia' : inputs.hibridacion ? 'Hibridación con aerotermia' : 'Caldera → aerotermia'}</p>
+                    <h1 className="oe-h1">{titularConMunicipio(inputs.direccion, inputs.municipio)}</h1>
+                    {inputs.referenciaCliente && <p className="oe-ref">{inputs.referenciaCliente}</p>}
+                </div>
+                {inputs.id_oportunidad && (
+                    <div className="oe-chips"><span className="oe-chip">{inputs.id_oportunidad} · {estado || 'PTE ENVIAR'}</span></div>
+                )}
+            </div>
+
+            <ol className="oe-barras" aria-label={`Paso ${paso.i + 1} de ${PASOS.length}`}>
+                {PASOS.map((p, i) => (
+                    <li key={p} className={i < paso.i ? 'hecho' : i === paso.i ? 'ahora' : ''} aria-current={i === paso.i ? 'step' : undefined}>
+                        <span aria-hidden="true" />{p}
+                    </li>
+                ))}
+            </ol>
+
+            {sinGuardar && (
+                <div className="oe-guardar" role="status">
+                    <p>Has cambiado datos y aún no están guardados.</p>
+                    {onAccion && <button type="button" className="oe-btn2" onClick={() => onAccion('guardar')}>Guardar cambios</button>}
+                </div>
+            )}
+        </header>
+    );
+}
+
+/**
+ * La columna derecha (sticky a ≥ 1280 px; arriba del todo en el móvil): el bono, lo
+ * que le queda la obra, el ahorro, el margen (solo con `verMargen`) y la acción.
+ */
+export function LateralOportunidadEquipo({ inputs = {}, result, expediente = null, sinGuardar = false, verMargen = false, onAccion, onAceptar, onVerFm }) {
+    const d = datosOportunidadEquipo(inputs, result, expediente);
+    if (!d) return null;
+    const { particular, terciario, dual, soloReforma, vig, principalFm, f, fmOp, conFm, bloqueaFm, plazo, otraFm, precioIva, cuentas, segunda, paso, conAccion, etiquetaAccion } = d;
+    const accion = (a) => () => onAccion?.(a);
+    const conIrpfObra = !!cuentas?.lineas.some((l) => l.k === 'irpf');
+    const conMargen = verMargen && f.profitBrokergy !== undefined;
+    const puedeAceptar = !!onAceptar && conAccion;
+
+    return (
+        <aside id="oe-lado" className="oe oe-a-lado" aria-label="Las cifras de la oportunidad">
+            <div id="oe-cifras" className="oe-card">
+                <p className="oe-eti">{dual ? (soloReforma ? 'Bono CAE · con reforma' : 'Opción 1 · solo aerotermia') : 'El cliente recibe'}</p>
+                <p className="oe-cifra">{eur(f.caeBonus)}</p>
+                <p className="oe-cifra-sub">
+                    {principalFm
+                        ? `Por factor multiplicador · estimado · se pide desde el ${plazo.desde}`
+                        : 'Bono Energético CAE · estimado · se cobra al justificar la obra'}
+                </p>
+                {principalFm ? (
+                    <p className="oe-otra">Si no cumple la FM: <b>{eur(vig.caeBonus)}</b></p>
+                ) : otraFm ? (
+                    <p className="oe-otra">{fmOp.sinAcs ? 'Añadiendo el ACS, por la FM: ' : 'Por la FM, si cumple: '}<button type="button" className="oe-link" onClick={onVerFm}>hasta {eur(otraFm)}</button></p>
+                ) : conFm && bloqueaFm ? (
+                    <p className="oe-otra">FM: <button type="button" className="oe-link" onClick={onVerFm}>no se puede pedir</button></p>
+                ) : segunda ? (
+                    <p className="oe-otra">Opción 2 con reforma: <b>{eur(segunda.caeBonus)}</b></p>
+                ) : null}
+
+                <ul className="oe-datos">
+                    {cuentas ? (
+                        <li>
+                            <span>La obra le queda en{conIrpfObra && <small>tras la deducción del IRPF</small>}</span>
+                            <b>{eur(cuentas.total)}</b>
+                        </li>
+                    ) : (
+                        <li className="ahorro"><span>La obra le queda en</span><b>Sin presupuesto</b></li>
+                    )}
+                    <li className="ahorro">
+                        <span>Ahorro</span>
+                        <b>{num(f.savingsMwh)} MWh · {num(f.finalPriceClient, 0)} €/MWh{precioIva}</b>
+                    </li>
+                    {conMargen && (
+                        <li className="margen">
+                            <span><Ico d={ICO_CANDADO} size={14} />Margen BROKERGY</span>
+                            <b>{eur(f.profitBrokergy)}</b>
+                        </li>
+                    )}
+                </ul>
+                {particular && !terciario && (
+                    <p className="oe-nota">{cierto(inputs.aplicarIrpfCae)
+                        ? `Ya descontado el IRPF del bono: ${eur(f.irpfCaeAmount)}.`
+                        : 'Tributa en su IRPF como ganancia patrimonial: no se descuenta (nota 2).'}</p>
+                )}
+            </div>
+
+            <div className="oe-card">
+                <p className="oe-eti">Siguiente paso</p>
+                <p className="oe-accion-t">{paso.texto}</p>
+                {puedeAceptar && (
+                    <button type="button" className="oe-btn-aceptar" style={{ marginTop: 14 }} onClick={onAceptar}
+                        disabled={sinGuardar} title={sinGuardar ? 'Guarda antes los cambios' : undefined}>
+                        <Ico d={ICO_OK} size={18} />Aceptar la oportunidad
+                    </button>
+                )}
+                {onAccion && (
+                    <>
+                        <button type="button" className="oe-btn" style={{ marginTop: puedeAceptar ? 8 : 14 }} onClick={accion('pdf')}>
+                            <Ico d={ICO_DOC} size={18} />{etiquetaAccion}
+                        </button>
+                        <div className="oe-sec">
+                            <button type="button" onClick={accion('guardar')}>Guardar</button>
+                            <button type="button" onClick={accion('tabla')}>Imagen resumen</button>
+                            {inputs.id_oportunidad && <button type="button" onClick={accion('fotos')}>Fotos</button>}
+                            {inputs.id_oportunidad && <button type="button" onClick={accion('historial')}>Historial</button>}
+                        </div>
+                    </>
+                )}
+            </div>
+        </aside>
+    );
+}
+
+/**
+ * La columna principal, encima del formulario: la vía FM (o la opción 2 de la
+ * reforma) y las cuentas del cliente en paralelo, la tramitación, qué ve el
+ * cliente en la propuesta y el margen plegado (solo con `verMargen`).
+ *
+ * @param {object} p
+ * @param {object} p.inputs
+ * @param {object} p.result
+ * @param {Function} p.setInputs       el `setInputs` de la calculadora (acepta función)
+ * @param {object|null} p.expediente
+ * @param {boolean} p.isAdmin
+ * @param {boolean} p.verMargen         ADMIN con la vista BKG
+ * @param {Function} p.onVerFm          abre el desglose de la ficha FM
+ * @param {Function} p.onVerVia         baja a «Vía de tramitación»
+ */
+export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, expediente = null, isAdmin = false, verMargen = false, onVerFm, onVerVia }) {
+    const { showAlert } = useModal();
+    const [margenAbierto, setMargenAbierto] = useState(false);
+    const [guardandoFm, setGuardandoFm] = useState(false);
+    const d = datosOportunidadEquipo(inputs, result, expediente);
+    if (!d) return null;
+    const {
+        particular, terciario, soloReforma, vig, principalFm, f, autoFm, modoPrincipal, fmOp, conFm, bloqueaFm, plazo,
+        rutaFm, fmEnPropuesta, otraFm, precioIva, avisosFm, ratioTexto, cuentas, segunda, cuentas2,
+    } = d;
 
     const set = (k, v) => setInputs((prev) => ({ ...prev, [k]: v }));
     const flip = (k) => () => setInputs((prev) => ({ ...prev, [k]: !cierto(prev[k]) }));
 
     // «Vía del factor multiplicador» en la propuesta: se guarda AL MOMENTO (203.b).
-    const fmEnPropuesta = inputs.fm_en_propuesta !== false;
     const cambiarFmEnPropuesta = async () => {
         const next = !fmEnPropuesta;
         if (!next && rutaFm) { showAlert?.('Con la vía FM elegida, la propuesta va por el factor multiplicador: no se puede quitar.', 'Factor multiplicador', 'info'); return; }
@@ -108,11 +335,6 @@ export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, isAdmin
             setGuardandoFm(false);
         }
     };
-
-    // ── Las cifras ──
-    const obra = Math.round(Number(f.presupuestoTotal ?? f.presupuesto) || 0);
-    const otraFm = !principalFm && conFm && !bloqueaFm ? fmOp.fm : null;
-    const precioIva = inputs.titularType && inputs.titularType !== 'particular' ? ' + IVA' : '';
 
     // ── «Qué ve el cliente en la propuesta» ──
     const grupos = [
@@ -154,194 +376,252 @@ export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, isAdmin
     partes.push(cierto(inputs.discountCertificates) ? 'gestión 0 €' : `gestión ${eur(vig.caeMaintenanceCost || 250)}`);
     if (isAdmin && inputs.condicionesReforzadas) partes.push('casilla de exclusiva al aceptar');
 
-    return (
-        <section className="oe" aria-label="Resumen de la oportunidad para el equipo">
-            <style>{CSS_OPORTUNIDAD_EQUIPO}</style>
+    const conMargen = verMargen && f.profitBrokergy !== undefined;
+    const ladoOpcion2 = !conFm && !!segunda;
 
-            {/* ── Las cuatro cifras ── */}
-            <div className="oe-cifras">
-                <div className="oe-card oe-k">
-                    <div className="oe-filete" />
-                    <p className="oe-eti">{soloReforma ? 'Bono · con reforma' : dual ? 'Bono · opción 1' : 'Bono para el cliente'} · {principalFm ? 'vía FM' : 'vía vigente'}</p>
-                    <p className="oe-cifra">{eur(f.caeBonus)}</p>
-                    {principalFm ? (
-                        <p className="oe-sub">Si no cumple la FM: <b>{eur(vig.caeBonus)}</b></p>
-                    ) : otraFm ? (
-                        <p className="oe-sub">{fmOp.sinAcs ? 'Añadiendo el ACS, por la FM: ' : 'Por la FM, si cumple: '}<button type="button" className="oe-link" onClick={onVerFm}>hasta {eur(otraFm)}</button></p>
-                    ) : conFm && bloqueaFm ? (
-                        <p className="oe-sub">FM: <button type="button" className="oe-link" onClick={onVerFm}>no se puede pedir</button></p>
-                    ) : dual && !soloReforma ? (
-                        <p className="oe-sub">Opción 2 con reforma: <b>{eur(result.financialsRes080.caeBonus)}</b></p>
-                    ) : <p className="oe-sub">Se cobra al justificar la obra</p>}
-                </div>
-                <div className="oe-card oe-k">
-                    <p className="oe-eti">Ahorro de energía</p>
-                    <p className="oe-cifra">{num(f.savingsMwh)} <small>MWh/año</small></p>
-                    <p className="oe-sub">a {num(f.finalPriceClient, 0)} €/MWh para el cliente{precioIva}</p>
-                </div>
-                {verMargen && f.profitBrokergy !== undefined && (
-                    <div className="oe-card oe-k">
-                        <p className="oe-eti oe-eti-ico">Margen BROKERGY <Ico d={ICO_CANDADO} size={12} /></p>
-                        <p className="oe-cifra oe-margen">{eur(f.profitBrokergy)}</p>
-                        <p className="oe-sub">{num(f.caePriceBrokergy, 0)} €/MWh · solo lo ve ADMIN</p>
+    return (
+        <section className="oe oe-a-panel" aria-label="Resumen de la oportunidad para el equipo">
+            {/* ── Arriba, en paralelo: la vía FM (o la opción 2) y las cuentas del cliente ── */}
+            <div className={`oe-par${conFm || ladoOpcion2 ? '' : ' solo'}`}>
+                {conFm && (
+                    <div className={`oe-fm${bloqueaFm ? ' apagado' : ''}`}>
+                        <div className="oe-fm-cab">
+                            <p className="oe-fm-eti">{principalFm ? 'La propuesta va por factor multiplicador' : 'Con factor multiplicador'}</p>
+                            {ratioTexto && !bloqueaFm && <span className="oe-x">{ratioTexto}</span>}
+                        </div>
+                        {/* Si algo lo impide, no se enseña una cifra que no se puede pedir.
+                            Con la FM de cifra principal, su importe ya está en el lateral
+                            («El cliente recibe»): aquí va la OTRA vía, la de si no entra. */}
+                        {!bloqueaFm ? (
+                            <>
+                                {principalFm ? (
+                                    <>
+                                        <p className="oe-fm-cifra"><small>Si no entra en el cupo</small>{eur(fmOp.actual)}</p>
+                                        <p className="oe-fm-enlugar">por la vigente, en lugar de {fmOp.estimada ? '≈ ' : ''}{eur(fmOp.fm)}, no además</p>
+                                    </>
+                                ) : (
+                                    <>
+                                        <p className="oe-fm-cifra"><small>Si cumple los requisitos, hasta</small>{fmOp.estimada ? '≈ ' : ''}{eur(fmOp.fm)}</p>
+                                        <p className="oe-fm-enlugar">en lugar de {eur(fmOp.actual)} por la vigente, no además</p>
+                                    </>
+                                )}
+                                <p className="t">
+                                    {fmOp.ficha} · se pide del {plazo.desde} al {plazo.hasta}, por orden y con cupo. La vigente ({fmOp.fichaVigente}) se pide al acabar la obra.
+                                </p>
+                                {avisosFm.length > 0 && (
+                                    <ul className="oe-req">
+                                        {avisosFm.map((a, i) => <li key={i}>{a.texto}</li>)}
+                                    </ul>
+                                )}
+                            </>
+                        ) : (
+                            <p className="t">Ahora mismo no se puede pedir. {capital(bloqueaFm)}</p>
+                        )}
+                        <div className="oe-fm-pie">
+                            <p className="oe-nota">Nunca se suman: es una cifra u otra.{onVerFm && <> <button type="button" className="oe-link" onClick={onVerFm}>Ver el cálculo</button></>}</p>
+                        </div>
                     </div>
                 )}
-                <div className="oe-card oe-k">
-                    <p className="oe-eti">Coste final para el cliente</p>
-                    <p className="oe-cifra">{eur(f.costeFinal)}</p>
-                    <p className="oe-sub">{obra > 0 ? `obra ${eur(obra)} − ayudas · ${pct(f.porcentajeCubierto)} cubierto` : 'sin presupuesto de obra'}</p>
+
+                {ladoOpcion2 && (
+                    <div className="oe-card">
+                        <p className="oe-eti">Opción 2 · aerotermia y reforma</p>
+                        <p className="oe-cifra oe-cifra-2">{eur(segunda.caeBonus)}</p>
+                        <p className="oe-cifra-sub">Bono CAE con la reforma · se cobra al justificar la obra</p>
+                    </div>
+                )}
+
+                <div className="oe-card oe-cuentas">
+                    <p className="oe-eti">Las cuentas del cliente{cuentas2 ? ' · opción 1' : ''}</p>
+                    {cuentas ? (
+                        <>
+                            <ListaCuentas cuentas={cuentas} />
+                            <TotalCuentas cuentas={cuentas} />
+                        </>
+                    ) : (
+                        <p className="oe-nota" style={{ marginTop: 8 }}>Sin presupuesto de la obra: la propuesta solo da la ayuda.</p>
+                    )}
+                    {cuentas2 && (
+                        <>
+                            <p className="oe-eti" style={{ marginTop: 18 }}>Opción 2 · aerotermia y reforma</p>
+                            <ListaCuentas cuentas={cuentas2} />
+                            <TotalCuentas cuentas={cuentas2} />
+                        </>
+                    )}
                 </div>
             </div>
 
-            <div className="oe-grid">
-                <div className="oe-col">
-                    {/* ── Paso 4: qué ve el cliente ── */}
-                    <section className="oe-card oe-paso">
-                        <div className="oe-paso-cab">
-                            <h2 className="oe-h2">Qué ve el cliente en la <span className="oe-mark">propuesta</span></h2>
-                            {onAccion && (
-                                <div className="oe-acc">
-                                    <button type="button" className="oe-btn2" onClick={() => onAccion('guardar')}>Guardar</button>
-                                    <button type="button" className="oe-btn" onClick={() => onAccion('pdf')}><Ico d={ICO_DOC} />Ver propuesta</button>
-                                </div>
-                            )}
+            {/* ── La cifra principal y la vía por la que se tramita ── */}
+            {conFm && !bloqueaFm && (
+                <section className="oe-card oe-tram">
+                    <div className="oe-tram-fila">
+                        <span className="oe-tram-t" id="oe-principal-t">Cifra principal de la propuesta</span>
+                        <div className="oe-seg" role="radiogroup" aria-labelledby="oe-principal-t">
+                            {[['auto', `Auto · ${autoFm ? 'FM' : 'vigente'}`], ['vigente', 'Vigente'], ['fm', 'FM']].map(([v, t]) => (
+                                <button key={v} type="button" role="radio" aria-checked={modoPrincipal === v}
+                                    className={modoPrincipal === v ? 'on' : ''}
+                                    disabled={!fmEnPropuesta}
+                                    onClick={() => set('via_principal', v === 'auto' ? null : v)}>{t}</button>
+                            ))}
                         </div>
-                        {grupos.map((g) => (
-                            <div key={g.titulo}>
-                                <p className="oe-eti oe-grupo">{g.titulo}</p>
-                                {g.filas.map((r) => (
-                                    <div key={r.k} className="oe-fila">
-                                        <div style={{ minWidth: 0 }}>
-                                            <p className="oe-fila-t">{r.t}</p>
-                                            <p className="oe-fila-d">{r.d}</p>
-                                        </div>
-                                        <Interruptor on={r.on} onClick={r.fn} etiqueta={r.t} disabled={r.disabled} title={r.title} />
-                                    </div>
-                                ))}
+                    </div>
+                    <p className="oe-nota">
+                        {!fmEnPropuesta
+                            ? 'Con la vía FM fuera de la propuesta, la principal es la vigente.'
+                            : modoPrincipal !== 'auto'
+                                ? 'Elegida a mano para esta oportunidad; se guarda con «Guardar».'
+                                : autoFm
+                                    ? (soloReforma ? 'Sale la FM: la cifra ya está calculada con los CEE.' : 'Sale la FM: la bomba da también el ACS, sustituye una caldera de gasóleo o gas y la cifra ya está calculada.')
+                                    : `Sale la vigente${motivoVigente(fmOp, inputs) ? `: ${motivoVigente(fmOp, inputs)}` : ''}.`}
+                    </p>
+                    <div className="oe-tram-fila oe-tram-sep">
+                        <span className="oe-tram-t">Al aceptar, se tramita por</span>
+                        <div className="oe-seg" aria-label="Vía de tramitación">
+                            <span className={rutaFm ? '' : 'on'}>Vigente</span>
+                            <span className={rutaFm ? 'on' : ''}>Factor multiplicador</span>
+                        </div>
+                    </div>
+                    {rutaFm !== principalFm ? (
+                        <p className="oe-aviso">
+                            {principalFm
+                                ? 'La propuesta da la cifra FM, pero al aceptar se tramitaría por la vigente.'
+                                : 'Se tramitaría por la FM, pero la propuesta da como principal la vigente.'}
+                            {onVerVia && <> <button type="button" className="oe-link" onClick={onVerVia}>Cambiar la vía</button></>}
+                        </p>
+                    ) : (
+                        <p className="oe-nota">
+                            Coincide con la cifra principal.{onVerVia && <> <button type="button" className="oe-link" onClick={onVerVia}>Cambiarla</button></>}
+                        </p>
+                    )}
+                </section>
+            )}
+
+            {/* ── Qué ve el cliente ── */}
+            <section className="oe-card">
+                <h2 className="oe-h2">Qué ve el cliente en la <span className="oe-mark">propuesta</span></h2>
+                {grupos.map((g) => (
+                    <div key={g.titulo}>
+                        <p className="oe-eti oe-grupo">{g.titulo}</p>
+                        {g.filas.map((r) => (
+                            <div key={r.k} className="oe-fila">
+                                <div style={{ minWidth: 0 }}>
+                                    <p className="oe-fila-t">{r.t}</p>
+                                    <p className="oe-fila-d">{r.d}</p>
+                                </div>
+                                <Interruptor on={r.on} onClick={r.fn} etiqueta={r.t} disabled={r.disabled} title={r.title} />
                             </div>
                         ))}
-                        <p className="oe-portada"><b>La portada dirá:</b> {partes.join(' · ')}.</p>
-                    </section>
+                    </div>
+                ))}
+                <p className="oe-portada"><b>La portada dirá:</b> {partes.join(' · ')}.</p>
+            </section>
 
-                    {/* ── El margen, plegado (solo ADMIN) ── */}
-                    {verMargen && f.profitBrokergy !== undefined && (
-                        <section className="oe-card oe-margen-card">
-                            <button type="button" className="oe-margen-cab" aria-expanded={margenAbierto} onClick={() => setMargenAbierto((v) => !v)}>
-                                <Ico d={ICO_CANDADO} size={18} color="#55585f" />
-                                <span className="oe-margen-t">Margen BROKERGY</span>
-                                <span className="oe-margen-d">
-                                    S.O. a {num(inputs.caePriceSO ?? 160, 0)} €/MWh · margen {num(f.caePriceBrokergy, 0)} €/MWh · {Number(f.totalPrescriptor) > 0 ? `comisión ${eur(f.totalPrescriptor)}` : 'sin comisión'}
-                                </span>
-                                <span className="oe-margen-cifra">{eur2(f.profitBrokergy)}</span>
-                                <span className="oe-margen-ab">{margenAbierto ? 'Cerrar' : 'Editar'}<Ico d={ICO_FLECHA} size={14} /></span>
-                            </button>
-                            {margenAbierto && (
-                                <div className="oe-margen-cuerpo">
-                                    <div className="oe-margen-campos">
-                                        <label className="oe-campo">
-                                            <span>Precio al S.O.</span>
-                                            <span className="oe-inp"><input type="number" inputMode="decimal" value={inputs.caePriceSO ?? ''} onChange={(e) => set('caePriceSO', parseFloat(e.target.value) || 0)} /><em>€/MWh</em></span>
-                                        </label>
-                                        <label className="oe-campo">
-                                            <span>Coste de verificación</span>
-                                            <span className="oe-inp"><input type="number" inputMode="decimal" value={inputs.costeVerificacion || ''} placeholder="0" onChange={(e) => set('costeVerificacion', parseFloat(e.target.value) || 0)} /><em>€</em></span>
-                                        </label>
-                                        <div className="oe-campo">
-                                            <span>Reducir ITP</span>
-                                            <Interruptor on={cierto(inputs.includeItp)} onClick={flip('includeItp')} etiqueta="Reducir ITP" />
-                                        </div>
-                                    </div>
-                                    <div className="oe-margen-res">
-                                        <div>Beneficio neto <b className="oe-naranja">{eur2(f.profitBrokergy)}</b></div>
-                                        <div>Pago al prescriptor <b>{eur2(f.totalPrescriptor)}</b></div>
-                                        <div>Le cuesta al S.O. <b>{eur2(f.costeSoTotal)}</b></div>
-                                    </div>
-                                    <p className="oe-nota">La comisión del prescriptor y el resto, en «Datos económicos», más abajo.</p>
+            {/* ── El margen, plegado (solo ADMIN con la vista BKG, regla 260) ── */}
+            {conMargen && (
+                <section className="oe-card oe-margen-card">
+                    <button type="button" className="oe-margen-cab" aria-expanded={margenAbierto} onClick={() => setMargenAbierto((v) => !v)}>
+                        <Ico d={ICO_CANDADO} size={18} color="#55585f" />
+                        <span className="oe-margen-t">Margen BROKERGY</span>
+                        <span className="oe-margen-d">
+                            S.O. a {num(inputs.caePriceSO ?? 160, 0)} €/MWh · margen {num(f.caePriceBrokergy, 0)} €/MWh · {Number(f.totalPrescriptor) > 0 ? `comisión ${eur(f.totalPrescriptor)}` : 'sin comisión'}
+                        </span>
+                        <span className="oe-margen-cifra">{eur(f.profitBrokergy)}</span>
+                        <span className="oe-margen-ab">{margenAbierto ? 'Cerrar' : 'Editar'}<Ico d={ICO_FLECHA} size={14} /></span>
+                    </button>
+                    {margenAbierto && (
+                        <div className="oe-margen-cuerpo">
+                            <div className="oe-margen-campos">
+                                <label className="oe-campo">
+                                    <span>Precio al S.O.</span>
+                                    <span className="oe-inp"><input type="number" inputMode="decimal" value={inputs.caePriceSO ?? ''} onChange={(e) => set('caePriceSO', parseFloat(e.target.value) || 0)} /><em>€/MWh</em></span>
+                                </label>
+                                <label className="oe-campo">
+                                    <span>Coste de verificación</span>
+                                    <span className="oe-inp"><input type="number" inputMode="decimal" value={inputs.costeVerificacion || ''} placeholder="0" onChange={(e) => set('costeVerificacion', parseFloat(e.target.value) || 0)} /><em>€</em></span>
+                                </label>
+                                <div className="oe-campo">
+                                    <span>Reducir ITP</span>
+                                    <Interruptor on={cierto(inputs.includeItp)} onClick={flip('includeItp')} etiqueta="Reducir ITP" />
                                 </div>
-                            )}
-                        </section>
+                            </div>
+                            <div className="oe-margen-res">
+                                <div>Beneficio neto <b className="oe-naranja">{eur2(f.profitBrokergy)}</b></div>
+                                <div>Pago al prescriptor <b>{eur2(f.totalPrescriptor)}</b></div>
+                                <div>Le cuesta al S.O. <b>{eur2(f.costeSoTotal)}</b></div>
+                            </div>
+                            <p className="oe-nota">La comisión del prescriptor y el resto, en «Datos económicos», más abajo.</p>
+                        </div>
                     )}
-                </div>
-
-                <aside className="oe-col">
-                    {/* ── Las dos vías ── */}
-                    <section className="oe-card">
-                        <p className="oe-eti">El cliente recibe</p>
-                        <p className="oe-cifra oe-cifra-g">{eur(f.caeBonus)}</p>
-                        <p className="oe-sub">{principalFm ? 'Por factor multiplicador · estimado' : 'Bono Energético CAE · estimado'}</p>
-                        {particular && !terciario && (
-                            <p className="oe-irpf">{cierto(inputs.aplicarIrpfCae)
-                                ? `Ya descontado el IRPF del bono: ${eur(f.irpfCaeAmount)}.`
-                                : 'Tributa en su IRPF como ganancia patrimonial: no se descuenta (nota 2).'}</p>
-                        )}
-                        {conFm && (
-                            <div className="oe-vias">
-                                <div className={`oe-via${principalFm ? '' : ' on'}`}>
-                                    <p className="oe-eti">Vía vigente</p>
-                                    <b>{eur(fmOp.actual)}</b>
-                                    <small>{fmOp.fichaVigente} · se pide al acabar la obra</small>
-                                </div>
-                                <div className={`oe-via${principalFm ? ' on' : ''}${bloqueaFm ? ' off' : ''}`}>
-                                    <p className="oe-eti">Factor multiplicador</p>
-                                    <b>{bloqueaFm ? '—' : `${fmOp.estimada ? '≈ ' : ''}${eur(fmOp.fm)}`}</b>
-                                    <small>{fmOp.ficha} · del {plazo.desde} al {plazo.hasta}</small>
-                                </div>
-                            </div>
-                        )}
-                        {conFm && bloqueaFm && <p className="oe-aviso">FM: {bloqueaFm.charAt(0).toUpperCase() + bloqueaFm.slice(1)}</p>}
-                        {conFm && !bloqueaFm && (fc?.avisos || []).filter((a) => a.tono !== 'ok' && a.texto).length > 0 && (
-                            <ul className="oe-req">
-                                {(fc.avisos || []).filter((a) => a.tono !== 'ok' && a.texto).slice(0, 4).map((a, i) => <li key={i}>{a.texto}</li>)}
-                            </ul>
-                        )}
-                        {conFm && <p className="oe-nota">Nunca se suman: es una cifra u otra.{onVerFm ? ' ' : ''}{onVerFm && <button type="button" className="oe-link" onClick={onVerFm}>Ver el cálculo</button>}</p>}
-                    </section>
-
-                    {conFm && !bloqueaFm && (
-                        <section className="oe-card oe-tram">
-                            <div className="oe-tram-fila">
-                                <span className="oe-tram-t" id="oe-principal-t">Cifra principal de la propuesta</span>
-                                <div className="oe-seg" role="radiogroup" aria-labelledby="oe-principal-t">
-                                    {[['auto', `Auto · ${autoFm ? 'FM' : 'vigente'}`], ['vigente', 'Vigente'], ['fm', 'FM']].map(([v, t]) => (
-                                        <button key={v} type="button" role="radio" aria-checked={modoPrincipal === v}
-                                            className={modoPrincipal === v ? 'on' : ''}
-                                            disabled={!fmEnPropuesta}
-                                            onClick={() => set('via_principal', v === 'auto' ? null : v)}>{t}</button>
-                                    ))}
-                                </div>
-                            </div>
-                            <p className="oe-nota">
-                                {!fmEnPropuesta
-                                    ? 'Con la vía FM fuera de la propuesta, la principal es la vigente.'
-                                    : modoPrincipal !== 'auto'
-                                        ? 'Elegida a mano para esta oportunidad; se guarda con «Guardar».'
-                                        : autoFm
-                                            ? (soloReforma ? 'Sale la FM: la cifra ya está calculada con los CEE.' : 'Sale la FM: la bomba da también el ACS, sustituye una caldera de gasóleo o gas y la cifra ya está calculada.')
-                                            : `Sale la vigente${motivoVigente(fmOp, inputs) ? `: ${motivoVigente(fmOp, inputs)}` : ''}.`}
-                            </p>
-                            <div className="oe-tram-fila oe-tram-sep">
-                                <span className="oe-tram-t">Al aceptar, se tramita por</span>
-                                <div className="oe-seg" aria-label="Vía de tramitación">
-                                    <span className={rutaFm ? '' : 'on'}>Vigente</span>
-                                    <span className={rutaFm ? 'on' : ''}>Factor multiplicador</span>
-                                </div>
-                            </div>
-                            {rutaFm !== principalFm ? (
-                                <p className="oe-aviso">
-                                    {principalFm
-                                        ? 'La propuesta da la cifra FM, pero al aceptar se tramitaría por la vigente.'
-                                        : 'Se tramitaría por la FM, pero la propuesta da como principal la vigente.'}
-                                    {onVerVia && <> <button type="button" className="oe-link" onClick={onVerVia}>Cambiar la vía</button></>}
-                                </p>
-                            ) : (
-                                <p className="oe-nota">
-                                    Coincide con la cifra principal.{onVerVia && <> <button type="button" className="oe-link" onClick={onVerVia}>Cambiarla</button></>}
-                                </p>
-                            )}
-                        </section>
-                    )}
-                </aside>
-            </div>
+                </section>
+            )}
         </section>
     );
 }
+
+/**
+ * Las cifras A LA VISTA mientras se baja por el formulario: una barra en el PC
+ * (768–1279 px, sticky en el flujo) y otra en el móvil (< 768 px, fija, con portal).
+ * Se esconden mientras la tarjeta del bono (`#oe-cifras`) se ve.
+ */
+export function BarraOportunidadEquipo({ inputs = {}, result, expediente = null, verMargen = false, onAccion }) {
+    const [oculta, setOculta] = useState(true);
+    const d = datosOportunidadEquipo(inputs, result, expediente);
+    const hay = !!d;
+    useEffect(() => {
+        if (!hay || typeof IntersectionObserver === 'undefined') return undefined;
+        const el = document.getElementById('oe-cifras');
+        if (!el) { setOculta(false); return undefined; }
+        // La franja de abajo (la de la barra) no cuenta como «se ve».
+        const io = new IntersectionObserver(
+            ([e]) => setOculta(e.isIntersecting && e.intersectionRatio >= 0.5),
+            { threshold: [0, 0.5], rootMargin: '0px 0px -90px 0px' },
+        );
+        io.observe(el);
+        return () => io.disconnect();
+    }, [hay]);
+    if (!d) return null;
+
+    const { principalFm, f, cuentas, etiquetaAccion } = d;
+    const conMargen = verMargen && f.profitBrokergy !== undefined;
+    const pill = (corto) => (
+        <div className="oe-pill">
+            <div className="oe-pill-dato bono">
+                <small>{principalFm ? 'Bono · FM' : 'Bono'}</small>
+                <b>{eur(f.caeBonus)}</b>
+            </div>
+            {cuentas && (
+                <div className="oe-pill-dato">
+                    <small>{corto ? 'Le queda en' : 'La obra le queda en'}</small>
+                    <b>{eur(cuentas.total)}</b>
+                </div>
+            )}
+            {conMargen && (
+                <div className="oe-pill-dato margen">
+                    <small><Ico d={ICO_CANDADO} size={11} />Margen</small>
+                    <b>{eur(f.profitBrokergy)}</b>
+                </div>
+            )}
+            {onAccion && (corto ? (
+                <button type="button" className="oe-ir" aria-label={etiquetaAccion} title={etiquetaAccion} onClick={() => onAccion('pdf')}>
+                    <Ico d={ICO_DOC} size={20} />
+                </button>
+            ) : (
+                <button type="button" className="oe-btn" onClick={() => onAccion('pdf')}>
+                    <Ico d={ICO_DOC} size={18} />{etiquetaAccion}
+                </button>
+            ))}
+        </div>
+    );
+
+    return (
+        <>
+            <div className={`oe oe-barra-pc${oculta ? ' oculta' : ''}`} aria-hidden={oculta || undefined}>{pill(false)}</div>
+            {typeof document !== 'undefined' && createPortal(
+                <div className={`oe oe-barra-movil${oculta ? ' oculta' : ''}`} aria-hidden={oculta || undefined}>{pill(true)}</div>,
+                document.body,
+            )}
+        </>
+    );
+}
+
+export default PanelOportunidadEquipo;

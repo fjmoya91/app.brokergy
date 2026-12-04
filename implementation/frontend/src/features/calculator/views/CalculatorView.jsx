@@ -4,7 +4,8 @@ import { CalculatorForm } from '../components/CalculatorForm';
 import { ResultsPanel } from '../components/ResultsPanel';
 import { ResumenOportunidadPartner } from '../components/partner/ResumenOportunidadPartner';
 import { CorregirDatosPartner } from '../components/partner/CorregirDatosPartner';
-import { PanelOportunidadEquipo } from '../components/equipo/PanelOportunidadEquipo';
+import { CabeceraOportunidadEquipo, LateralOportunidadEquipo, PanelOportunidadEquipo, BarraOportunidadEquipo } from '../components/equipo/PanelOportunidadEquipo';
+import { CSS_PAGINA_EQUIPO } from '../components/equipo/estiloOportunidadEquipo';
 import { getRoleFlags } from '../../../utils/roleFlags';
 import { useAuth } from '../../../context/AuthContext';
 import {
@@ -1185,12 +1186,23 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
         });
     };
 
+    // La página del EQUIPO, con cifras: la misma forma que la del partner (regla 164,
+    // 03/12/2026) — cabecera con los pasos, a la derecha el bono, lo que le queda la
+    // obra, el margen (solo ADMIN con BKG, regla 260) y la acción, fijos al bajar; en
+    // medio el panel, el formulario y Resultados. Sin cifras, la rejilla de siempre.
+    const panelEquipo = !esPartner && result?.financials?.caeBonus !== undefined;
+    const esAdmin = user?.rol?.toUpperCase() === 'ADMIN';
+    const verMargen = showBrokergy && esAdmin;
+    const puedeAceptar = ['ENVIADA', 'PTE ENVIAR', 'PRE-ACEPTADO'].includes(inputs.estado?.toUpperCase()) && !associatedExpediente;
+    const accionEquipo = (accion) => setAccionPartner({ accion, n: Date.now() });
+    const verFmEquipo = () => (inputs.isReforma && inputs.comparativaReforma === false ? setShowRes080FMDetail(true) : setShowRes060FCDetail(true));
+
     return (
         // El equipo ve la oportunidad en CREMA (regla 164, 01/12/2026): `.theme-light`
         // remapea el formulario y Resultados de siempre; arriba, su panel (`.oe-`), que
         // sustituye a la barra oscura del bono. El partner sigue con su página (`.po-`).
-        <div className={`animate-fade-in text-white ${esPartner ? (result?.financials?.caeBonus !== undefined ? 'max-md:pb-28' : '') : 'theme-light oe-pagina'}`}>
-            {!esPartner && <style>{'.oe-pagina{background:#faf9f7;border-radius:28px;padding:20px 16px 28px;color-scheme:light}@media(min-width:768px){.oe-pagina{padding:26px 28px 34px}}'}</style>}
+        <div className={`animate-fade-in text-white ${esPartner ? (result?.financials?.caeBonus !== undefined ? 'max-md:pb-28' : '') : `theme-light oe-pagina${panelEquipo ? ' oe-con-barra' : ''}`}`}>
+            {!esPartner && <style>{CSS_PAGINA_EQUIPO}</style>}
             {/* Header de la Calculadora */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
                 <div className="flex items-center gap-4">
@@ -1268,19 +1280,25 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                             }}
                         />
                     )}
-                    {inputs.referenciaCliente && (
+                    {/* Con cifras, la referencia, el nº y el estado van en la cabecera de
+                        su página (`CabeceraOportunidadEquipo`): aquí sobraban. */}
+                    {inputs.referenciaCliente && !panelEquipo && (
                         <span className="text-[10px] font-bold text-cyan-400 uppercase tracking-widest bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
                             {inputs.referenciaCliente}
                         </span>
                     )}
-                    {inputs.id_oportunidad && (
+                    {(inputs.id_oportunidad || associatedExpediente) && (
                         <div className="flex items-center gap-2">
-                            <span className="px-3 py-1 bg-brand/10 rounded-full border border-brand/20 text-[10px] font-mono text-brand font-bold uppercase tracking-widest">
-                                ID: {inputs.id_oportunidad}
-                            </span>
-                            <span className={`px-3 py-1 rounded-full border text-[10px] font-bold uppercase tracking-widest ${getEstadoColor(inputs.estado)}`}>
-                                {inputs.estado || 'PTE ENVIAR'}
-                            </span>
+                            {inputs.id_oportunidad && !panelEquipo && (
+                                <>
+                                    <span className="px-3 py-1 bg-brand/10 rounded-full border border-brand/20 text-[10px] font-mono text-brand font-bold uppercase tracking-widest">
+                                        ID: {inputs.id_oportunidad}
+                                    </span>
+                                    <span className={`px-3 py-1 rounded-full border text-[10px] font-bold uppercase tracking-widest ${getEstadoColor(inputs.estado)}`}>
+                                        {inputs.estado || 'PTE ENVIAR'}
+                                    </span>
+                                </>
+                            )}
                             {/* Enlace al expediente: INTERNO de Brokergy, solo ADMIN. */}
                             {associatedExpediente && user?.rol?.toUpperCase() === 'ADMIN' && (
                                 <button
@@ -1324,19 +1342,6 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                 </div>
             </div>
 
-            {!esPartner && result?.financials?.caeBonus !== undefined && (
-                <PanelOportunidadEquipo
-                    inputs={inputs}
-                    result={result}
-                    setInputs={setInputs}
-                    isAdmin={user?.rol?.toUpperCase() === 'ADMIN'}
-                    verMargen={showBrokergy && user?.rol?.toUpperCase() === 'ADMIN'}
-                    onAccion={(accion) => setAccionPartner({ accion, n: Date.now() })}
-                    onVerFm={() => (inputs.isReforma && inputs.comparativaReforma === false ? setShowRes080FMDetail(true) : setShowRes060FCDetail(true))}
-                    onVerVia={() => document.getElementById('via-tramitacion')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                />
-            )}
-
             {esPartner && result?.financials?.caeBonus !== undefined && (
                 <ResumenOportunidadPartner
                     inputs={inputs}
@@ -1351,7 +1356,37 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                 />
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+            <div className={panelEquipo ? 'oe-layout' : 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch'}>
+                {panelEquipo && (
+                    <>
+                        <CabeceraOportunidadEquipo
+                            inputs={inputs}
+                            expediente={associatedExpediente}
+                            sinGuardar={sinGuardar}
+                            onAccion={accionEquipo}
+                        />
+                        <LateralOportunidadEquipo
+                            inputs={inputs}
+                            result={result}
+                            expediente={associatedExpediente}
+                            sinGuardar={sinGuardar}
+                            verMargen={verMargen}
+                            onAccion={accionEquipo}
+                            onAceptar={puedeAceptar ? () => accionEquipo('aceptar') : null}
+                            onVerFm={verFmEquipo}
+                        />
+                        <PanelOportunidadEquipo
+                            inputs={inputs}
+                            result={result}
+                            setInputs={setInputs}
+                            expediente={associatedExpediente}
+                            isAdmin={esAdmin}
+                            verMargen={verMargen}
+                            onVerFm={verFmEquipo}
+                            onVerVia={() => document.getElementById('via-tramitacion')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
+                        />
+                    </>
+                )}
                 {/* Columna Izquierda: Formulario (en móvil va DEBAJO de Resultados).
                     Del partner: a todo lo ancho y plegado hasta «Corregir datos»; sin
                     resultado todavía, abierto (es lo único que hay que hacer). */}
@@ -1359,7 +1394,7 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                     ref={formularioRef}
                     className={esPartner
                         ? `lg:col-span-12 scroll-mt-6${result?.financials?.caeBonus !== undefined ? ' contents' : ''}`
-                        : 'lg:col-span-7 order-2 lg:order-1 scroll-mt-6'}
+                        : panelEquipo ? 'oe-a-form scroll-mt-6' : 'lg:col-span-7 order-2 lg:order-1 scroll-mt-6'}
                 >
                     {(() => {
                         const formulario = (
@@ -1404,10 +1439,10 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
 
                 {/* Columna Derecha: Resultados (en móvil va ARRIBA — acciones accesibles primero).
                     Del partner no se pinta: solo sus popups (`vistaPartner`). */}
-                <div className={esPartner ? 'contents' : 'lg:col-span-5 order-1 lg:order-2'}>
+                <div className={esPartner ? 'contents' : panelEquipo ? 'oe-a-res' : 'lg:col-span-5 order-1 lg:order-2'}>
                     <ResultsPanel
                         vistaPartner={esPartner}
-                        onSinGuardar={esPartner ? setSinGuardar : null}
+                        onSinGuardar={esPartner || panelEquipo ? setSinGuardar : null}
                         result={result}
                         inputs={inputs}
                         onInputChange={setInputs}
@@ -1427,6 +1462,19 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                     />
                 </div>
             </div>
+
+            {/* Las cifras, FIJAS al bajar (Fran, 03/12/2026: «no están fijas lo que gana
+                el cliente, lo que gano yo»): sale cuando la tarjeta del bono se va de la
+                vista — en la tableta pegada abajo, en el móvil fija sobre la barra. */}
+            {panelEquipo && (
+                <BarraOportunidadEquipo
+                    inputs={inputs}
+                    result={result}
+                    expediente={associatedExpediente}
+                    verMargen={verMargen}
+                    onAccion={accionEquipo}
+                />
+            )}
 
             {/* Popup de desglose RES060FC (estilo prototipo) */}
             <Res060FCModal

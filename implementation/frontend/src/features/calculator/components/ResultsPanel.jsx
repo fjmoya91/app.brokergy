@@ -763,6 +763,10 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
     // ya existe pero está "sucia", saltarse el guardado en el modal de guardia.
     // El PARTNER nunca puede saltárselo: así siempre registra la oportunidad.
     const requestAction = (action) => {
+        // «Aceptar la oportunidad» del lateral del EQUIPO (PanelOportunidadEquipo): el
+        // mismo camino que el botón de aquí (pide el cliente si no lo tiene). El botón
+        // ya está deshabilitado con cambios sin guardar (regla 263).
+        if (action === 'aceptar') { if (onAcceptOpportunity) handleAcceptClick(); return; }
         // Guardar, fotos e historial no producen un entregable: no exigen guardar antes.
         if (['guardar', 'fotos', 'historial'].includes(action)) { runAction(action); return; }
         if (isAdmin && action === 'tabla') { runAction(action); return; }
