@@ -214,6 +214,12 @@ function juntar(opps, exps) {
  * pedirle al cliente algo que no le toca es la forma más rápida de perder su
  * confianza en lo que se le pide de verdad.
  */
+// Lo que se hace en /firmar-anexos y no en /subir-docs: la cuenta, su justificante
+// y las firmas. El resto (fotos, facturas, RITE…) va con el enlace de subida.
+// 26RES060FM_258 (04/12/2026): el justificante pedido con el enlace de subir fotos
+// acabó en «el depósito de la calefacción». Lo lee `redactarDossier` (botPrompt).
+const SE_PIDE_EN_FIRMA = new Set(['numero_cuenta', 'justificante', 'anexo_i_firmado', 'cesion_firmado']);
+
 function pendientesParaCliente(checklist, traducir = (k, l) => l) {
     const out = [];
     for (const g of checklist?.grupos || []) {
@@ -244,6 +250,8 @@ function pendientesParaCliente(checklist, traducir = (k, l) => l) {
                     : g.responsable,
                 bloqueado: i.bloqueado ? (i.nota || 'aún no se puede pedir') : null,
                 detalle: i.detalle || null,
+                // Clave de `enlaces` del dossier con la que se pide.
+                enlace: SE_PIDE_EN_FIRMA.has(i.key) ? 'firmar_anexos' : 'subir_documentacion',
             });
         }
     }

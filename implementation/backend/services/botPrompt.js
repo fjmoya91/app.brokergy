@@ -442,8 +442,13 @@ function redactarDossier(ctx) {
     } else {
         L.push('LO QUE LE TOCA APORTAR AHORA (esta lista es la buena y está completa; '
             + 'no añadas ni un solo documento que no esté aquí):');
+        // Con QUÉ enlace se pide cada cosa (26RES060FM_258, 04/12/2026): el
+        // justificante del banco pedido con el de subir fotos acabó en «el
+        // depósito de la calefacción». Lo decide `pendientesParaCliente`.
+        const eP = a.enlaces || {};
         for (const p of ahora) {
-            L.push(`  · ${p.que}${p.detalle ? ` (${p.detalle})` : ''}`);
+            const enl = p.enlace && eP[p.enlace] ? ` → con el enlace ${eP[p.enlace]}` : '';
+            L.push(`  · ${p.que}${p.detalle ? ` (${p.detalle})` : ''}${enl}`);
         }
     }
 
@@ -477,7 +482,7 @@ function redactarDossier(ctx) {
     L.push('ENLACES (cópialos tal cual, sin cambiar ni un carácter; manda SOLO el que '
         + 'haga falta para lo que te está preguntando):');
     if (e.subir_documentacion) L.push(`  · Subir fotos y documentos: ${e.subir_documentacion}`);
-    if (e.firmar_anexos) L.push(`  · Firmar los anexos y dar el número de cuenta: ${e.firmar_anexos}`);
+    if (e.firmar_anexos) L.push(`  · Firmar los anexos, dar el número de cuenta y subir el justificante de titularidad de la cuenta: ${e.firmar_anexos}`);
     if (e.ver_mi_expediente) L.push(`  · Consultar el estado del expediente: ${e.ver_mi_expediente}`);
     if (!e.subir_documentacion && !e.firmar_anexos) {
         L.push('  · (ninguno disponible — si hace falta un enlace, escala)');

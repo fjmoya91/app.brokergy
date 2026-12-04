@@ -31,6 +31,8 @@ paths:
 
 256. **Con el CEE inicial que APORTÓ el cliente (y con el que se calculó la propuesta) no se le piden fachada, patios, vídeo ni planos: se le pide el REGISTRO, el .XML y la ETIQUETA del inicial y del final** (2026-12-02, Fran, 26RES060_328: «las fotos y los vídeos van asociadas a que nosotros hagamos el certificado. Ya lo tenemos»). Lo decide `ceeAportadoDe` de [utils/ceeAportado.js](implementation/backend/utils/ceeAportado.js), espejo de `ceeAportadoUsado` (regla 254): manda la casilla «CEE del cliente válido» de la oportunidad (`inputs.cee_aportado_valido`, solo staff; al guardar una oportunidad con expediente se lleva a él con `sincronizarCeeAportado`); después, un `cee_decision` explícito; si no, cuenta `cee_previo` no propio con demanda no estimada. En el expediente manda `cee.cliente_aporta_cee` (`alcance.cee_aportado`). Al crear el expediente: `cee_decision 'usar_cee_aportado'`, `cliente_aporta_cee` y `cee_inicial` `PTE_REVISION`; el agente de la aceptación no encarga. `buildDocChecklist` quita `CEE_APORTADO_SOBRAN` y deja `DOC_CEE_EXISTENTE` (PDF/.xml/.cex, destino EXPEDIENTE) y `DOC_CEE_POSTERIOR` como OBLIGATORIOS; el acuse (email y WhatsApp) lo dice con `documentacionCeeAportado` de emailService. La caldera, las máquinas, la caldera retirada y las facturas se piden igual. Tras tocarlo: `test_fm_propuesta.mjs` y `aceptacion.js estado <nº>`. Ver "Con el CEE del cliente no se piden las fotos para el CEE".
 
+269. **El justificante de titularidad de la cuenta se sube por los DOS enlaces del cliente, y lo que el dossier le pide lleva al lado el enlace con que se aporta** (2026-12-04, 26RES060FM_258: el contestador le pidió el justificante con `{ENLACE_SUBIR}`, en `/subir-docs` no había dónde y el cliente lo subió en «El depósito de la calefacción»). `/subir-docs` lleva su tarjeta encima de los apartados (`JustificanteTitularidad`, solo con expediente abierto que no lo tenga y nunca al instalador): `GET`/`POST /api/public/reforma-docs/:uuid/justificante` (token del enlace o sesión del equipo), que guarda con `justificanteCliente.subirJustificante` como `/firmar-anexos` — ningún tercer sitio para justificantes. En el dossier del contestador cada pendiente lleva `enlace` (`firmar_anexos` para cuenta, justificante y anexos firmados; `subir_documentacion` para lo demás) y el prompt lo dice: el justificante, el IBAN y las firmas, nunca con `{ENLACE_SUBIR}`. Tras tocarlo: `node implementation/backend/scripts/test_contestador_whatsapp.js`, `test_ronda_whatsapp.js`, `auditar_rutas_sin_guardian.js` y el build; banco `/subir-docs/demo?token=demo`. Ver "El justificante de la cuenta, también en el enlace de SUBIDA".
+
 <!-- generado:inicio — no se edita a mano: `node scripts/conocimiento.mjs regenerar` -->
 
 ## Documentos del área (nivel 3)
@@ -48,6 +50,7 @@ paths:
 - `docs/conocimiento/documentacion-fotos/el-gestor-de-fotografias-subir-en-tanda-pegar-y-repartir/las-ventanas-ventana-por-ventana.md` — Las VENTANAS, ventana por ventana (2026-09-30) · 4,8 KB
 - `docs/conocimiento/documentacion-fotos/el-gestor-de-fotografias-subir-en-tanda-pegar-y-repartir/pedir-la-foto-que-falta-desde-la-foto-que-falta.md` — Pedir la foto que falta, desde la foto que falta · 1,2 KB
 - `docs/conocimiento/documentacion-fotos/el-gestor-de-fotografias-subir-en-tanda-pegar-y-repartir/traer-las-fotos-del-whatsapp-al-repartidor.md` — Traer las fotos del WHATSAPP al repartidor (2026-09-30) · 5,1 KB
+- `docs/conocimiento/documentacion-fotos/el-justificante-de-la-cuenta-tambien-en-el-enlace-de-subida.md` — El justificante de la cuenta, también en el enlace de SUBIDA (2026-12-04) · 3,6 KB
 - `docs/conocimiento/documentacion-fotos/medio-minuto-de-espera-no-puede-ser-una-pantalla-quieta.md` — Medio minuto de espera no puede ser una pantalla quieta (2026-09-22) · 2,3 KB
 - `docs/conocimiento/documentacion-fotos/modulo-documentacion-fotografica-superficie-unificada/00-modulo-documentacion-fotografica-superficie-unificada.md` — Módulo Documentación Fotográfica — Superficie unificada (2026-05-29) · 0,6 KB
 - `docs/conocimiento/documentacion-fotos/modulo-documentacion-fotografica-superficie-unificada/alcance-documental-a-cada-expediente-se-le-pide-lo-suyo.md` — Alcance documental — a cada expediente se le pide LO SUYO (2026-08-11) · 7,3 KB
@@ -101,6 +104,10 @@ paralelo.**
   - **REGLA — lo recomendado es lo del CLIENTE**
   - **REGLA — lo colocado se APUNTA, y es una pista, no un candado.**
   - **REGLA — MOBILE FIRST, y cómodo en el PC.**
+- `docs/conocimiento/documentacion-fotos/el-justificante-de-la-cuenta-tambien-en-el-enlace-de-subida.md`
+  - **REGLA — el justificante de titularidad se puede subir por los DOS enlaces del cliente (firma y subida),
+y los dos lo guardan con `subirJustificante`.**
+  - **REGLA — lo que el dossier le pide al cliente lleva al lado el enlace con que se aporta**
 - `docs/conocimiento/documentacion-fotos/medio-minuto-de-espera-no-puede-ser-una-pantalla-quieta.md`
   - **REGLA — la primera fase lleva el número DE VERDAD.**
   - **REGLA — el dibujo es SVG y `@keyframes`, nunca un GIF**

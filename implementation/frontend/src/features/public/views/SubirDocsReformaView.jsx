@@ -11,7 +11,8 @@
  * (no llama a la API: enseña el marco con un hueco donde va el gestor).
  */
 
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import axios from 'axios';
 import { DocsManager } from '../../docs/DocsManager';
 
 const DEMO_UUID = 'demo';
@@ -50,6 +51,15 @@ const CSS = `
 .sd-in{animation:sd-up .55s cubic-bezier(.2,.8,.2,1) both}
 .sd-in-2{animation-delay:.08s}
 @keyframes sd-up{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.sd-just{margin-top:22px;padding:16px;border-radius:20px;background:#fff;border:1.5px solid rgba(252,165,8,.45);box-shadow:0 6px 20px -14px rgba(179,58,10,.35)}
+.sd-just-top{display:flex;gap:12px;align-items:flex-start}
+.sd-just-top .sd-tile{background:rgba(252,165,8,.16);color:var(--naranja-txt)}
+.sd-just b{display:block;font-size:15.5px;font-weight:700;line-height:1.3}
+.sd-just p{margin:4px 0 0;font-size:14px;line-height:1.5;color:#3b3e45}
+.sd-just-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin-top:14px;border-radius:14px;border:0;background:var(--tinta);color:#fff;font:600 15px/1 'Inter',sans-serif;cursor:pointer}
+.sd-just-btn[aria-disabled=true]{opacity:.6;cursor:default}
+.sd-just-ok{display:flex;align-items:center;gap:10px;margin-top:14px;padding:12px 14px;border-radius:14px;background:rgba(177,209,62,.2);color:var(--verde-txt);font-size:14.5px;font-weight:600}
+.sd-just-err{margin:10px 2px 0;font-size:13.5px;color:#b42318}
 @media (max-width:360px){.sd-h1{font-size:36px}}
 @media (min-width:768px){.sd-col{max-width:680px;padding-top:40px}.sd-h1{font-size:46px}}
 @media (prefers-reduced-motion:reduce){.sd-in{animation:none}}
@@ -60,6 +70,80 @@ const IcoOjo = () => (
         <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="3" />
     </svg>
 );
+
+const IcoBanco = () => (
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M3 10h18L12 4 3 10z" /><path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18" />
+    </svg>
+);
+
+/**
+ * Apartado del JUSTIFICANTE DE TITULARIDAD BANCARIA (26RES060FM_258, 04/12/2026).
+ * El enlace de subida no tenía dónde ponerlo y el cliente lo subió en «el depósito
+ * de la calefacción». Sale solo si el expediente no lo tiene, y se guarda por la
+ * ruta propia (`/reforma-docs/:uuid/justificante`), nunca como una foto más.
+ * En la demo (/subir-docs/demo?token=demo) se ve siempre y la subida es simulada.
+ */
+function JustificanteTitularidad({ uuid, token, demo }) {
+    const [falta, setFalta] = useState(demo);
+    const [estado, setEstado] = useState('pendiente'); // pendiente | subiendo | ok
+    const [error, setError] = useState(null);
+    const inputRef = useRef(null);
+    const base = `/api/public/reforma-docs/${encodeURIComponent(uuid)}/justificante?token=${encodeURIComponent(token || '')}`;
+
+    useEffect(() => {
+        if (demo) return undefined;
+        let vivo = true;
+        axios.get(base)
+            .then(({ data }) => { if (vivo) setFalta(!!data?.falta); })
+            .catch(() => { /* sin el apartado, la página sigue sirviendo */ });
+        return () => { vivo = false; };
+    }, [base, demo]);
+
+    if (!falta) return null;
+
+    const subir = async (fichero) => {
+        if (!fichero) return;
+        setError(null); setEstado('subiendo');
+        if (demo) { setTimeout(() => setEstado('ok'), 700); return; }
+        try {
+            const fd = new FormData();
+            fd.append('justificante', fichero);
+            await axios.post(base, fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+            setEstado('ok');
+        } catch (e) {
+            setEstado('pendiente');
+            setError(e.response?.data?.error || 'No se ha podido subir. Inténtalo de nuevo.');
+        } finally {
+            if (inputRef.current) inputRef.current.value = '';
+        }
+    };
+
+    return (
+        <section className="sd-just sd-in sd-in-2" aria-label="Justificante de titularidad de la cuenta bancaria">
+            <div className="sd-just-top">
+                <span className="sd-tile"><IcoBanco /></span>
+                <div>
+                    <b>Justificante de titularidad de tu cuenta bancaria</b>
+                    <p>Si te lo hemos pedido, súbelo aquí: el certificado del banco donde salen tu nombre y el IBAN (PDF o foto). No hace falta ponerlo en ninguno de los apartados de abajo.</p>
+                </div>
+            </div>
+            {estado === 'ok' ? (
+                <div className="sd-just-ok" role="status">✓ ¡Justificante recibido! Gracias.</div>
+            ) : (
+                <>
+                    <input ref={inputRef} type="file" accept="application/pdf,image/*" hidden
+                        onChange={e => subir(e.target.files?.[0])} />
+                    <button type="button" className="sd-just-btn" aria-disabled={estado === 'subiendo'}
+                        onClick={() => { if (estado !== 'subiendo') inputRef.current?.click(); }}>
+                        {estado === 'subiendo' ? 'Subiendo…' : 'Subir el justificante'}
+                    </button>
+                    {error && <p className="sd-just-err" role="alert">{error}</p>}
+                </>
+            )}
+        </section>
+    );
+}
 
 // `api` / `intro`: la MISMA página sirve la documentación del CEE de un CEE
 // DIRECTO (/subir-cee-docs/:id), con sus rutas y su explicación.
@@ -88,6 +172,12 @@ export function SubirDocsReformaView({ uuid, token, rol = null, need = null, api
                 <p className="sd-sub sd-in sd-in-2">
                     Desde el móvil: al pulsar podrás usar la <b>cámara</b> o elegir de la <b>galería</b>.
                 </p>
+
+                {/* Solo el enlace del cliente de un expediente CAE: el del instalador y
+                    el de un CEE directo (`api` propia) no piden el justificante. */}
+                {rol !== 'instalador' && !api && (
+                    <JustificanteTitularidad uuid={uuid} token={token} demo={esDemo} />
+                )}
 
                 <div className="sd-docs sd-in sd-in-2">
                     {esDemo ? (

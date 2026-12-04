@@ -1366,6 +1366,96 @@ router.post('/reforma-docs/:uuid/fin-obra', requireAuth, async (req, res) => {
 });
 
 // ---------------------------------------------------------------------------
+// JUSTIFICANTE DE TITULARIDAD BANCARIA desde el enlace de subida (/subir-docs).
+// ---------------------------------------------------------------------------
+// 26RES060FM_258 (04/12/2026): el contestador le pidió el justificante con el
+// enlace de subida, que no tenía dónde ponerlo, y el cliente lo subió en «el
+// depósito de la calefacción». Ahora la página tiene su propio apartado cuando
+// el expediente no lo tiene, y se guarda por el ÚNICO camino del justificante
+// (`justificanteCliente.subirJustificante`: carpeta raíz de Drive + enlace en
+// `documentacion` + lectura), NUNCA en `reforma_uploads`.
+// OJO: se declaran ANTES de '/:uuid/:slot' o Express tomaría «justificante» por un slot.
+
+const CERRADOS_JUSTIFICANTE = new Set(['FINALIZADO', 'RECHAZADO']);
+
+/** Credencial del enlace + el expediente de esa oportunidad. Devuelve `{ opp, exp }` o responde el error. */
+async function expedienteDelEnlace(req, res) {
+    const { uuid } = req.params;
+    const { token } = req.query;
+    const { data: opp } = await supabase
+        .from('oportunidades')
+        .select('id, cliente_id, upload_token:datos_calculo->>upload_token')
+        .eq('id', uuid)
+        .maybeSingle();
+    if (!opp) { res.status(404).json({ error: 'Solicitud no encontrada' }); return null; }
+    if (!isStaff(req) && (!token || opp.upload_token !== token)) {
+        res.status(403).json({ error: 'Enlace inválido o caducado.' }); return null;
+    }
+    const { data: exps } = await supabase
+        .from('expedientes')
+        .select('id, numero_expediente, estado, cliente_id, oportunidad_id, link:documentacion->>justificante_titularidad_link')
+        .eq('oportunidad_id', uuid)
+        .order('created_at', { ascending: false })
+        .limit(1);
+    return { opp, exp: exps?.[0] || null };
+}
+
+// GET /api/public/reforma-docs/:uuid/justificante?token= → { aplica, falta }
+// Solo «aplica» con un expediente abierto: en la oportunidad aún no se pide.
+router.get('/reforma-docs/:uuid/justificante', requireAuth, async (req, res) => {
+    try {
+        const r = await expedienteDelEnlace(req, res);
+        if (!r) return;
+        const aplica = !!r.exp && !CERRADOS_JUSTIFICANTE.has(r.exp.estado);
+        return res.json({ aplica, falta: aplica && !r.exp.link });
+    } catch (e) {
+        console.error('Error reforma-docs justificante GET:', e);
+        res.status(500).json({ error: 'Error interno' });
+    }
+});
+
+// POST /api/public/reforma-docs/:uuid/justificante?token= (campo `justificante`, PDF o foto)
+router.post('/reforma-docs/:uuid/justificante', requireAuth, upload.single('justificante'), async (req, res) => {
+    try {
+        if (!req.file) return res.status(400).json({ error: 'No se ha recibido ningún archivo' });
+        const mime = String(req.file.mimetype || '');
+        if (mime !== 'application/pdf' && !mime.startsWith('image/')) {
+            return res.status(400).json({ error: 'Sube el justificante en PDF o como foto.' });
+        }
+        const r = await expedienteDelEnlace(req, res);
+        if (!r) return;
+        const { opp, exp } = r;
+        if (!exp || CERRADOS_JUSTIFICANTE.has(exp.estado)) {
+            return res.status(409).json({ error: 'Este expediente no admite ya el justificante por aquí. Escríbenos, por favor.' });
+        }
+        const { carpetaDeOportunidad, subirJustificante } = require('../services/justificanteCliente');
+        const driveFolderId = await carpetaDeOportunidad(opp.id);
+        if (!driveFolderId) return res.status(409).json({ error: 'No hemos podido guardarlo. Escríbenos, por favor.' });
+
+        await subirJustificante({
+            driveFolderId,
+            expedientes: [exp],
+            clienteId: exp.cliente_id || opp.cliente_id || null,
+            base64: req.file.buffer.toString('base64'),
+            mimeType: mime,
+            usuario: isStaff(req) ? (req.user?.email || 'staff') : 'cliente (enlace de subida)',
+        });
+
+        // Aviso al staff, agrupado con el resto de lo que suba en esta tanda.
+        uploadNotifier.registrarSubida({
+            oportunidadUuid: opp.id,
+            slotKey: 'JUSTIFICANTE_TITULARIDAD',
+            slotLabel: 'Justificante de titularidad bancaria',
+            subidoPor: isStaff(req) ? 'admin' : 'cliente',
+        });
+        return res.json({ success: true });
+    } catch (e) {
+        console.error('Error reforma-docs justificante POST:', e);
+        if (!res.headersSent) res.status(e.status || 500).json({ error: 'No se ha podido guardar el justificante. Inténtalo de nuevo.' });
+    }
+});
+
+// ---------------------------------------------------------------------------
 // SUBIDA DE DOCUMENTACIÓN — un fichero o una tanda, por el MISMO camino.
 // ---------------------------------------------------------------------------
 // `/:slot`       sube UN fichero (contrato de siempre: lo usan los navegadores

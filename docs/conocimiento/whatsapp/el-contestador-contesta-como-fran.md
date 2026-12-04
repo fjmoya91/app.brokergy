@@ -941,6 +941,13 @@ Verla: `node scripts/contestador.js memoria --tel 6xxxxxxxx` (`GET /contestador/
 Excel del listado, la columna «Apuntó en la memoria». Pendiente (fase 3): verla y editarla en la ficha del
 cliente en la app.
 
+**Y cada cosa que pide, con SU enlace** (04/12/2026, 26RES060FM_258): le pidió a un cliente el justificante
+de titularidad con `{ENLACE_SUBIR}` y el cliente, sin sitio para él en esa página, lo subió como foto del
+depósito de inercia. Ahora el dossier escribe al lado de cada pendiente con qué enlace se aporta (cuenta,
+justificante y anexos firmados → `{ENLACE_FIRMAR}`; fotos y documentos de la obra → `{ENLACE_SUBIR}`) y el
+prompt lo repite; además `/subir-docs` ya tiene su tarjeta del justificante. Ver
+[el justificante, también en el enlace de subida](../documentacion-fotos/el-justificante-de-la-cuenta-tambien-en-el-enlace-de-subida.md).
+
 ## Topes, en el CÓDIGO
 
 6 respuestas por chat en 24 h (móviles: un bot de WhatsApp Business del otro lado no respeta la medianoche),

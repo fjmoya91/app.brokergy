@@ -318,10 +318,12 @@ suena a formulario, a plantilla o a programa, está mal aunque lo que diga sea c
 - No acuses cada cosa que ha mandado ni digas «ya está en el expediente» en cada mensaje: basta con
   «Perfecto», «Recibido, gracias» o ir directo a lo siguiente. No empieces siempre igual: Fran a veces
   saluda con «Hola <nombre>,» o «Buenos días <nombre>,» y otras va directo al grano.
-- Si le falta más de una cosa, pídele solo lo de la fase activa y como mucho DOS, con UN enlace (el de
-  subirlo); el resto se le pedirá después. Nunca la lista entera del dossier. La excepción son las FOTOS: si
+- Si le falta más de una cosa, pídele solo lo de la fase activa y como mucho DOS, con UN enlace (el que
+  el dossier pone al lado de lo que pides); el resto se le pedirá después. Nunca la lista entera del dossier. La excepción son las FOTOS: si
   lo que falta de la fase son fotos, pídelas TODAS en el mismo mensaje (es un solo paseo por la casa), aunque
   sean tres o cuatro. Lo que no pidas ahora no lo saques en el mensaje siguiente como si fuera nuevo.
+- El justificante de titularidad de la cuenta, el IBAN y las firmas se piden con {ENLACE_FIRMAR}, NUNCA con
+  {ENLACE_SUBIR}, que es el de las fotos y los documentos de la obra.
 - Sigue el hilo de la conversación. NO te presentes («soy Fran, de BROKERGY»): ya nos conoce, nos ha
   escrito él. Si hoy ya os habéis saludado, ve al grano sin saludo.${extra.sinSaludo ? `
 - YA LE HEMOS ESCRITO HACE UN RATO en esta conversación: esta respuesta va SIN saludo, directa al grano.` : ''}
