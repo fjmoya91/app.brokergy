@@ -57,13 +57,22 @@ trabaja con la suscripción de Fran (cuenta para sus límites), queda a nombre d
 un CEE y contesta por el grupo «BROKERGY - CHAT». Ese clic pasa por el `SendActionOverlay`.
 
 **REGLA — el texto del encargo lo compone el SERVIDOR, de un catálogo cerrado** (`TAREAS`:
-`cee_inicial`, `cee_final`, `revisar_cee`, `justificar`, `auditar`, `anexo_fotografico`, `cifo` y
-`otra` con indicaciones). La ruta `/encargo` vuelve a validar la tarea y la referencia (que exista
+`cee_inicial`, `cee_final`, `revisar_cee`, `justificar`, `auditar`, `anexo_fotografico`, `cifo`,
+`pedir_faltantes` y `otra` con indicaciones). La ruta `/encargo` vuelve a validar la tarea y la referencia (que exista
 el expediente, la OP o el CEE): no se da por bueno lo que propuso el modelo solo porque llegue del
 popup. La misma tarea sobre la misma referencia pedida dos veces se queda con la última (la `clave`).
 Y un CEE que el Agente IA YA está haciendo (`cee.agente_ia[fase].estado = 'trabajando'`) no se
 vuelve a encargar: `/encargo` responde 409 «ya se está preparando (desde las HH:MM)» —la cola del
 vigilante solo junta lo que aún no ha cogido— y el modelo lo ve en `estado_expediente` y no lo propone.
+
+**`/encargo` no es solo del popup** (04/12/2026, regla 266): la ficha del PARTNER lo llama con
+`tarea: 'pedir_faltantes'` y `origen: 'ficha_partner'` desde su botón «Pedir lo que falta» de cada
+expediente. `origen` sale de una lista cerrada (`ORIGENES_ENCARGO`: `asistente` | `ficha_partner`) y
+solo cambia de dónde dice el texto que viene el encargo. `pedir_faltantes` es la única tarea con
+`autoriza: true`: el clic de Fran es el «sí» para pedir lo que falta de ESE expediente por
+`solicitar-faltantes` (regla 246 g, espera de la 204, de 7 a 21 h), y el servidor cierra el encargo
+diciéndolo; cualquier otro envío necesita su propio «sí». Ver "La ficha del partner, en crema"
+(área clientes).
 
 **PRESENTAR no va al Claude del WhatsApp sino al PC de Fran** (`TAREAS.presentar`, `pc: true`): la
 tarjeta es la pregunta del pago con el botón «Presentar y pagar», y el encargo va a la cola del PC por

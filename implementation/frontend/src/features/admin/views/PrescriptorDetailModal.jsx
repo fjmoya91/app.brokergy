@@ -1,12 +1,19 @@
 // PrescriptorDetailModal — Patrón idéntico a ClienteDetailModal
 // Vista de datos + toggle de edición en línea, con toggle de acceso al portal
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useAuth } from '../../../context/AuthContext';
 import { CertificadorResumenModal } from './CertificadorResumenModal';
 import TarifasVerificacionPanel from './TarifasVerificacionPanel';
 import { RevisionEscaparate } from '../components/RevisionEscaparate';
 import { LeCompraA } from '../components/LeCompraA';
+// La ficha va en crema (regla 164), con la carcasa de la ficha del lote.
+import { CSS as CSS_FX, errorDeApi, Ico, DialogoFx } from '../../facturacion/estilo';
+import { CSS_LT } from '../../lotes/components/loteFichaEstilo';
+import { CSS_PT } from './partnerFichaEstilo';
+import { PartnerResumen, PartnerExpedientesTab, FILTRO_INICIAL } from './PartnerExpedientesTab';
+import { SolicitarFaltantesModal } from '../../expedientes/components/SolicitarFaltantesModal';
 import { nombrePartner } from '../../../utils/tiposEmpresa';
 import { CAE_PRECIO_CLIENTE_NUEVAS } from '../../calculator/logic/calculation';
 import { pctDeComision, comisionDePct } from '../../calculator/logic/comisionPartner';
@@ -65,25 +72,6 @@ const CCAA_LIST = [
 function getProvCodByNombre(nombre) {
     const n = normalize(nombre);
     return Object.entries(PROV_NOMBRE).find(([, v]) => normalize(v) === n)?.[0] || '';
-}
-
-const TIPO_BADGE = {
-    DISTRIBUIDOR:    'bg-blue-500/10 text-blue-400 border-blue-500/20',
-    INSTALADOR:      'bg-cyan-500/10 text-cyan-400 border-cyan-500/20',
-    CERTIFICADOR:    'bg-emerald-500/10 text-emerald-400 border-emerald-500/20',
-    SUJETO_OBLIGADO: 'bg-purple-500/10 text-purple-400 border-purple-500/20',
-    VERIFICADOR:     'bg-orange-500/10 text-orange-400 border-orange-500/20',
-    OTRO:            'bg-white/5 text-white/40 border-white/10',
-};
-
-// Color del badge de estado de expediente (mismo criterio que ExpedientesView)
-function estadoBadgeClass(estado) {
-    const s = (estado || '').toUpperCase();
-    if (s.includes('FINALIZADO')) return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
-    if (s.includes('PTE') || s.includes('PENDIENTE')) return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
-    if (s.includes('CERTIFICADOR')) return 'bg-blue-500/10 text-blue-400 border-blue-500/20';
-    if (s.includes('REVISADO') || s.includes('LISTO')) return 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20';
-    return 'bg-white/5 text-white/40 border-white/10';
 }
 
 // ─── Sub-componentes ─────────────────────────────────────────────────────────
@@ -763,6 +751,13 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
     const [loadingInst, setLoadingInst] = useState(false);
     const [expedientes, setExpedientes] = useState([]);
     const [loadingExpedientes, setLoadingExpedientes] = useState(false);
+    const [errorExpedientes, setErrorExpedientes] = useState(null);
+    const [recargaExp, setRecargaExp] = useState(0);
+    // Pestañas de la ficha (como la del lote) y el filtro de la de Expedientes.
+    const [tab, setTab] = useState('resumen');
+    const [filtro, setFiltro] = useState(FILTRO_INICIAL);
+    // «Solicitar a mano»: el popup de siempre de lo que falta, sobre un expediente.
+    const [solicitarExp, setSolicitarExp] = useState(null);
     const [linkCopied, setLinkCopied] = useState(false);
     const [showNewPwd, setShowNewPwd] = useState(false);
     const [showConfirmPwd, setShowConfirmPwd] = useState(false);
@@ -815,9 +810,16 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
             .catch(err => console.error('Error cargando marcas:', err));
     }, [isOpen]);
 
-    // Cargar todos los instaladores disponibles
+    // Cargar todos los instaladores disponibles. `/api/prescriptores` entero pesa
+    // ~8 MB con los logos (regla 73): solo se pide cuando la ficha lo va a usar —
+    // al editar, en un distribuidor (sus instaladores asociados) o en un instalador
+    // sin carnet RITE (quién firma por él) —, no cada vez que se abre una ficha
+    // desde el chip del expediente.
+    const necesitaInstaladores = editing || isCreating
+        || p?.tipo_empresa === 'DISTRIBUIDOR'
+        || (p?.tipo_empresa === 'INSTALADOR' && !p?.tiene_carnet_rite);
     useEffect(() => {
-        if (!isOpen || !isAdmin) return;
+        if (!isOpen || !isAdmin || !necesitaInstaladores) return;
         setLoadingInst(true);
         axios.get('/api/prescriptores')
             .then(r => {
@@ -825,7 +827,7 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
             })
             .catch(err => console.error('Error cargando instaladores:', err))
             .finally(() => setLoadingInst(false));
-    }, [isOpen, isAdmin]);
+    }, [isOpen, isAdmin, necesitaInstaladores]);
 
     // Cargar asociaciones actuales para distribuidores
     useEffect(() => {
@@ -837,23 +839,27 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
             .catch(err => console.error('Error cargando asociaciones:', err));
     }, [isOpen, p?.id_empresa]);
 
-    // Cargar expedientes en los que ha participado el instalador (trazabilidad)
+    // Los expedientes del partner (como instalador, como prescriptor o como su
+    // distribuidor), cada uno con lo que le falta según el radar del parte diario.
+    // Son INTERNOS: solo el equipo (la ruta da 403 a un partner). Los S.O.,
+    // verificadores y certificadores no tienen esta pestaña: lo suyo son lotes y CEE.
+    const conExpedientes = isStaff && !!p?.id_empresa
+        && !['SUJETO_OBLIGADO', 'VERIFICADOR', 'CERTIFICADOR'].includes(p?.tipo_empresa);
     useEffect(() => {
-        if (!isOpen || !p?.id_empresa || p.tipo_empresa !== 'INSTALADOR') {
+        if (!isOpen || !conExpedientes) {
             setExpedientes([]);
+            setErrorExpedientes(null);
             return;
         }
-        // Expedientes son INTERNOS de Brokergy: la trazabilidad solo es para ADMIN.
-        if (!isAdmin) {
-            setExpedientes([]);
-            return;
-        }
+        let vivo = true;
         setLoadingExpedientes(true);
+        setErrorExpedientes(null);
         axios.get(`/api/prescriptores/${p.id_empresa}/expedientes`)
-            .then(r => setExpedientes(r.data || []))
-            .catch(err => { console.error('Error cargando expedientes del instalador:', err); setExpedientes([]); })
-            .finally(() => setLoadingExpedientes(false));
-    }, [isOpen, p?.id_empresa, p?.tipo_empresa, isAdmin, user?.prescriptor_id]);
+            .then(r => { if (vivo) setExpedientes(Array.isArray(r.data) ? r.data : []); })
+            .catch(err => { if (vivo) setErrorExpedientes(errorDeApi(err)); })
+            .finally(() => { if (vivo) setLoadingExpedientes(false); });
+        return () => { vivo = false; };
+    }, [isOpen, conExpedientes, p?.id_empresa, recargaExp]);
 
     const handleOpenExpediente = (exp) => {
         if (onNavigate) {
@@ -871,6 +877,11 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
         setError(null);
         setSaved(false);
         setOfferAssocData(null);
+        // Cada ficha se abre por el Resumen y con el filtro de siempre: el de la
+        // anterior no tiene sentido en otro partner.
+        setTab('resumen');
+        setFiltro(FILTRO_INICIAL);
+        setSolicitarExp(null);
         if (!prescProp?.id_empresa) {
             // Nuevo partner: abrir directamente en modo edición con form vacío
             setP(null);
@@ -1311,10 +1322,10 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
         setError(null);
         try {
             await axios.patch(`/api/prescriptores/${p.id_empresa}/acceso`, { activar: nuevoEstado });
-            // Refrescar datos del prescriptor desde el servidor
-            const refreshed = await axios.get('/api/prescriptores');
-            const updated = refreshed.data.find(x => x.id_empresa === p.id_empresa);
-            if (updated) { setP(updated); if (onUpdated) onUpdated(updated); }
+            // Refrescar SOLO esta ficha: el listado entero pesa ~8 MB con los
+            // logos (regla 73) y trae la misma forma (`*` + `usuarios`).
+            const { data: updated } = await axios.get(`/api/prescriptores/${p.id_empresa}`);
+            if (updated?.id_empresa) { setP(updated); if (onUpdated) onUpdated(updated); }
             if (nuevoEstado) {
                 setSaved(true);
                 setTimeout(() => setSaved(false), 4000);
@@ -1355,212 +1366,192 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
         : !!(form.razon_social?.trim() && form.cif?.trim());
     const puedeGuardar = !loading && slugValido && camposMinimosOk;
 
-    return (
-        <div className="fixed inset-0 z-[300] flex items-start justify-center p-4 bg-black/75 backdrop-blur-md animate-fade-in overflow-y-auto">
-            {/* El ancho lo manda el MODO, no la pantalla. EDITANDO el formulario es
-                de 2 columnas y con 42rem los campos quedaban estrechos, así que en
-                lg se ensancha a 64rem. LEYENDO son pares etiqueta/valor cortos: a
-                64rem cada dato flotaba en media pantalla vacía y la ficha parecía
-                un formulario sin terminar. 48rem es lo que necesita para respirar. */}
-            <div className={`bg-bkg-deep border border-white/[0.08] rounded-2xl w-full max-w-2xl my-8 shadow-2xl ${editing || isCreating ? 'lg:max-w-5xl' : 'lg:max-w-3xl'}`}>
+    // Pestañas solo LEYENDO la ficha de un partner con cartera de expedientes: al
+    // editar o al crear, el formulario ocupa la hoja entera, como siempre.
+    const conPestanas = conExpedientes && !editing && !isCreating;
+    const hayVencidas = expedientes.some(e => e.radar?.some(r => r.vencida));
+    // Con la barra ya pegada arriba, el contenido de la pestaña nueva empieza
+    // justo debajo de ella, no a media altura (lo mismo que la ficha del lote).
+    const cambiarTab = (id, barra) => {
+        setTab(id);
+        requestAnimationFrame(() => {
+            const capa = barra?.closest('.lt-capa');
+            const cuerpo = barra?.nextElementSibling;
+            if (!capa || !cuerpo) return;
+            const d = cuerpo.getBoundingClientRect().top - barra.getBoundingClientRect().bottom;
+            if (d < 0) capa.scrollTop += d;
+        });
+    };
+    const logoSrc = editing ? (form.logo_empresa || p?.logo_empresa) : (!isCreating ? p?.logo_empresa : null);
+    const TIPO_ROTULO = {
+        DISTRIBUIDOR: 'Distribuidor', INSTALADOR: 'Instalador', CERTIFICADOR: 'Certificador',
+        SUJETO_OBLIGADO: 'Sujeto Obligado', VERIFICADOR: 'Verificador', PRESCRIPTOR: 'Prescriptor',
+    };
 
-                {/* Header PEGAJOSO: guardar/cancelar y cerrar van arriba a la derecha y
-                    siguen a la vista al bajar por el formulario (es largo). Por eso el
-                    formulario ya no lleva barra de botones al final. */}
-                <div className="sticky top-0 z-20 p-6 border-b border-white/[0.06] bg-bkg-deep rounded-t-2xl">
-                  <div className="flex items-start gap-3">
-                    <div className="flex items-center gap-3 min-w-0 flex-1">
-                        {/* Logo — clickeable en modo edición */}
-                        <div
-                            onClick={editing ? () => logoInputRef.current?.click() : undefined}
-                            title={editing ? 'Cambiar logotipo' : undefined}
-                            className={`w-14 h-14 rounded-full border overflow-hidden shrink-0 relative group ${editing ? 'cursor-pointer border-brand/40' : 'border-white/10'}`}
-                        >
-                            {(editing ? form.logo_empresa : null) || (!isCreating && p?.logo_empresa) ? (
-                                <img src={editing ? (form.logo_empresa || p?.logo_empresa) : p?.logo_empresa}
-                                    alt="logo" className="w-full h-full object-contain p-1 bg-white/5" />
-                            ) : (
-                                <div className="w-full h-full bg-gradient-to-br from-brand/25 to-brand-700/10 flex items-center justify-center">
-                                    {isCreating ? (
-                                        <svg className="w-5 h-5 text-brand" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M12 4v16m8-8H4" />
-                                        </svg>
-                                    ) : (
-                                        <span className="text-brand font-black text-base">{iniciales(displayName)}</span>
-                                    )}
-                                </div>
+    // La ficha en CREMA, con la carcasa de la del lote (regla 164, Fran 04/12/2026):
+    // `.lt-capa` es la capa que scrollea y `.lt-hoja` la hoja; los popups van como
+    // HERMANOS de la hoja, porque `.fx` crea un bloque contenedor y un `fixed`
+    // dentro quedaría recortado a la hoja. No se cierra al pulsar fuera (regla 10).
+    return createPortal(
+        <div className="lt-capa">
+            <style>{CSS_FX}{CSS_LT}{CSS_PT}</style>
+            <div className="fx lt-hoja" role="dialog" aria-modal="true" aria-label={displayName}>
+                <div className="fx-filete-top" />
+
+                <header className="lt-cab lt-in">
+                    <div className="lt-cab-top">
+                        <span className="fx-eyebrow">
+                            {isCreating ? 'Nuevo partner' : `Ficha del partner · ${TIPO_ROTULO[p.tipo_empresa] || p.tipo_empresa || 'Otro'}`}
+                        </span>
+                        {/* Guardar/cancelar y cerrar, arriba a la derecha: el formulario es
+                            largo y no lleva barra de botones al final. */}
+                        <div className="lt-cab-acc">
+                            {/* Al CREAR no se ofrece «Descartar»: haría lo mismo que la ✕. Al
+                                EDITAR vuelve a la vista de lectura sin cerrar la ficha. */}
+                            {editing && !isCreating && (
+                                <button type="button" className="fx-btn fx-btn-sec fx-btn-peq"
+                                    onClick={() => {
+                                        // Descartar de verdad: reconstruye el formulario desde `p`
+                                        // (el efecto de [p] lo repuebla).
+                                        setP(prev => (prev ? { ...prev } : prev));
+                                        setEditing(false);
+                                        setError(null);
+                                    }}
+                                    title="Descartar los cambios y volver a la ficha">
+                                    Descartar
+                                </button>
                             )}
                             {editing && (
-                                <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-1">
-                                    <svg className="w-4 h-4 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                                    </svg>
-                                    <span className="text-[8px] text-white font-black uppercase tracking-wider">Logo</span>
-                                </div>
+                                <button type="button" className="fx-btn fx-btn-pri fx-btn-peq" onClick={handleSave} disabled={!puedeGuardar}
+                                    title={puedeGuardar ? undefined : 'Faltan campos obligatorios'}>
+                                    {loading ? 'Guardando…' : (<><Ico n="check" size={16} sw={2.5} />{isCreating ? 'Crear' : 'Guardar'}</>)}
+                                </button>
+                            )}
+                            <button type="button" className="fx-cerrar" onClick={onClose} aria-label="Cerrar" title="Cerrar">
+                                <Ico n="x" />
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="pt-cab">
+                        {/* Logo: en modo edición se pulsa para cambiarlo. */}
+                        <div className={`lt-logo ${editing ? 'pt-logo-edit' : ''}`}
+                            onClick={editing ? () => logoInputRef.current?.click() : undefined}
+                            title={editing ? 'Cambiar logotipo' : undefined}>
+                            {logoSrc
+                                ? <img src={logoSrc} alt="" />
+                                : (isCreating ? <Ico n="mas" size={24} /> : <b>{iniciales(displayName)}</b>)}
+                            {editing && <span className="pt-logo-tapa">Logo</span>}
+                        </div>
+                        <input ref={logoInputRef} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                            onChange={handleLogoChange} hidden />
+                        <div className="pt-cab-txt">
+                            <h2 className="fx-display lt-tit">{displayName}</h2>
+                            <div className="lt-sub">
+                                {!isCreating && p.cif && <span className="fx-pildora">{p.cif}</span>}
+                                {!isCreating && contactName && contactName !== displayName && <span className="fx-pildora">{contactName}</span>}
+                                {!isCreating && p.municipio && <span className="fx-pildora">{p.municipio}</span>}
+                                {isCreating && <span className="fx-pildora">Sin acceso a la app hasta activarlo</span>}
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Acceso a la app y las acciones de la ficha. `empty` en CSS no
+                        sirve aquí: sin ninguna, la fila no se pinta. */}
+                    {(saved || (isAdmin && !isCreating) || (!isCreating && !editing && (p?.tipo_empresa === 'CERTIFICADOR' || canEditProfile || onSignOut))) && (
+                        <div className="lt-sub">
+                            {saved && <span className="pt-guardado">✓ Guardado</span>}
+
+                            {/* Interruptor del acceso: solo ADMIN y solo en partners que ya
+                                existen. Lima encendido, gris apagado. */}
+                            {isAdmin && !isCreating && (
+                                <button type="button" className="pt-acceso"
+                                    onClick={() => handleToggleAcceso(!accesoActivo)}
+                                    disabled={togglingAcceso}
+                                    aria-pressed={accesoActivo}
+                                    title={accesoActivo
+                                        ? 'Revocar el acceso: no podrá entrar en la app'
+                                        : 'Dar acceso: podrá entrar en la app con su email'}>
+                                    <span className="pt-acceso-riel"><i /></span>
+                                    <span>
+                                        <b>{togglingAcceso ? 'Guardando…' : (accesoActivo ? 'Acceso a la app' : 'Sin acceso a la app')}</b>
+                                        {!togglingAcceso && <small>{accesoActivo ? 'Pulsa para revocar' : 'Pulsa para activar'}</small>}
+                                    </span>
+                                </button>
+                            )}
+
+                            {/* Seguimiento de los CEE que tiene asignados este certificador. */}
+                            {!isCreating && !editing && p?.tipo_empresa === 'CERTIFICADOR' && (
+                                <button type="button" className="fx-btn fx-btn-sec fx-btn-peq" onClick={() => setShowResumenCert(true)}>
+                                    <Ico n="tabla" size={16} />Ver resumen
+                                </button>
+                            )}
+                            {!isCreating && !editing && canEditProfile && (
+                                <button type="button" className="fx-btn fx-btn-sec fx-btn-peq" onClick={() => setEditing(true)}>
+                                    <Ico n="lapiz" size={16} />Editar
+                                </button>
+                            )}
+                            {!isCreating && !editing && onSignOut && (
+                                <button type="button" className="fx-btn fx-btn-sec fx-btn-peq" title="Cerrar sesión"
+                                    onClick={() => { onClose?.(); onSignOut(); }}>
+                                    Cerrar sesión
+                                </button>
                             )}
                         </div>
-                        {/* Input oculto para subir logo */}
-                        <input
-                            ref={logoInputRef}
-                            type="file"
-                            accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                            onChange={handleLogoChange}
-                            className="hidden"
-                        />
-                        <div className="min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <h2 className="text-lg font-black text-white uppercase tracking-wide leading-tight truncate">{displayName}</h2>
-                                {!isCreating && (
-                                    <span className={`text-[9px] font-black uppercase tracking-widest px-1.5 py-0.5 rounded border ${TIPO_BADGE[p.tipo_empresa] || TIPO_BADGE.OTRO}`}>
-                                        {p.tipo_empresa}
-                                    </span>
-                                )}
-                            </div>
-                            {!isCreating && p.cif && <p className="text-[11px] text-white/35 font-semibold mt-0.5 tracking-wide">{p.cif}</p>}
-                            {isCreating && <p className="text-xs text-white/30 mt-0.5">Sin acceso al portal hasta activar el toggle</p>}
-                        </div>
-                    </div>
-
-                    {/* Acciones principales: guardar / cancelar / cerrar */}
-                    <div className="flex items-center gap-2 shrink-0">
-                        {editing && (
-                            <>
-                                {/* Al CREAR no se ofrece: cerraría igual que la ✕ (misma acción,
-                                    dos botones). Al EDITAR sí, porque no es lo mismo: vuelve a
-                                    la vista de lectura sin cerrar la ficha. */}
-                                {!isCreating && (
-                                    <button type="button"
-                                        onClick={() => {
-                                            // Descartar de verdad: reconstruye el formulario desde `p`
-                                            // (el efecto de [p] lo repuebla). Antes solo salía del modo
-                                            // edición y los cambios seguían ahí al volver a "Editar".
-                                            setP(prev => (prev ? { ...prev } : prev));
-                                            setEditing(false);
-                                            setError(null);
-                                        }}
-                                        title="Descartar los cambios y volver a la ficha"
-                                        className="px-3 py-2 rounded-xl text-white/50 hover:text-white text-xs font-black uppercase tracking-widest transition-colors">
-                                        Descartar
-                                    </button>
-                                )}
-                                <button type="button" onClick={handleSave} disabled={!puedeGuardar}
-                                    title={puedeGuardar ? undefined : 'Faltan campos obligatorios'}
-                                    className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-brand to-brand-700 text-bkg-deep font-black text-xs uppercase tracking-widest shadow-lg shadow-brand/25 hover:shadow-brand/40 transition-all disabled:opacity-40 disabled:shadow-none">
-                                    {loading ? 'Guardando…' : (
-                                        <>
-                                            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                            </svg>
-                                            {isCreating ? 'Crear' : 'Guardar'}
-                                        </>
-                                    )}
-                                </button>
-                            </>
-                        )}
-                        <button
-                            onClick={onClose}
-                            title="Cerrar"
-                            className="p-2 text-white/30 hover:text-white transition-colors rounded-lg hover:bg-white/5"
-                        >
-                            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
-                    </div>
-                  </div>
-
-                    {/* `empty:hidden`: sin acciones (p. ej. un partner mirando una
-                        ficha que no puede editar) esta fila mide 0 px, pero su
-                        `mt-4` dejaba una franja muerta bajo el nombre. */}
-                    <div className="flex items-center gap-2 flex-wrap mt-4 empty:hidden empty:mt-0">
-                        {saved && (
-                            <span className="text-xs text-emerald-400 font-black uppercase tracking-widest animate-fade-in">
-                                ✓ Guardado
-                            </span>
-                        )}
-
-                        {/* Toggle acceso — en el header, solo ADMIN y solo para partners
-                            existentes. Verde/gris (encendido-apagado) en lugar de naranja:
-                            el texto naranja sobre el raíl naranja se comía la primera letra
-                            en tema claro. El candado dentro del pulsador dice qué hace. */}
-                        {isAdmin && !isCreating && (
-                            <button
-                                type="button"
-                                onClick={() => handleToggleAcceso(!accesoActivo)}
-                                disabled={togglingAcceso}
-                                aria-pressed={accesoActivo}
-                                title={accesoActivo
-                                    ? 'Revocar el acceso: no podrá entrar en la app'
-                                    : 'Dar acceso: podrá entrar en la app con su email'}
-                                className={`group inline-flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full border transition-all disabled:opacity-50 ${
-                                    accesoActivo
-                                        ? 'bg-emerald-500/10 border-emerald-500/40 hover:bg-emerald-500/[0.18] hover:border-emerald-500/60'
-                                        : 'bg-white/[0.03] border-white/15 hover:border-white/30'
-                                }`}
-                            >
-                                <span className={`relative inline-flex items-center shrink-0 w-11 h-6 rounded-full transition-colors duration-300 ${accesoActivo ? 'bg-emerald-500' : 'bg-white/20'}`}>
-                                    <span className={`inline-flex items-center justify-center w-5 h-5 rounded-full bg-white shadow-md transition-transform duration-300 ${accesoActivo ? 'translate-x-[22px]' : 'translate-x-[2px]'}`}>
-                                        {togglingAcceso ? (
-                                            <span className="w-2.5 h-2.5 rounded-full border-2 border-emerald-500 border-t-transparent animate-spin" />
-                                        ) : (
-                                            <svg className={`w-3 h-3 ${accesoActivo ? 'text-emerald-600' : 'text-black/35'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                {accesoActivo
-                                                    ? <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8 11V7a4 4 0 118 0M5 11h14v10H5z" />
-                                                    : <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M8 11V7a4 4 0 018 0v4M5 11h14v10H5z" />}
-                                            </svg>
-                                        )}
-                                    </span>
-                                </span>
-                                <span className="text-left leading-none">
-                                    <span className={`block text-[10px] font-black uppercase tracking-widest whitespace-nowrap ${accesoActivo ? 'text-emerald-500' : 'text-white/40'}`}>
-                                        {togglingAcceso ? 'Guardando…' : (accesoActivo ? 'Acceso a la app' : 'Sin acceso a la app')}
-                                    </span>
-                                    {!togglingAcceso && (
-                                        <span className="block text-[9px] font-bold uppercase tracking-wider text-white/30 mt-0.5">
-                                            {accesoActivo ? 'Pulsa para revocar' : 'Pulsa para activar'}
-                                        </span>
-                                    )}
-                                </span>
-                            </button>
-                        )}
-
-                        {/* Seguimiento de los CEE que tiene asignados este certificador. */}
-                        {!isCreating && !editing && p?.tipo_empresa === 'CERTIFICADOR' && (
-                            <button onClick={() => setShowResumenCert(true)}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-black uppercase tracking-widest hover:bg-emerald-500/20 transition-all">
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M9 17v-6h13M9 7h13M4 7h.01M4 12h.01M4 17h.01" />
-                                </svg>
-                                Ver resumen
-                            </button>
-                        )}
-
-                        {!isCreating && !editing && canEditProfile && (
-                            <button onClick={() => setEditing(true)}
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand/10 border border-brand/20 text-brand text-xs font-black uppercase tracking-widest hover:bg-brand/20 transition-all">
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                                </svg>
-                                Editar
-                            </button>
-                        )}
-                        {!isCreating && !editing && onSignOut && (
-                            <button onClick={() => { onClose?.(); onSignOut(); }}
-                                title="Cerrar sesión"
-                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-black uppercase tracking-widest hover:bg-red-500/20 transition-all">
-                                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                                </svg>
-                                Cerrar sesión
-                            </button>
-                        )}
-                    </div>
-                </div>
-
-                <div className="p-6 space-y-6">
-                    {error && (
-                        <div className="p-3 bg-red-500/10 border border-red-500/30 rounded-xl text-red-400 text-sm">{error}</div>
                     )}
+                </header>
+
+                {conPestanas && (
+                    <div className="lt-tabs lt-in" role="tablist" aria-label="Secciones de la ficha">
+                        {[
+                            ['resumen', 'Resumen'],
+                            ['expedientes', 'Expedientes', loadingExpedientes ? null : expedientes.length, hayVencidas],
+                            ['datos', 'Datos y contactos'],
+                        ].map(([id, label, badge, alerta]) => (
+                            <button key={id} type="button" role="tab" className="fx-tab" aria-selected={tab === id}
+                                onClick={(e) => cambiarTab(id, e.currentTarget.parentElement)}>
+                                {label}
+                                {badge != null && <span className={`fx-tab-n ${alerta && tab !== id ? 'fx-tab-n-alerta' : ''}`}>{badge}</span>}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
+                <div className="lt-cuerpo">
+                    {error && (
+                        <div className="fx-aviso fx-aviso-vence" role="alert" style={{ marginBottom: 16 }}>
+                            <Ico n="alerta" /><div>{error}</div>
+                        </div>
+                    )}
+
+                    {conPestanas && tab === 'resumen' && (
+                        <PartnerResumen
+                            expedientes={expedientes}
+                            loading={loadingExpedientes}
+                            error={errorExpedientes}
+                            onReintentar={() => setRecargaExp(n => n + 1)}
+                            onIrAExpedientes={(f) => { setFiltro({ ...FILTRO_INICIAL, ...f }); setTab('expedientes'); }}
+                        />
+                    )}
+                    {conPestanas && tab === 'expedientes' && (
+                        <PartnerExpedientesTab
+                            expedientes={expedientes}
+                            loading={loadingExpedientes}
+                            error={errorExpedientes}
+                            onReintentar={() => setRecargaExp(n => n + 1)}
+                            isAdmin={isAdmin}
+                            isStaff={isStaff}
+                            onOpen={handleOpenExpediente}
+                            onSolicitar={setSolicitarExp}
+                            filtro={filtro}
+                            setFiltro={setFiltro}
+                        />
+                    )}
+
+                    {/* Los datos y el formulario de siempre: con las clases oscuras de antes,
+                        que `.lt-piel` traduce a crema mientras no se rehagan. */}
+                    {(!conPestanas || tab === 'datos') && (
+                    <div className="lt-piel space-y-6">
 
                     {/* ── VISTA ── */}
                     {!editing && p && (
@@ -3065,42 +3056,42 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
                             )}
                         </div>
                     )}
-                </div>
-
-                {/* Popup de Confirmación de Asociación */}
-                {offerAssocData && (
-                    <div className="fixed inset-0 z-[400] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-                        <div className="bg-bkg-deep border border-white/10 rounded-2xl w-full max-w-md p-6 shadow-2xl animate-scale-in">
-                            <div className="w-12 h-12 bg-blue-500/10 rounded-xl flex items-center justify-center mb-4">
-                                <svg className="w-6 h-6 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                            </div>
-                            <h3 className="text-white font-black uppercase tracking-wide mb-2">Instalador Homologado Detectado</h3>
-                            <p className="text-sm text-white/60 mb-6 leading-relaxed">
-                                Este instalador ya pertenece a la red de Instaladores homologados por <span className="text-white font-bold">BROKERGY</span>. 
-                                <br/><br/>
-                                ¿Quieres añadirlo a tu red de instaladores de confianza?
-                            </p>
-                            <div className="flex gap-3">
-                                <button
-                                    onClick={() => setOfferAssocData(null)}
-                                    className="flex-1 px-4 py-2.5 rounded-xl border border-white/10 text-white/40 text-xs font-black uppercase tracking-widest hover:bg-white/5 transition-all"
-                                >
-                                    No, cancelar
-                                </button>
-                                <button
-                                    onClick={handleConfirmAssociation}
-                                    disabled={loading}
-                                    className="flex-1 px-4 py-2.5 rounded-xl bg-blue-500 text-white text-xs font-black uppercase tracking-widest hover:bg-blue-600 transition-all shadow-lg shadow-blue-500/20 disabled:opacity-50"
-                                >
-                                    {loading ? 'VINCULANDO...' : 'SÍ, AÑADIR'}
-                                </button>
-                            </div>
-                        </div>
                     </div>
-                )}
+                    )}
+                </div>
             </div>
+
+            {/* Popup de confirmación de asociación (en crema; DialogoFx va por portal). */}
+            {offerAssocData && (
+                <DialogoFx
+                    antetitulo="Red de instaladores"
+                    titulo="Instalador homologado"
+                    onClose={() => setOfferAssocData(null)}
+                    ocupado={loading}
+                    pie={<>
+                        <button type="button" className="fx-btn fx-btn-sec" onClick={() => setOfferAssocData(null)} disabled={loading}>No, cancelar</button>
+                        <button type="button" className="fx-btn fx-btn-pri" onClick={handleConfirmAssociation} disabled={loading}>
+                            {loading ? 'Vinculando…' : 'Sí, añadir'}
+                        </button>
+                    </>}
+                >
+                    <p style={{ margin: 0, fontSize: 15, lineHeight: 1.55 }}>
+                        Este instalador ya pertenece a la red de instaladores homologados por <b>BROKERGY</b>.
+                        ¿Quieres añadirlo a tu red de instaladores de confianza?
+                    </p>
+                </DialogoFx>
+            )}
+
+            {/* «Solicitar a mano» lo que falta de un expediente: el popup de siempre,
+                hermano de la hoja para que su `fixed` cubra la pantalla. */}
+            {solicitarExp && (
+                <SolicitarFaltantesModal
+                    isOpen
+                    onClose={() => setSolicitarExp(null)}
+                    expedienteId={solicitarExp.id}
+                    numeroExpediente={solicitarExp.numero_expediente}
+                />
+            )}
 
             <CertificadorResumenModal
                 isOpen={showResumenCert}
@@ -3108,6 +3099,8 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
                 prescriptorId={p?.id_empresa}
                 certificadorNombre={p?.razon_social || p?.acronimo}
             />
-        </div>
+        </div>,
+        document.body
     );
 }
+

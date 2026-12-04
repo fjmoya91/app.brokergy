@@ -23,3 +23,8 @@ filtra por esa marca y nadie recibe un mensaje antes de tiempo:
 **REGLA — parado y en plazo se cuentan APARTE.** La ruta devuelve `parados` y `en_plazo`
 además de `total`, y cada bloque su `vencidas`. El titular y el badge cuentan lo PARADO,
 que es lo que duele; mezclarlos convertiría la lista de tareas en un inventario.
+
+**`escanear({ expedienteIds })`** (04/12/2026) limita el barrido a esos expedientes (por lotes de
+`.in()`) con el MISMO criterio: lo usa la ficha del PARTNER (`GET /api/prescriptores/:id/expedientes`,
+regla 266) para poner a cada uno de sus expedientes lo que le falta, con `vencida` y `responsable`,
+sin un criterio propio. Ver "La ficha del partner, en crema" (área clientes).

@@ -56,6 +56,7 @@ import { AnexoFotograficoModal } from '../components/AnexoFotograficoModal';
 import { DocsAdminModal } from '../../calculator/components/DocsAdminModal';
 import { ClienteDetailModal } from '../../clientes/components/ClienteDetailModal';
 import { LoteDetailModal } from '../../lotes/components/LoteDetailModal';
+import { PrescriptorDetailModal } from '../../admin/views/PrescriptorDetailModal';
 import { FechasPrevistasEjecucion } from '../components/FechasPrevistasEjecucion';
 import { LogoEmpresa } from '../../../components/LogoEmpresa';
 import SearchableSelect from '../../../components/SearchableSelect';
@@ -295,6 +296,25 @@ export function ExpedienteDetailView({ expedienteId, onBack, onNavigate, onOpenE
     const [partners, setPartners] = useState([]);
     // Asignando el partner a una oportunidad que nació sin él (cabecera).
     const [asignandoPartner, setAsignandoPartner] = useState(false);
+    // La FICHA del partner, abierta desde su chip de la cabecera (staff). Se trae
+    // ENTERA por id antes de abrirla: el modal hace `setP` con lo que recibe y con
+    // media ficha guardaría nulos encima de los datos buenos (ver FirmantesEnvio).
+    const [fichaPartner, setFichaPartner] = useState(null);
+    const [abriendoPartner, setAbriendoPartner] = useState(false);
+    const abrirFichaPartner = async (pres) => {
+        if (abriendoPartner || !pres?.id_empresa) return;
+        setAbriendoPartner(true);
+        try {
+            const { data } = await axios.get(`/api/prescriptores/${pres.id_empresa}`);
+            if (data?.id_empresa) setFichaPartner(data);
+            else throw new Error('ficha vacía');
+        } catch {
+            // Sin la ficha entera NO se abre (nada de abrirla a medias).
+            showAlert('No se ha podido abrir la ficha del partner. Inténtalo en un momento.', 'Ficha del partner', 'warning');
+        } finally {
+            setAbriendoPartner(false);
+        }
+    };
 
     // Estado "Live" para monitorización en tiempo real sin guardar
     const [liveCee, setLiveCee] = useState(null);
@@ -1685,13 +1705,11 @@ export function ExpedienteDetailView({ expedienteId, onBack, onNavigate, onOpenE
                             );
                         }
                         const { titulo, sub } = nombrePartner(pres);
-                        return (
-                            <span
-                                className="flex items-center gap-2 pl-1 pr-3 py-0.5 rounded-full border border-violet-500/30 bg-violet-500/10 max-w-[260px]"
-                                title={`Prescriptor: ${[titulo, sub].filter(Boolean).join(' · ')} (${tipoEmpresaLabel(pres.tipo_empresa)})`}
-                            >
+                        const etiquetaPartner = `Prescriptor: ${[titulo, sub].filter(Boolean).join(' · ')} (${tipoEmpresaLabel(pres.tipo_empresa)})`;
+                        const contenidoChip = (
+                            <>
                                 <LogoEmpresa p={pres} size={20} className="rounded-full" />
-                                <span className="flex flex-col leading-tight min-w-0">
+                                <span className="flex flex-col leading-tight min-w-0 text-left">
                                     <span className="text-[8px] font-bold text-violet-300/70 uppercase tracking-widest">
                                         {tipoEmpresaLabel(pres.tipo_empresa)}
                                     </span>
@@ -1699,7 +1717,38 @@ export function ExpedienteDetailView({ expedienteId, onBack, onNavigate, onOpenE
                                         {titulo}
                                     </span>
                                 </span>
-                            </span>
+                            </>
+                        );
+                        // El equipo interno salta a la FICHA del partner pulsando el
+                        // chip (Fran, 04/12/2026: «un acceso más directo»). Un partner
+                        // no: la ficha de otro no es suya.
+                        if (!isStaff || !pres.id_empresa) {
+                            return (
+                                <span
+                                    className="flex items-center gap-2 pl-1 pr-3 py-0.5 rounded-full border border-violet-500/30 bg-violet-500/10 max-w-[260px]"
+                                    title={etiquetaPartner}
+                                >
+                                    {contenidoChip}
+                                </span>
+                            );
+                        }
+                        return (
+                            <button
+                                type="button"
+                                onClick={() => abrirFichaPartner(pres)}
+                                disabled={abriendoPartner}
+                                className="flex items-center gap-2 pl-1 pr-3 py-0.5 rounded-full border border-violet-500/30 bg-violet-500/10 max-w-[260px] hover:bg-violet-500/20 hover:border-violet-400/50 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-wait"
+                                title={`${etiquetaPartner} — abrir su ficha`}
+                                aria-label={`Abrir la ficha de ${titulo}`}
+                            >
+                                {contenidoChip}
+                                {abriendoPartner && (
+                                    <svg className="w-3 h-3 animate-spin text-violet-300 shrink-0" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                    </svg>
+                                )}
+                            </button>
                         );
                     })()}
                     {/* La PERSONA que trajo la obra, aparte del partner (Juanma frente
@@ -2213,6 +2262,30 @@ export function ExpedienteDetailView({ expedienteId, onBack, onNavigate, onOpenE
                     onUpdated={() => fetchExpediente(true)}
                     onCambio={() => fetchExpediente(true)}
                     onClienteSwapped={() => { setShowClienteModal(false); fetchExpediente(true); }}
+                />
+            )}
+
+            {fichaPartner && (
+                <PrescriptorDetailModal
+                    isOpen
+                    prescriptor={fichaPartner}
+                    onClose={() => setFichaPartner(null)}
+                    // El modal ya se queda con la ficha guardada (`setP`); aquí solo se
+                    // relee el expediente, que pinta el nombre y el logo del partner.
+                    onUpdated={() => fetchExpediente(true)}
+                    // Abrir otro expediente del partner desde su ficha: el MISMO salto
+                    // que el lote (no vuelve a cargar el que ya estás viendo).
+                    onNavigate={(destino, params) => {
+                        setFichaPartner(null);
+                        const expId = params?.expediente_id;
+                        if (destino === 'expedientes' && expId) {
+                            if (expId === expedienteId) return;
+                            if (onOpenExpediente) onOpenExpediente(expId);
+                            else onNavigate?.('expedientes', { expediente_id: expId });
+                            return;
+                        }
+                        onNavigate?.(destino, params);
+                    }}
                 />
             )}
 

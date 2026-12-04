@@ -50,8 +50,8 @@ router.post('/preguntar', adminOnly, async (req, res) => {
 // no se da por bueno solo porque venga del popup.
 router.post('/encargo', adminOnly, async (req, res) => {
     try {
-        const { referencia, tarea, detalle } = req.body || {};
-        const r = await asistente.encargar({ referencia, tarea, detalle, usuario: req.user });
+        const { referencia, tarea, detalle, origen } = req.body || {};
+        const r = await asistente.encargar({ referencia, tarea, detalle, origen, usuario: req.user });
         if (!r.ok) return res.status(r.codigo || 400).json({ ok: false, motivo: r.motivo });
         res.json(r);
     } catch (e) {

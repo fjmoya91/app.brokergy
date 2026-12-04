@@ -32,7 +32,11 @@ formulario con el que dan de alta): no es una pantalla nueva sino la PIEL de la 
 (`.lf .theme-light`, [estiloCarta.js](implementation/frontend/src/features/landing/estiloCarta.js)),
 que `LandingFunnelView` pone también en modo interno cuando entra un partner
 (`carta = !isInternal || esPartner`); el equipo interno la sigue viendo oscura. Ver "El alta del
-PARTNER" (área oportunidades).
+PARTNER" (área oportunidades). Y la **ficha del PARTNER** (04/12/2026, Fran: «con el nuevo kit de marca… coge como referencia el de
+los lotes»): `PrescriptorDetailModal` con sus pestañas Resumen · Expedientes · Datos y contactos; monta
+el `.fx-` y el `.lt-` de la ficha del lote, y lo suyo con `.pt-`
+([partnerFichaEstilo.js](implementation/frontend/src/features/admin/views/partnerFichaEstilo.js)). La lista
+de partners sigue oscura. Ver "La ficha del partner, en crema" (área clientes).
 
 **La OPORTUNIDAD vista por el EQUIPO, en crema** (01/12/2026, rediseño que Fran validó en Claude
 Design, [prototipo](https://claude.ai/artifact/PW5fhkdrQiMv57GsQvgMdi), 26RES060_OP381). La página

@@ -342,6 +342,17 @@ const TAREAS = {
         incluye: 'solo el CIFO con sus anexos (justificar ya lo hace)',
         instruccion: (n) => `Genera el CIFO de ${n} con la skill generar-anexo-cifo.`,
     },
+    // Desde la ficha del PARTNER (04/12/2026, Fran: «que analice cómo está y qué es lo que falta antes
+    // de pedir nada; entra en el expediente y lo pide»). El clic en «Pedir lo que falta» ES el «sí» para
+    // pedir lo que falte de ESE expediente (memoria «Más autónomo»; regla 246 g): por eso `autoriza`
+    // cambia la última frase del encargo. Va por la MISMA ruta que el popup «Solicitar faltantes».
+    pedir_faltantes: {
+        etiqueta: 'Pedir lo que falta',
+        que: 'lo que falta',
+        incluye: 'solo cuando pide que se lo PIDA a quien le toca («pídeselo», «reclámale lo que falta»): mira cómo está el expediente, revisa lo subido con los ojos del verificador y manda UN mensaje por persona (instalador o cliente) por «Solicitar faltantes»; si no falta nada o lo siguiente es nuestro, no escribe a nadie. Si solo pregunta qué falta, se contesta (ver abajo)',
+        autoriza: true,
+        instruccion: (n) => `Mira cómo está ${n} y PIDE lo que le falte, como el agente técnico en «Obra terminada» (.claude/agents/tecnico.md). Antes de pedir nada: \`node scripts/equipo.js obra ${n}\` y su estado (lo que falta, de quién es la pelota y desde cuándo); lo que el instalador o el cliente ya hayan mandado por WhatsApp o email y no esté en la app se guarda primero (skill justificar-expediente), y lo subido se revisa con los ojos del verificador (cada foto se MIRA, no se da por buena por el nombre). Si falta algo o algo no vale, díselo a quien le toca —lo del instalador (facturas, certificado y memoria RITE, placas, fotos de la obra) al instalador; lo del cliente al cliente— en UN mensaje por persona con la lista exacta, por \`POST api/expedientes/<id>/solicitar-faltantes\` (queda en el historial y abre su espera, regla 204), sin emojis y sin presentarte. Si la obra aún no ha terminado, al instalador se le pregunta cómo va y se le dice lo que tendrá que mandar al acabar. Si no falta nada, o lo que toca ahora es nuestro (CEE, documentos, firma), no escribas a nadie y dilo. Solo de 7 a 21 h (fuera de esa franja, déjalo para la mañana); si ya hay una espera abierta por lo mismo, no se repite.`,
+    },
     otra: {
         etiqueta: 'Otra tarea',
         que: 'lo que me has pedido',
@@ -388,7 +399,10 @@ async function encargarPresentacion({ referencia, usuario }) {
 }
 
 /** Lo que hace el botón «Encargar»: valida otra vez y se lo pasa al Claude del WhatsApp. */
-async function encargar({ referencia, tarea, detalle, usuario }) {
+// `origen`: de qué pantalla viene el clic, solo para que el encargo lo diga (lista cerrada).
+const ORIGENES_ENCARGO = { asistente: 'el ASISTENTE DE LA APP', ficha_partner: 'la FICHA DEL PARTNER de la app' };
+
+async function encargar({ referencia, tarea, detalle, usuario, origen }) {
     const def = TAREAS[tarea];
     if (!def) return { ok: false, codigo: 400, motivo: 'Tarea desconocida.' };
     const det = String(detalle || '').trim().slice(0, 1500);
@@ -410,10 +424,12 @@ async function encargar({ referencia, tarea, detalle, usuario }) {
         }
     }
     const texto = [
-        `Encargo desde el ASISTENTE DE LA APP: lo pide ${nombreDe(usuario)} y lo ha confirmado pulsando «Encargar».`,
+        `Encargo desde ${ORIGENES_ENCARGO[origen] || ORIGENES_ENCARGO.asistente}: lo pide ${nombreDe(usuario)} y lo ha confirmado pulsando «${origen === 'ficha_partner' ? def.etiqueta : 'Encargar'}».`,
         def.instruccion(ref.numero, det),
         det && tarea !== 'otra' ? `Indicaciones: ${det}` : '',
-        'Al acabar, cuéntalo por aquí. Lo dudoso se pregunta, y nada sale a terceros sin el «sí» de Fran.',
+        def.autoriza
+            ? `Al acabar, cuéntalo por aquí con lo que salió, a quién y el texto entero. Ese clic en «${def.etiqueta}» es el «sí» para pedir lo que falte de ${ref.numero} por esa ruta; lo dudoso se pregunta antes de enviar, y cualquier otro envío necesita su «sí».`
+            : 'Al acabar, cuéntalo por aquí. Lo dudoso se pregunta, y nada sale a terceros sin el «sí» de Fran.',
     ].filter(Boolean).join(' ');
     const { pedirTarea, estadoAsistente } = require('./asistenteCanal');
     // ¿Está ya con otro trabajo? Entonces este espera su turno, y la tarjeta lo dice.

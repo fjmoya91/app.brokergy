@@ -276,8 +276,25 @@ router.get('/:id/instaladores', enforceAuth, async (req, res) => {
     }
 });
 
-// GET /api/prescriptores/:id/expedientes -> Expedientes donde esta empresa es la instaladora asignada
-// Devuelve la lista de expedientes cuyo instalacion.instalador_id == :id, para trazabilidad.
+// GET /api/prescriptores/:id/expedientes -> los expedientes de este partner, para su ficha.
+//
+// Son los suyos por CUALQUIERA de sus dos papeles (04/12/2026): PRESCRIPTOR de la
+// oportunidad (de quién viene la obra) o INSTALADOR (el asociado de la oportunidad o el
+// `instalacion.instalador_id` del expediente). Antes solo contaba el último, y a un
+// instalador que además prescribe le faltaban obras: INSTALACIONES MIGUELTURRA tenía 34
+// en su ficha y 46 de verdad. Cada fila dice su `papel`.
+//
+// `radar`: lo que le TOCA a cada expediente según el radar del parte diario
+// (`seguimientoRadar.escanear`, acotado a estos ids): el mismo criterio que la pestaña
+// Seguimiento, no uno paralelo. `null` = no se ha podido mirar (y la ficha lo dice);
+// `[]` = nada pendiente. Nunca se inventa un «al día» (regla 38).
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SEL_EXP_PARTNER = [
+    'id', 'numero_expediente', 'estado', 'created_at', 'cliente_id', 'oportunidad_id', 'lote_id',
+    'ins_id:instalacion->>instalador_id', 'direccion:instalacion->>direccion', 'municipio:instalacion->>municipio',
+    'cee_ini:seguimiento->>cee_inicial', 'cee_fin:seguimiento->>cee_final',
+].join(',');
+
 router.get('/:id/expedientes', enforceAuth, async (req, res) => {
     try {
         const { id } = req.params;
@@ -289,43 +306,119 @@ router.get('/:id/expedientes', enforceAuth, async (req, res) => {
         if (req.user.rol_nombre !== 'ADMIN' && req.user.rol_nombre !== 'TRABAJADOR') {
             return res.status(403).json({ error: 'No autorizado' });
         }
+        // Va dentro de un filtro `.or()`: solo un UUID, nada que se pueda colar.
+        if (!UUID_RE.test(String(id))) return res.status(400).json({ error: 'Partner no válido' });
 
-        const { data: exps, error } = await supabase
-            .from('expedientes')
-            .select('id, numero_expediente, estado, created_at, cliente_id')
-            .eq('instalacion->>instalador_id', id)
-            .order('created_at', { ascending: false });
+        const { enLotes } = require('../utils/consultaLotes');
 
-        if (error) throw error;
+        // 1 · Sus oportunidades, como prescriptor o como instalador asociado.
+        const { data: ops, error: opErr } = await supabase
+            .from('oportunidades')
+            .select('id, id_oportunidad, prescriptor_id, instalador_asociado_id')
+            .or(`prescriptor_id.eq.${id},instalador_asociado_id.eq.${id}`);
+        if (opErr) throw opErr;
+        const opPorId = new Map((ops || []).map(o => [o.id, o]));
 
-        // Enriquecer con datos del cliente (nombre + ubicación) en una sola query
-        const cliIds = [...new Set((exps || []).map(e => e.cliente_id).filter(Boolean))];
-        const cliMap = {};
-        if (cliIds.length > 0) {
-            const { data: clis } = await supabase
-                .from('clientes')
-                .select('id_cliente, nombre_razon_social, apellidos, municipio, provincia')
-                .in('id_cliente', cliIds);
-            (clis || []).forEach(c => { cliMap[c.id_cliente] = c; });
+        // 2 · Los expedientes de esas oportunidades + los que le tienen de instalador.
+        const [porOp, porIns] = await Promise.all([
+            enLotes([...opPorId.keys()], (t) => supabase.from('expedientes').select(SEL_EXP_PARTNER).in('oportunidad_id', t)),
+            supabase.from('expedientes').select(SEL_EXP_PARTNER).eq('instalacion->>instalador_id', id)
+                .then(r => { if (r.error) throw r.error; return r.data || []; }),
+        ]);
+        const exps = [...new Map([...porOp, ...porIns].map(e => [e.id, e])).values()];
+
+        // Las oportunidades de los que llegaron solo por `instalacion` (para el nº de OP
+        // y el otro papel), los clientes, los lotes y los otros partners: una consulta
+        // por cosa, no una por expediente.
+        const opsQueFaltan = exps.map(e => e.oportunidad_id).filter(o => o && !opPorId.has(o));
+        const [opsExtra, clis, lotes] = await Promise.all([
+            enLotes(opsQueFaltan, (t) => supabase.from('oportunidades')
+                .select('id, id_oportunidad, prescriptor_id, instalador_asociado_id').in('id', t)),
+            enLotes(exps.map(e => e.cliente_id), (t) => supabase.from('clientes')
+                .select('id_cliente, nombre_razon_social, apellidos, direccion, municipio, provincia').in('id_cliente', t)),
+            enLotes(exps.map(e => e.lote_id), (t) => supabase.from('lotes')
+                .select('id, codigo, estado').in('id', t)),
+        ]);
+        opsExtra.forEach(o => opPorId.set(o.id, o));
+        const cliMap = new Map(clis.map(c => [c.id_cliente, c]));
+        const loteMap = new Map(lotes.map(l => [l.id, l]));
+
+        // El OTRO partner de cada obra (el instalador si este prescribe, y al revés).
+        const otroDe = (e) => {
+            const o = opPorId.get(e.oportunidad_id) || {};
+            const ins = o.instalador_asociado_id || e.ins_id || null;
+            const pres = o.prescriptor_id || null;
+            return {
+                instalador_id: ins && String(ins) !== String(id) ? String(ins) : null,
+                prescriptor_id: pres && String(pres) !== String(id) ? String(pres) : null,
+            };
+        };
+        const otrosIds = [...new Set(exps.flatMap(e => Object.values(otroDe(e))).filter(Boolean))];
+        const otros = await enLotes(otrosIds, (t) => supabase.from('prescriptores')
+            .select('id_empresa, razon_social, acronimo').in('id_empresa', t));
+        const nombreDe = new Map(otros.map(p => [String(p.id_empresa), p.acronimo || p.razon_social]));
+
+        // 3 · Lo que le toca a cada uno, con el criterio del parte diario.
+        let radarPorExp = null;
+        try {
+            const radar = require('../services/seguimientoRadar');
+            const filas = await radar.escanear({ expedienteIds: exps.map(e => e.id) });
+            radarPorExp = new Map();
+            for (const f of filas) {
+                const def = radar.BLOQUES[f.bloque] || {};
+                const l = radarPorExp.get(f.expediente_id) || [];
+                l.push({
+                    bloque: f.bloque, emoji: def.emoji || null, titulo: def.titulo || f.bloque,
+                    orden: def.orden ?? 99, detalle: f.detalle || null, dias: f.dias,
+                    vencida: !!f.vencida, responsable: f.responsable || null,
+                    accion: f.accion?.label || null, scope: f.scope || null,
+                });
+                radarPorExp.set(f.expediente_id, l);
+            }
+        } catch (err) {
+            console.warn('[prescriptores] radar de la ficha:', err.message);
         }
 
-        const result = (exps || []).map(e => {
-            const c = cliMap[e.cliente_id];
-            return {
-                id: e.id,
-                numero_expediente: e.numero_expediente,
-                estado: e.estado,
-                created_at: e.created_at,
-                cliente_nombre: c ? `${c.nombre_razon_social || ''} ${c.apellidos || ''}`.trim() : null,
-                cliente_municipio: c?.municipio || null,
-                cliente_provincia: c?.provincia || null,
-            };
-        });
+        const result = exps
+            .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+            .map(e => {
+                const c = cliMap.get(e.cliente_id);
+                const o = opPorId.get(e.oportunidad_id) || {};
+                const papel = [];
+                if (String(o.prescriptor_id || '') === String(id)) papel.push('prescriptor');
+                if (String(o.instalador_asociado_id || '') === String(id) || String(e.ins_id || '') === String(id)) papel.push('instalador');
+                const otro = otroDe(e);
+                const lote = e.lote_id ? loteMap.get(e.lote_id) : null;
+                return {
+                    id: e.id,
+                    numero_expediente: e.numero_expediente,
+                    id_oportunidad: o.id_oportunidad || null,
+                    estado: e.estado,
+                    created_at: e.created_at,
+                    lote_id: e.lote_id || null,
+                    lote_codigo: lote?.codigo || null,
+                    lote_estado: lote?.estado || null,
+                    papel,
+                    instalador_nombre: otro.instalador_id ? (nombreDe.get(otro.instalador_id) || null) : null,
+                    prescriptor_nombre: otro.prescriptor_id ? (nombreDe.get(otro.prescriptor_id) || null) : null,
+                    cliente_nombre: c ? `${c.nombre_razon_social || ''} ${c.apellidos || ''}`.replace(/\s+/g, ' ').trim() : null,
+                    cliente_municipio: c?.municipio || null,
+                    cliente_provincia: c?.provincia || null,
+                    // La de la obra; si no la tiene, la del cliente (lo mismo que hace el radar).
+                    direccion: (e.direccion || '').trim() || (c?.direccion || '').trim() || null,
+                    municipio: (e.municipio || '').trim() || c?.municipio || null,
+                    cee_inicial: e.cee_ini || null,
+                    cee_final: e.cee_fin || null,
+                    radar: radarPorExp
+                        ? (radarPorExp.get(e.id) || []).sort((a, b) => a.orden - b.orden)
+                        : null,
+                };
+            });
 
         res.json(result);
     } catch (err) {
         console.error('Error GET prescriptor expedientes:', err);
-        res.status(500).json({ error: 'Error al recuperar los expedientes del instalador' });
+        res.status(503).json({ error: 'No se han podido leer los expedientes del partner. Inténtalo en un momento.' });
     }
 });
 

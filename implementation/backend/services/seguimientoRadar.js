@@ -20,6 +20,7 @@ const { rankEstado } = require('../utils/expedienteEstados');
 // Qué estados admite un lote lo decide loteService, y se IMPORTA. Con una lista propia
 // aquí, el parte mandaría a lotear lo que el backend rechaza (ver `detectarSinLotear`).
 const { ESTADOS_COMPLETO } = require('./loteService');
+const { enLotes } = require('../utils/consultaLotes');
 
 const num = (v, def) => { const n = Number(v); return Number.isFinite(n) ? n : def; };
 
@@ -670,11 +671,17 @@ const ESTADOS_FUERA = ['FINALIZADO', 'RECHAZADO', 'PTE. PAGO BROKERGY A CLIENTE'
 
 /**
  * Escanea la cartera y devuelve todo lo atascado.
- * @param {{soloBloques?: string[]}} [opts]
+ *
+ * `expedienteIds` acota el escaneo a esos expedientes (la ficha del PARTNER, 04/12/2026):
+ * los MISMOS detectores sobre menos filas, así lo que «le toca» a un expediente en la
+ * ficha es lo que diría el parte diario, sin un criterio paralelo. La consulta por ids
+ * va troceada (`enLotes`), como toda consulta `.in()`.
+ *
+ * @param {{soloBloques?: string[], expedienteIds?: string[]}} [opts]
  * @returns {Promise<Array>} filas ordenadas por bloque y, dentro, por días parado
  */
 async function escanear(opts = {}) {
-    const { data: exps, error } = await supabase
+    const consulta = () => supabase
         .from('expedientes')
         // Campos CONCRETOS del JSONB: `cee` entero lleva el XML del CEE (megas) y
         // `documentacion` puede llegar a 2 MB. Ver regla 22.
@@ -718,7 +725,16 @@ async function escanear(opts = {}) {
         `.replace(/\s+/g, ''))
         .not('estado', 'in', `(${ESTADOS_FUERA.map(s => `"${s}"`).join(',')})`);
 
-    if (error) throw new Error(error.message);
+    let exps;
+    if (Array.isArray(opts.expedienteIds)) {
+        // Lista vacía = nada que mirar (no «toda la cartera»).
+        try { exps = await enLotes(opts.expedienteIds, (trozo) => consulta().in('id', trozo)); }
+        catch (err) { throw new Error(err.message || String(err)); }
+    } else {
+        const { data, error } = await consulta();
+        if (error) throw new Error(error.message);
+        exps = data;
+    }
 
     const filas = [];
     // Quién es el AGENTE IA: sus encargos van a su bloque y nunca a uno que
