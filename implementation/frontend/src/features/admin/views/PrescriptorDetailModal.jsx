@@ -938,7 +938,8 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
                 contacto_alternativo_activo: p.contacto_alternativo_activo || false,
                 contactos_notificacion: (() => {
                     const arr = Array.isArray(p.contactos_notificacion) ? p.contactos_notificacion : [];
-                    if (arr.length) return arr.map(c => ({ nombre: c.nombre || '', tlf: c.tlf || '', email: c.email || '', cargo: c.cargo || '', roles: Array.isArray(c.roles) ? c.roles : [] }));
+                    // El `id` (ct_…) se conserva: es a quien apunta el comercial de cada obra.
+                    if (arr.length) return arr.map(c => ({ ...(c.id ? { id: c.id } : {}), nombre: c.nombre || '', tlf: c.tlf || '', email: c.email || '', cargo: c.cargo || '', roles: Array.isArray(c.roles) ? c.roles : [] }));
                     // Migración: si solo hay el contacto plano antiguo, sembrar el array con él.
                     if (p.nombre_contacto || p.tlf_contacto || p.email_contacto) {
                         return [{ nombre: p.nombre_contacto || '', tlf: p.tlf_contacto || '', email: p.email_contacto || '', cargo: '', roles: [] }];
@@ -1173,6 +1174,9 @@ export function PrescriptorDetailModal({ isOpen, onClose, prescriptor: prescProp
                 contacto_alternativo_activo: contactosUtiles.length > 0,
                 contactos_notificacion: (form.contactos_notificacion || [])
                     .map(c => ({
+                        // Sin el `id`, el servidor le daría uno nuevo y las obras que la
+                        // tienen como comercial dejarían de encontrarla.
+                        ...(c.id ? { id: c.id } : {}),
                         nombre: (c.nombre || '').trim(), tlf: (c.tlf || '').trim(),
                         email: (c.email || '').trim().toLowerCase(), cargo: (c.cargo || '').trim(),
                         roles: (Array.isArray(c.roles) ? c.roles : []).filter(r => ROLES_UI.some(x => x.id === r)),

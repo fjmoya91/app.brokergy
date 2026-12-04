@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const supabase = require('../services/supabaseClient');
 const { requireAuth, enforceAuth, adminOnly, staffOnly } = require('../middleware/auth');
-const { normalizeContactos, PARTNER_CONTACT_FIELDS, contactoClienteDesdePartner } = require('../services/notifyContacts');
+const { normalizeContactos, asignarIdsContactos, PARTNER_CONTACT_FIELDS, contactoClienteDesdePartner } = require('../services/notifyContacts');
 const { aplicarATodosSusClientes } = require('../services/avisosAlPartner');
 const { normalizeCliente } = require('../utils/normalization');
 const { limpiarTecnicosRite } = require('../utils/instaladorFirmante');
@@ -89,7 +89,11 @@ function buildRepresentantesFields(payload) {
 //  · espejo del PRIMER contacto en nombre_contacto/tlf_contacto/email_contacto (compatibilidad
 //    con el código que aún lee el contacto único).
 // Si el payload no trae ni el array ni los campos planos, devuelve {} (no pisa nada en PATCH).
-function buildContactosFields(payload) {
+//
+// `previos` = los contactos que tenía la ficha antes de guardar: cada persona
+// conserva su `id` estable aunque el formulario no lo devuelva (lo apuntan las
+// oportunidades en `comercial_contacto_id`). Ver `asignarIdsContactos`.
+function buildContactosFields(payload, previos = []) {
     const hasArray = payload.contactos_notificacion !== undefined;
     const hasFlat = payload.nombre_contacto !== undefined
         || payload.tlf_contacto !== undefined
@@ -105,6 +109,7 @@ function buildContactosFields(payload) {
             email: payload.email_contacto,
         }]);
     }
+    contactos = asignarIdsContactos(contactos, previos);
     const first = contactos[0] || { nombre: '', tlf: '', email: '' };
     return {
         contactos_notificacion: contactos,
@@ -1127,6 +1132,17 @@ router.patch('/:id', enforceAuth, async (req, res) => {
 
         const payload = req.body;
 
+        // Los contactos que ya tenía la ficha: cada persona conserva su id estable
+        // (el comercial de una oportunidad apunta a él). Solo si se tocan.
+        let contactosPrevios = [];
+        if (payload.contactos_notificacion !== undefined || payload.nombre_contacto !== undefined
+            || payload.tlf_contacto !== undefined || payload.email_contacto !== undefined) {
+            const { data: prev, error: prevErr } = await supabase.from('prescriptores')
+                .select('contactos_notificacion').eq('id_empresa', req.params.id).maybeSingle();
+            if (prevErr) return res.status(503).json({ error: 'No se ha podido leer la ficha. Vuelve a intentarlo.' });
+            contactosPrevios = normalizeContactos(prev?.contactos_notificacion);
+        }
+
         // 1. Preparamos datos de la empresa
         let prescriptorPayload = {
             es_autonomo: payload.es_autonomo,
@@ -1166,7 +1182,7 @@ router.patch('/:id', enforceAuth, async (req, res) => {
             precio_referencia: payload.precio_referencia,
             codigo_identificacion: payload.codigo_identificacion,
             contacto_alternativo_activo: payload.contacto_alternativo_activo,
-            ...buildContactosFields(payload),
+            ...buildContactosFields(payload, contactosPrevios),
             contacto_notificaciones_activas: payload.contacto_notificaciones_activas,
             tecnico_firmante_distinto: payload.tecnico_firmante_distinto,
             tecnico_firmante_nombre: payload.tecnico_firmante_nombre,

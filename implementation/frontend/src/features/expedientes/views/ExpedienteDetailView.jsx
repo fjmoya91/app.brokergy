@@ -2,6 +2,7 @@ import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useR
 import axios from 'axios';
 import { useAuth } from '../../../context/AuthContext';
 import { ComisionistaDeOportunidad } from '../../comisionistas/ComisionistaSelector';
+import { ComercialDeObra } from '../../comisionistas/ComercialDeObra';
 import { useModal } from '../../../context/ModalContext';
 import { CeeModule } from '../components/CeeModule';
 
@@ -1711,6 +1712,16 @@ export function ExpedienteDetailView({ expedienteId, onBack, onNavigate, onOpenE
                             prescriptorId={op.prescriptor_id}
                             prescriptores={partners}
                             isAdmin={isAdmin}
+                            size="md"
+                        />
+                    )}
+                    {/* COMERCIAL DE LA OBRA (regla 265): la persona del partner a la que le
+                        llegan los avisos comerciales de esta obra. Lo marcan el equipo y el
+                        propio partner; el certificador no (la oportunidad es comercial). */}
+                    {!isCertificador && op.id_oportunidad && (
+                        <ComercialDeObra
+                            key={`${op.id_oportunidad}-${op.prescriptor_id || ''}`}
+                            idOportunidad={op.id_oportunidad}
                             size="md"
                         />
                     )}

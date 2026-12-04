@@ -9,6 +9,8 @@
 const {
     partnerNotifyTarget, partnerNotifyTargets, contactosDePartner,
     repartoPartner, rolDeDocumento, normalizeContactos,
+    conComercialDeObra, comercialDeObraMarcado, personasDelPartner, contactosPara,
+    asignarIdsContactos,
 } = require('../services/notifyContacts');
 
 let fallos = 0;
@@ -127,6 +129,58 @@ const r = repartoPartner(instoterma);
 comprueba('dice quién es el técnico', r.tecnico.nombre, 'Jesús');
 comprueba('dice quién es el comercial', r.comercial.nombre, 'Carlos');
 comprueba('y avisa cuando falta alguien', repartoPartner(soloEmpresa).tecnico.sinRol, true);
+
+// ── 10. El COMERCIAL de la obra (Fran, 04/12/2026, LOS SIETE HERMANOS) ──────
+// Rufino y David son comerciales; Juanma es el ingeniero y lleva obras suyas.
+// Cada oportunidad puede marcar a UNA persona, y lo comercial le llega solo a él.
+console.log('\n10. El COMERCIAL asignado a una obra');
+const sh = {
+    razon_social: 'LOS SIETE HERMANOS DEL BONILLO, SL', tlf: '600000000', email: 'empresa@ejemplo.es',
+    contacto_notificaciones_activas: true,
+    contactos_notificacion: [
+        { id: 'ct_00000000a1', nombre: 'RUFINO', tlf: '600000001', email: 'rufino@ejemplo.es', roles: ['comercial'] },
+        { id: 'ct_00000000a2', nombre: 'DAVID', tlf: '600000002', roles: ['comercial'] },
+        { id: 'ct_00000000a3', nombre: 'JUANMA', tlf: '600000003', email: 'juanma@ejemplo.es', cargo: 'INGENIERO', roles: [] },
+    ],
+};
+const nombres = (l) => l.map(c => String(c.nombre || '').toUpperCase());
+comprueba('sin asignar, lo comercial va a los dos comerciales',
+    nombres(contactosPara(sh, 'comercial')), ['RUFINO', 'DAVID']);
+const conDavid = conComercialDeObra(sh, { comercial_contacto_id: 'ct_00000000a2' });
+comprueba('con David asignado, solo a David', nombres(contactosPara(conDavid, 'comercial')), ['DAVID']);
+const tDavid = partnerNotifyTarget(conDavid, 'comercial');
+comprueba('y partnerNotifyTarget lo dice',
+    { tlf: tDavid.tlf, asignado: tDavid.asignado, sinRol: tDavid.sinRol, general: tDavid.general },
+    { tlf: '600000002', asignado: true, sinRol: false, general: false });
+const conJuanma = conComercialDeObra(sh, 'ct_00000000a3');
+comprueba('Juanma (sin rol comercial) también se puede asignar', partnerNotifyTarget(conJuanma, 'comercial').tlf, '600000003');
+comprueba('lo TÉCNICO no cambia con la marca',
+    partnerNotifyTargets(conJuanma, 'tecnico').map(t => t.tlf), partnerNotifyTargets(sh, 'tecnico').map(t => t.tlf));
+comprueba('una persona que ya no está en la ficha no deja a nadie sin aviso',
+    nombres(contactosPara(conComercialDeObra(sh, 'ct_ffffffffff'), 'comercial')), ['RUFINO', 'DAVID']);
+comprueba('la marca sobre la ficha de OTRA empresa no cambia nada',
+    partnerNotifyTargets(conComercialDeObra(instoterma, 'ct_00000000a2'), 'comercial'), partnerNotifyTargets(instoterma, 'comercial'));
+// Un id bien formado que no está en la ficha no marca a nadie: lo cubre «ya no está en la ficha».
+comprueba('un id con caracteres que no son de id se ignora', comercialDeObraMarcado(conComercialDeObra(sh, 'x y; z')), null);
+comprueba('sin oportunidad o sin marca, la ficha tal cual', conComercialDeObra(sh, null), sh);
+comprueba('se elige a cualquiera de las tres personas',
+    personasDelPartner(sh).map(p => p.nombre.toUpperCase()), ['RUFINO', 'DAVID', 'JUANMA']);
+comprueba('David sin email: el asignado va solo por WhatsApp', tDavid.email, null);
+
+console.log('\n11. Los ids de los contactos son ESTABLES');
+const previos = sh.contactos_notificacion;
+const reeditados = asignarIdsContactos([
+    { nombre: 'RUFINO', tlf: '600000001', roles: ['comercial'] },            // un formulario viejo, sin id
+    { id: 'ct_00000000a2', nombre: 'DAVID', tlf: '600000002', roles: ['comercial'] },
+    { nombre: 'NUEVO', tlf: '600000009', roles: [] },
+], previos);
+comprueba('el que vuelve sin id recupera el suyo', reeditados[0].id, 'ct_00000000a1');
+comprueba('el que lo trae lo conserva', reeditados[1].id, 'ct_00000000a2');
+comprueba('el nuevo recibe uno nuevo y distinto',
+    /^ct_[0-9a-f]{10}$/.test(reeditados[2].id) && !['ct_00000000a1', 'ct_00000000a2', 'ct_00000000a3'].includes(reeditados[2].id), true);
+const dup = asignarIdsContactos([{ id: 'ct_00000000a1', nombre: 'A' }, { id: 'ct_00000000a1', nombre: 'B' }]);
+comprueba('dos con el mismo id: el segundo recibe otro', dup[0].id !== dup[1].id, true);
+comprueba('normalizeContactos conserva el id', normalizeContactos(previos)[0].id, 'ct_00000000a1');
 
 console.log(`\n${fallos ? `❌ ${fallos} comprobacion(es) fallidas` : '✅ Todo correcto'}\n`);
 process.exit(fallos ? 1 : 0);

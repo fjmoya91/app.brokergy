@@ -13,7 +13,7 @@ const { normalizeData } = require('../utils/normalization');
 const expedienteService = require('../services/expedienteService');
 const whatsappService = require('../services/whatsappService');
 const emailService = require('../services/emailService');
-const { PARTNER_CONTACT_FIELDS, partnerNotifyTarget } = require('../services/notifyContacts');
+const { PARTNER_CONTACT_FIELDS, partnerNotifyTarget, conComercialDeObra, personasDelPartner } = require('../services/notifyContacts');
 const { capitalizar } = require('../services/recordatorios');
 const { createLead } = require('../services/leadService');
 // Fichas del sector TERCIARIO: no se deducen de los inputs de la calculadora
@@ -557,6 +557,13 @@ router.post('/', enforceAuth, async (req, res) => {
             }
         }
 
+        // El COMERCIAL de la obra es una persona del partner (regla 265): si el
+        // guardado cambia de partner, se quita, como en /asignar. Si no, no se toca
+        // (lo escribe solo PUT /:id/comercial).
+        if (existingData && String(existingData.prescriptor_id || '') !== String(newRecord.prescriptor_id || '') && newRecord.prescriptor_id !== undefined) {
+            newRecord.comercial_contacto_id = null;
+        }
+
         // Si es una oportunidad de partner pero el nombre del prescriptor sigue siendo default, intentar mejorarlo.
         // En una NUEVA de un partner el nombre sale siempre de su empresa, nunca del navegador.
         if (newRecord.prescriptor_id && (!prescriptor || prescriptor === 'BROKERGY' || (esPartner && !existingData))) {
@@ -717,7 +724,7 @@ const listaSelect = (conFicha = true) => `
     id, id_oportunidad, ref_catastral, ${conFicha ? 'ficha,' : ''} referencia_cliente,
     prescriptor, demanda_calefaccion, created_at, updated_at, creador_id,
     prescriptor_id, cliente_id, instalador_asociado_id,
-    comisionista_id, comisionista_importe,
+    comisionista_id, comisionista_importe, comercial_contacto_id,
     dc_estado:datos_calculo->>estado,
     dc_origen:datos_calculo->>origen,
     dc_cod_cliente:datos_calculo->>cod_cliente_interno,
@@ -775,6 +782,8 @@ function filaListado(o) {
         // importe es solo de ADMIN.
         comisionista_id: o.comisionista_id,
         comisionista_importe: o.comisionista_importe,
+        // La persona del partner que lleva la obra (regla 265): un id `ct_…`, escalar.
+        comercial_contacto_id: o.comercial_contacto_id || null,
         datos_calculo: {
             estado: o.dc_estado,
             origen: o.dc_origen,
@@ -1539,6 +1548,14 @@ router.patch('/:id/asignar', staffOnly, async (req, res) => {
             prescriptor_id: prescriptor_id || null,
             prescriptor: prescriptor_name || 'BROKERGY'
         };
+        // El comercial asignado es una persona del partner: si cambia el partner, se
+        // quita (si no, quedaría apuntando a alguien de otra empresa).
+        const { data: prev, error: prevErr } = await supabase.from('oportunidades')
+            .select('prescriptor_id').eq('id_oportunidad', id).maybeSingle();
+        if (prevErr) return res.status(503).json({ error: 'No se ha podido leer la oportunidad.' });
+        if (prev && String(prev.prescriptor_id || '') !== String(updateData.prescriptor_id || '')) {
+            updateData.comercial_contacto_id = null;
+        }
 
         const { data: upData, error: upErr } = await supabase
             .from('oportunidades')
@@ -1549,6 +1566,95 @@ router.patch('/:id/asignar', staffOnly, async (req, res) => {
         if (upErr) return res.status(500).json({ error: 'Error al asignar prescriptor.', details: upErr.message });
         res.status(200).json({ success: true, data: sinCiegaParaPartner(upData[0], isStaff(req)) });
     } catch (error) {
+        res.status(500).json({ error: 'Error del servidor.' });
+    }
+});
+
+// ─── El COMERCIAL de una oportunidad (GET/PUT /api/oportunidades/:id/comercial) ──
+//
+// REGLA — a QUIÉN de la empresa del partner le llegan los avisos COMERCIALES de
+// ESTA obra (y de su expediente). Es una de las personas de su ficha
+// (`contactos_notificacion`, por su id estable `ct_…`). Lo marcan el equipo
+// interno y el propio partner desde su sesión; un partner solo elige entre las
+// personas de SU empresa. Sin marca, o si la persona ya no está en la ficha, el
+// reparto por roles de siempre (regla 44). Se guarda AL MOMENTO, como el
+// comisionista: el guardado de la calculadora no toca esta columna.
+async function cargarComercialDeOportunidad(req) {
+    const id = String(req.params.id || '');
+    let q = supabase.from('oportunidades')
+        .select('id, id_oportunidad, prescriptor_id, instalador_asociado_id, comercial_contacto_id');
+    q = UUID_RE.test(id) ? q.eq('id', id) : q.eq('id_oportunidad', id);
+    const { data: ops, error } = await q.limit(1);
+    if (error) return { status: 503 };
+    const op = ops?.[0];
+    if (!op) return { status: 404 };
+    const empresaId = op.prescriptor_id || op.instalador_asociado_id || null;
+    // El partner solo ve y elige personas de SU empresa.
+    const propia = veTodo(req) || (!!empresaId && empresaId === req.user?.prescriptor_id);
+    if (!empresaId || !propia) return { op, partner: null, personas: [], propia };
+    const { data: p, error: pErr } = await supabase.from('prescriptores')
+        .select(`id_empresa, ${PARTNER_CONTACT_FIELDS}`)
+        .eq('id_empresa', empresaId).maybeSingle();
+    if (pErr) return { status: 503 };
+    if (!p) return { op, partner: null, personas: [], propia };
+    return {
+        op, propia,
+        partner: { id: p.id_empresa, nombre: p.acronimo || p.razon_social || '' },
+        personas: personasDelPartner(p),
+    };
+}
+
+router.get('/:id/comercial', enforceAuth, suyaSiPartner, async (req, res) => {
+    try {
+        const r = await cargarComercialDeOportunidad(req);
+        if (r.status === 503) return res.status(503).json({ error: 'No se ha podido leer la oportunidad. Vuelve a intentarlo.' });
+        if (r.status === 404) return res.status(404).json({ error: 'Oportunidad no encontrada.' });
+        const marcado = r.op.comercial_contacto_id || null;
+        res.json({
+            comercial_contacto_id: marcado,
+            // La marca solo vale si la persona sigue en la ficha.
+            vigente: !!marcado && r.personas.some(p => p.id === marcado),
+            partner: r.partner,
+            personas: r.personas,
+            puede_editar: r.propia && r.personas.length > 0,
+        });
+    } catch (e) {
+        console.error('[comercial GET]', e.message);
+        res.status(503).json({ error: 'No se ha podido leer la oportunidad. Vuelve a intentarlo.' });
+    }
+});
+
+router.put('/:id/comercial', enforceAuth, suyaSiPartner, async (req, res) => {
+    try {
+        const pedido = req.body?.comercial_contacto_id;
+        const nuevo = pedido === null || pedido === '' || pedido === undefined ? null : String(pedido);
+        const r = await cargarComercialDeOportunidad(req);
+        if (r.status === 503) return res.status(503).json({ error: 'No se ha podido leer la oportunidad. Vuelve a intentarlo.' });
+        if (r.status === 404) return res.status(404).json({ error: 'Oportunidad no encontrada.' });
+        if (!r.propia) return res.status(403).json({ error: 'El comercial lo elige la empresa de la que cuelga la oportunidad.' });
+        if (nuevo && !r.personas.some(p => p.id === nuevo)) {
+            return res.status(400).json({ error: 'Esa persona no está en la ficha del partner.' });
+        }
+        if ((r.op.comercial_contacto_id || null) === nuevo) {
+            return res.json({ success: true, comercial_contacto_id: nuevo, sin_cambios: true });
+        }
+        const { error: upErr } = await supabase.from('oportunidades')
+            .update({ comercial_contacto_id: nuevo })
+            .eq('id', r.op.id);
+        if (upErr) return res.status(500).json({ error: 'No se ha podido guardar el comercial.' });
+
+        // Queda en el historial quién lo cambió (best-effort: no deshace el cambio).
+        try {
+            const persona = r.personas.find(p => p.id === nuevo);
+            const quien = nombreUsuario(req);
+            await anotarHistorial(r.op.id, persona
+                ? `Comercial de la obra: ${persona.nombre}. Los avisos comerciales le llegan solo a esta persona.`
+                : 'Comercial de la obra quitado: los avisos vuelven al reparto por roles de la ficha.', quien);
+        } catch (_) { /* el historial no es imprescindible */ }
+
+        res.json({ success: true, comercial_contacto_id: nuevo });
+    } catch (e) {
+        console.error('[comercial PUT]', e.message);
         res.status(500).json({ error: 'Error del servidor.' });
     }
 });
@@ -2418,13 +2524,14 @@ function destinoClienteDocs(c) {
     };
 }
 
-async function destinoInstaladorDocs(insId) {
+async function destinoInstaladorDocs(insId, opp = null) {
     if (!insId) return null;
     const { data: p } = await supabase.from('prescriptores')
         .select(PARTNER_CONTACT_FIELDS).eq('id_empresa', insId).maybeSingle();
     if (!p) return null;
     // La documentación de la obra es asunto COMERCIAL (rolDeDocumento).
-    const t = partnerNotifyTarget(p, 'comercial');
+    // Con el comercial de ESTA obra marcado, le llega a él (conComercialDeObra).
+    const t = partnerNotifyTarget(conComercialDeObra(p, opp), 'comercial');
     return {
         name: p.razon_social || p.acronimo || 'Instalador',
         saludo: t.nombre || '',
@@ -2452,7 +2559,7 @@ function conSaludo(message, saludo) {
 }
 
 async function findOppForDocs(idParam) {
-    const fields = 'id, id_oportunidad, referencia_cliente, datos_calculo, cliente_id, instalador_asociado_id, prescriptor_id';
+    const fields = 'id, id_oportunidad, referencia_cliente, datos_calculo, cliente_id, instalador_asociado_id, prescriptor_id, comercial_contacto_id';
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(idParam || '');
     if (isUuid) {
         const { data } = await supabase.from('oportunidades').select(fields).eq('id', idParam).maybeSingle();

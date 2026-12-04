@@ -9,7 +9,8 @@ import { postEmail } from '../../../utils/emailFallback';
 import { anexoIFormulario } from '../logic/anexoIFormulario';
 import { fuenteAnexoIoA, nombreAnexoIoA } from '../logic/documentosFm';
 import { buildAnexoCesionHtml, getDualMessage, getClientCaeRate, buildInstalacionAddress, esCesionPrevia, tieneCuentaBancaria } from '../utils/docGenerators';
-import { clienteContacts, instaladorContacts, defaultContactIds, priorizarPorRol, phoneValid } from '../utils/docContacts';
+import { clienteContacts, instaladorContacts, defaultContactIds, priorizarPorRol, phoneValid, conComercialDeObra } from '../utils/docContacts';
+import { useComercialDeObraId, idOportunidadDeExpediente } from '../../comisionistas/ComercialDeObra';
 import { ContactoPickRow, NotaVariosDestinatarios } from './ContactoPickRow';
 // El visor enseña el PDF que se va a enviar (no una maqueta parecida). Compartido
 // con el popup del CIFO.
@@ -123,7 +124,10 @@ export function EnviarAnexosModal({ isOpen, onClose, onExit, expediente, results
     const op       = expediente?.oportunidades || {};
     const cli      = expediente?.clientes || {};
     const inst     = expediente?.instalacion || {};
-    const pres     = expediente?.prescriptores || {};
+    // El COMERCIAL de esta obra (regla 265): si la oportunidad lo tiene asignado,
+    // viene marcado él solo en los destinatarios del partner.
+    const comercialObraId = useComercialDeObraId(idOportunidadDeExpediente(expediente), !!isOpen);
+    const pres     = conComercialDeObra(expediente?.prescriptores || {}, comercialObraId);
     const numexpte = expediente?.numero_expediente || '';
     const nombreAnexo = nombreAnexoIoA(expediente);
     const defDe = (k) => DOC_DEFS[k];

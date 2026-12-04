@@ -20,7 +20,7 @@ const supabase = require('./supabaseClient');
 const emailService = require('./emailService');
 const whatsappService = require('./whatsappService');
 const recordatorios = require('./recordatorios');
-const { saludoPartner, partnerNotifyTarget, PARTNER_CONTACT_FIELDS } = require('./notifyContacts');
+const { saludoPartner, partnerNotifyTarget, conComercialDeObra, PARTNER_CONTACT_FIELDS } = require('./notifyContacts');
 const { markCertContact } = require('./seguimientoTracking');
 
 const FRONTEND = () => process.env.FRONTEND_URL || 'https://app.brokergy.es';
@@ -176,7 +176,8 @@ async function prepararLote(grupo) {
     });
 
     const contacto = await resolverContacto(def.destinatario === 'AMBOS'
-        ? grupo.destinatario.tipo : def.destinatario, grupo.destinatario.id, def.rolPartner);
+        ? grupo.destinatario.tipo : def.destinatario, grupo.destinatario.id, def.rolPartner,
+        grupo.destinatario.comercial_contacto_id || null);
     if (!contacto.tlf && !contacto.email) {
         return { error: `No hay teléfono ni email de ${grupo.destinatario.nombre || 'este destinatario'}. Complétalo en su ficha.` };
     }
@@ -210,7 +211,7 @@ async function prepararLote(grupo) {
  * escribiendo por `saludoPartner` — sus plantillas ("Hola {certName},") no
  * admiten un nombre vacío, y ninguno de los 7 tiene contactos repartidos.
  */
-async function resolverContacto(tipo, id, rol = null) {
+async function resolverContacto(tipo, id, rol = null, comercialId = null) {
     if (tipo === 'CLIENTE') {
         const { data: c } = await supabase.from('clientes')
             .select('nombre_razon_social, apellidos, tlf, email, persona_contacto_nombre, persona_contacto_tlf, persona_contacto_email, notificaciones_contacto_activas')
@@ -228,7 +229,9 @@ async function resolverContacto(tipo, id, rol = null) {
     if (tipo === 'INSTALADOR') {
         const { data: pi } = await supabase.from('prescriptores')
             .select(PARTNER_CONTACT_FIELDS).eq('id_empresa', id).maybeSingle();
-        const t = partnerNotifyTarget(pi, rol);
+        // `comercialId`: la persona que lleva la obra (regla 265); si ya no está en la
+        // ficha, el reparto de siempre.
+        const t = partnerNotifyTarget(conComercialDeObra(pi, comercialId), rol);
         return { nombre: t.nombre, tlf: t.tlf, email: t.email, general: t.general, sinRol: t.sinRol };
     }
     const { data: p } = await supabase.from('prescriptores')
@@ -278,7 +281,7 @@ async function enviarLote(grupo, { canales = [], mensaje, asunto, usuario = 'PAR
 
     const contacto = await resolverContacto(
         def.destinatario === 'AMBOS' ? grupo.destinatario.tipo : def.destinatario,
-        grupo.destinatario.id, def.rolPartner);
+        grupo.destinatario.id, def.rolPartner, grupo.destinatario.comercial_contacto_id || null);
 
     const enviados = [];
     if (canales.includes('whatsapp')) {

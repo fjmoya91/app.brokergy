@@ -30,7 +30,7 @@ const { applyStatus, stampSeguimientoTimestamps, markCertContact } = require('..
 const { partnerNotifyTargets, partnerNotifyTarget, contactosDePartner, repartoPartner,
         normalizeContactos, saludoPartner, rolDeDocumento,
         PARTNER_CONTACT_FIELDS,
-        CLIENTE_CONTACT_FIELDS, contactosDeCliente } = require('../services/notifyContacts');
+        CLIENTE_CONTACT_FIELDS, contactosDeCliente, conComercialDeObra } = require('../services/notifyContacts');
 const { capitalizar: capitalizarNombre } = require('../services/recordatorios');
 const { buildCertClienteData } = require('../services/certClienteData');
 const cobroService = require('../services/cobroService');
@@ -1313,15 +1313,17 @@ async function resolveSolicitudContacto(exp, target, rol = null) {
     if (target === 'INSTALADOR') {
         const { data: op } = await supabase
             .from('oportunidades')
-            .select('instalador_asociado_id, prescriptor_id')
+            .select('instalador_asociado_id, prescriptor_id, comercial_contacto_id')
             .eq('id', exp.oportunidad_id).maybeSingle();
         const insId = op?.instalador_asociado_id || op?.prescriptor_id || null;
         if (!insId) return { nombre: null, tlf: null, email: null, contactos: [] };
         // OJO: prescriptores NO tiene columnas telefono/movil.
-        const { data: p, error: pErr } = await supabase.from('prescriptores')
+        const { data: pFicha, error: pErr } = await supabase.from('prescriptores')
             .select(PARTNER_CONTACT_FIELDS)
             .eq('id_empresa', insId).maybeSingle();
         if (pErr) console.warn('[solicitud contacto INSTALADOR]', pErr.message);
+        // Con el comercial de ESTA obra marcado, lo comercial le llega a él.
+        const p = conComercialDeObra(pFicha, op);
 
         // Quién recibe ESTE asunto. `rol` ('comercial'|'tecnico') es lo que evita
         // que la Memoria RITE acabe en el móvil del comercial: fuente única en
@@ -1336,8 +1338,8 @@ async function resolveSolicitudContacto(exp, target, rol = null) {
             // general, decir que es de la empresa y no de una persona.
             contactos: contactosDePartner(p).map(c => ({
                 id: c.id, nombre: c.etiqueta, tlf: c.tlf, email: c.email,
-                roles: c.roles, general: c.general,
-                tipo: c.general ? c.cargo : (c.cargo || 'Persona de contacto'),
+                roles: c.roles, general: c.general, asignado: !!c.asignado,
+                tipo: c.general ? c.cargo : (c.asignado ? 'Comercial de esta obra' : (c.cargo || 'Persona de contacto')),
             })),
             reparto: repartoPartner(p),
         };
@@ -2969,8 +2971,9 @@ router.post('/:id/notify-registration', enforceAuth, async (req, res) => {
                 const { data: partner } = await supabase.from('prescriptores').select('*').eq('id_empresa', op.prescriptor_id).maybeSingle();
                 if (partner) {
                     // Lista de destinatarios: los contactos COMERCIALES del partner, todos
-                    // (el CEE registrado es asunto comercial, como en ceeRegistradoAviso).
-                    const targets = partnerNotifyTargets(partner, 'comercial');
+                    // (el CEE registrado es asunto comercial, como en ceeRegistradoAviso),
+                    // o solo el comercial de ESTA obra si la oportunidad lo tiene marcado.
+                    const targets = partnerNotifyTargets(conComercialDeObra(partner, op), 'comercial');
                     console.log(`[Notify] Partner ${partner.id_empresa} → ${targets.length} destinatario(s)`,
                         targets.map(t => ({ email: t.email, tlf: t.tlf })));
 

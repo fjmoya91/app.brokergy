@@ -220,7 +220,9 @@ export function SolicitarFaltantesModal({ isOpen, onClose, expedienteId, numeroE
                 // empresa son el MISMO en la mayoría de fichas y esa coincidencia
                 // marcaba a cualquiera de los dos. Los demás siguen a un clic.
                 const insContacts = data.instalador?.contactos || [];
-                const conRol = insContacts.filter(c => (c.roles || []).includes('comercial'));
+                // Con un COMERCIAL asignado a esta obra, solo él (regla 265).
+                const asignado = insContacts.filter(c => c.asignado);
+                const conRol = asignado.length ? asignado : insContacts.filter(c => (c.roles || []).includes('comercial'));
                 const def = conRol.length ? conRol
                     : (insContacts.find(c => (c.tlf && c.tlf === data.instalador?.tlf) || (c.email && c.email === data.instalador?.email)) || insContacts[0] || null);
                 setSelectedInstIds(Array.isArray(def) ? def.map(c => c.id) : (def ? [def.id] : []));

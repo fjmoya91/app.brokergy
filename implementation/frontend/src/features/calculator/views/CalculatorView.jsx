@@ -58,6 +58,7 @@ import { calculateRes080FM } from '../logic/res080fm';
 import axios from 'axios';
 import { LogoEmpresa } from '../../../components/LogoEmpresa';
 import { ComisionistaDeOportunidad } from '../../comisionistas/ComisionistaSelector';
+import { ComercialDeObra } from '../../comisionistas/ComercialDeObra';
 import { SolicitudesPartner } from '../../solicitudes/SolicitudesPartner';
 import { nombrePartner, tipoEmpresaLabel } from '../../../utils/tiposEmpresa';
 
@@ -1259,6 +1260,16 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                             prescriptorId={prescriptor?.id_empresa || null}
                             prescriptores={prescriptor ? [prescriptor] : []}
                             isAdmin={user?.rol?.toUpperCase() === 'ADMIN'}
+                            size="md"
+                        />
+                    )}
+                    {/* El COMERCIAL de la obra: a quién del partner le llegan sus avisos
+                        comerciales. Lo eligen el equipo y el propio partner; se guarda al
+                        momento. La `key` lo relee si cambia el partner de la oportunidad. */}
+                    {inputs.id_oportunidad && prescriptor && (
+                        <ComercialDeObra
+                            key={`${inputs.id_oportunidad}-${prescriptor?.id_empresa || ''}`}
+                            idOportunidad={inputs.id_oportunidad}
                             size="md"
                         />
                     )}

@@ -54,7 +54,7 @@ async function cargar(numero) {
     if (error) throw new Error(error.message);
     if (!exp) throw new Error(`No existe el expediente ${numero}.`);
     const { data: opp } = await supabase.from('oportunidades')
-        .select('id, id_oportunidad, referencia_cliente, instalador_asociado_id, prescriptor_id, datos_calculo')
+        .select('id, id_oportunidad, referencia_cliente, instalador_asociado_id, prescriptor_id, comercial_contacto_id, datos_calculo')
         .eq('id', exp.oportunidad_id).maybeSingle();
     if (!opp) throw new Error(`${numero} no tiene oportunidad.`);
     return { exp, opp };

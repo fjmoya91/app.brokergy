@@ -11,13 +11,19 @@ const DB = {
     { auth_user_id: 'a-tok-partner', id_usuario: 'u-partner', activo: true, roles: { nombre_rol: 'DISTRIBUIDOR' } },
   ],
   prescriptores: [
-    { id_empresa: 'p-1', representante_legal_id: 'u-partner', razon_social: 'PARTNER UNO', acronimo: 'P1' },
-    { id_empresa: 'p-2', representante_legal_id: 'u-otro', razon_social: 'PARTNER DOS', acronimo: 'P2' },
+    { id_empresa: 'p-1', representante_legal_id: 'u-partner', razon_social: 'PARTNER UNO', acronimo: 'P1',
+      contactos_notificacion: [
+        { id: 'ct_00000000b1', nombre: 'ANA', tlf: '600000011', roles: ['comercial'] },
+        { id: 'ct_00000000b2', nombre: 'LUIS', tlf: '600000012', roles: [] },
+      ] },
+    { id_empresa: 'p-2', representante_legal_id: 'u-otro', razon_social: 'PARTNER DOS', acronimo: 'P2',
+      contactos_notificacion: [{ id: 'ct_00000000c1', nombre: 'EVA', tlf: '600000021', roles: ['comercial'] }] },
     { id_empresa: 'inst-red', razon_social: 'INSTALADOR DE SU RED', acronimo: 'RED' },
     { id_empresa: 'inst-ajeno', razon_social: 'INSTALADOR AJENO', acronimo: 'AJ' },
   ],
   oportunidades: [
     { id: '11111111-1111-1111-1111-111111111111', id_oportunidad: '26RES060_OP900', ref_catastral: 'RC-A', creador_id: 'u-partner', prescriptor_id: 'p-1', prescriptor: 'P1', cliente_id: 'c-suyo', instalador_asociado_id: null,
+      comercial_contacto_id: 'ct_00000000b1',
       datos_calculo: { estado: 'PTE ENVIAR', drive_folder_id: 'drive-A', historial: [] } },
     { id: '22222222-2222-2222-2222-222222222222', id_oportunidad: '26RES060_OP901', ref_catastral: 'RC-B', creador_id: 'u-otro', prescriptor_id: 'p-2', prescriptor: 'P2', cliente_id: 'c-ajeno', instalador_asociado_id: null,
       datos_calculo: { estado: 'PTE ENVIAR', drive_folder_id: 'drive-B', historial: [] } },
@@ -117,7 +123,11 @@ const srv = app.listen(0, async () => {
     (js) => (opMargen(js)?.inputs?.caePriceSO === 175 && opMargen(js)?.result?.financials?.profitBrokergy === 640) || 'al ADMIN le falta el margen');
   console.log('— Cambiar de partner');
   await t('partner', 'PATCH', '/api/oportunidades/26RES060_OP900/asignar', 403, { prescriptor_id: 'p-2' });
-  await t('admin', 'PATCH', '/api/oportunidades/26RES060_OP901/asignar', 200, { prescriptor_id: 'p-1', prescriptor_name: 'P1' });
+  await t('admin', 'PATCH', '/api/oportunidades/26RES060_OP901/asignar', 200, { prescriptor_id: 'p-1', prescriptor_name: 'P1' },
+    (js, W) => {
+      const upd = W.find(w => w.op === 'update' && w.table === 'oportunidades' && 'prescriptor_id' in (w.payload || {}));
+      return upd?.payload?.comercial_contacto_id === null || 'al cambiar de partner no quitó el comercial';
+    });
   console.log('— Cliente, código y estado');
   await t('partner', 'PATCH', '/api/oportunidades/26RES060_OP901/vincular-cliente', 404, { cliente_id: 'c-suyo' });
   await t('partner', 'PATCH', '/api/oportunidades/26RES060_OP900/vincular-cliente', 404, { cliente_id: 'c-ajeno' });
@@ -139,6 +149,31 @@ const srv = app.listen(0, async () => {
   await t('partner', 'POST', '/api/oportunidades/26RES060_OP901/peticion-fm', 404, { respuestas: {} });
   await t('anónimo', 'POST', '/api/oportunidades/26RES060_OP900/peticion-fm', 401, { respuestas: {} });
   await t('partner', 'POST', '/api/oportunidades/26RES060_OP900/ruta-fm', 403, { activar: true });
+  console.log('— Comercial de la obra (04/12/2026, regla 265)');
+  // Una persona de la ficha del partner recibe lo comercial de ESA obra. La marcan el
+  // equipo interno y el partner en LO SUYO, y solo entre las personas de su empresa.
+  const updComercial = (W) => W.find(w => w.op === 'update' && w.table === 'oportunidades');
+  await t('partner', 'GET', '/api/oportunidades/26RES060_OP900/comercial', 200, null, (js) => {
+    const ids = (js?.personas || []).map(p => p.id).join();
+    if (ids !== 'ct_00000000b1,ct_00000000b2') return 'personas ' + ids;
+    if (js.comercial_contacto_id !== 'ct_00000000b1' || js.vigente !== true) return 'marca ' + js.comercial_contacto_id + ' vigente=' + js.vigente;
+    return js.puede_editar === true || 'no puede editar';
+  });
+  await t('partner', 'GET', '/api/oportunidades/26RES060_OP901/comercial', 404);
+  await t('anónimo', 'GET', '/api/oportunidades/26RES060_OP900/comercial', 401);
+  await t('partner', 'PUT', '/api/oportunidades/26RES060_OP900/comercial', 400, { comercial_contacto_id: 'ct_00000000c1' },
+    (js, W) => !updComercial(W) || 'escribió la persona de OTRA empresa');
+  await t('partner', 'PUT', '/api/oportunidades/26RES060_OP900/comercial', 200, { comercial_contacto_id: 'ct_00000000b2' },
+    (js, W) => updComercial(W)?.payload?.comercial_contacto_id === 'ct_00000000b2' || 'no guardó a LUIS');
+  await t('partner', 'PUT', '/api/oportunidades/26RES060_OP900/comercial', 200, { comercial_contacto_id: null },
+    (js, W) => updComercial(W)?.payload?.comercial_contacto_id === null || 'no quitó la marca');
+  await t('partner', 'PUT', '/api/oportunidades/26RES060_OP900/comercial', 200, { comercial_contacto_id: 'ct_00000000b1' },
+    (js, W) => (js?.sin_cambios === true && !updComercial(W)) || 'reescribió la misma persona');
+  await t('partner', 'PUT', '/api/oportunidades/26RES060_OP901/comercial', 404, { comercial_contacto_id: 'ct_00000000c1' });
+  await t('admin', 'GET', '/api/oportunidades/26RES060_OP901/comercial', 200, null,
+    (js) => (js?.personas || []).map(p => p.id).join() === 'ct_00000000c1' || 'personas ' + JSON.stringify(js?.personas));
+  await t('admin', 'PUT', '/api/oportunidades/26RES060_OP901/comercial', 200, { comercial_contacto_id: 'ct_00000000c1' },
+    (js, W) => updComercial(W)?.payload?.comercial_contacto_id === 'ct_00000000c1' || 'el admin no pudo marcar');
   console.log('— Anexos (Drive)');
   await t('partner', 'GET', '/api/oportunidades/26RES060_OP900/anexos?driveFolderId=drive-B', 200, null,
     (js) => js?.[0]?.id === 'listado-de-pres-drive-A' || 'listó ' + js?.[0]?.id);
@@ -178,13 +213,17 @@ const srv = app.listen(0, async () => {
       if (p.cliente_id !== 'c-suyo') mal.push('cliente_id=' + p.cliente_id);
       if (p.instalador_asociado_id !== 'inst-red') mal.push('instalador=' + p.instalador_asociado_id);
       if (p.prescriptor !== 'P1') mal.push('prescriptor=' + p.prescriptor);
+      // Mismo partner: el guardado NO toca el comercial de la obra.
+      if ('comercial_contacto_id' in p) mal.push('tocó comercial_contacto_id=' + p.comercial_contacto_id);
       return mal.length ? mal.join(' ') : true;
     });
   await t('admin', 'POST', '/api/oportunidades', 201,
     { ...sim, id_oportunidad: '26RES060_OP901', ref_catastral: 'RC-B', prescriptor_id: 'p-1', prescriptor: 'P1' },
     (js, W) => {
       const upd = W.find(w => w.op === 'update' && w.table === 'oportunidades');
-      return (upd && upd.payload.prescriptor_id === 'p-1') || 'el admin no pudo reasignar';
+      if (!(upd && upd.payload.prescriptor_id === 'p-1')) return 'el admin no pudo reasignar';
+      // Cambia de partner: el comercial (una persona del anterior) se quita.
+      return upd.payload.comercial_contacto_id === null || 'no quitó el comercial: ' + upd.payload.comercial_contacto_id;
     });
   console.log(`\n${n - fallos}/${n} correctas`);
   srv.close(); process.exit(fallos ? 1 : 0);

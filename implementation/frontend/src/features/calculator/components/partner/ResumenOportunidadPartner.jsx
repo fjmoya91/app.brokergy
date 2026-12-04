@@ -7,6 +7,7 @@ import { ofrecerRevision } from '../../logic/revisionPartner';
 import { SolicitarRevisionModal } from './SolicitarRevisionModal';
 import { AceptarPorPartnerModal } from './AceptarPorPartnerModal';
 import { plazoFm } from '../../logic/fmPropuesta';
+import { ComercialDeObra } from '../../../comisionistas/ComercialDeObra';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La OPORTUNIDAD vista por el PARTNER (Fran, 16/11/2026: rediseño de Claude Design
@@ -283,7 +284,11 @@ export function ResumenOportunidadPartner({ inputs = {}, result, expediente = nu
                     </div>
                     {/* El estado ya lo dicen los pasos: aquí solo el nº, para hablar de ella. */}
                     {inputs.id_oportunidad && (
-                        <div className="po-chips"><span className="po-chip">{inputs.id_oportunidad}</span></div>
+                        <div className="po-chips">
+                            <span className="po-chip">{inputs.id_oportunidad}</span>
+                            {/* A quién de su empresa le llegan los avisos de ESTA obra (regla 265). */}
+                            <ComercialDeObra idOportunidad={inputs.id_oportunidad} tema="claro" size="sm" />
+                        </div>
                     )}
                 </div>
 

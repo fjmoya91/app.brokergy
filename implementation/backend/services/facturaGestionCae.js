@@ -95,7 +95,14 @@ async function destinatarios(exp) {
 async function contactoEnvio(exp, destino, dest) {
     if (destino === 'instalador' && dest.instalador) {
         const { resolverContacto } = require('./seguimientoLote');
-        const k = await resolverContacto('INSTALADOR', dest.instalador.id, 'comercial');
+        // Si la obra tiene comercial asignado (y es de esa ficha), a él; si no, el reparto.
+        let comercialId = null;
+        if (exp.id) {
+            const { data: eo } = await supabase.from('expedientes')
+                .select('oportunidades!oportunidad_id(comercial_contacto_id)').eq('id', exp.id).maybeSingle();
+            comercialId = eo?.oportunidades?.comercial_contacto_id || null;
+        }
+        const k = await resolverContacto('INSTALADOR', dest.instalador.id, 'comercial', comercialId);
         return {
             nombre: k.general ? null : (k.nombre || null), tlf: k.tlf || dest.instalador.tlf || null,
             email: k.email || dest.instalador.email || null, esEmpresa: !!k.general, general: !!k.general,

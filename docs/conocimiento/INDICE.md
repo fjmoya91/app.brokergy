@@ -14,7 +14,7 @@
 | `cee-generacion` | Generación del CEE — .cex inicial/final y previsto RES080, instalaciones y medidas de mejora, CE3X 2.3/3.1/3.2, oráculo y PDF sin CE3X, skills CEE | `.claude/rules/cee-generacion.md` · 59,4 KB | 20 |
 | `certificadores-app` | App de certificadores — cee.brokergy.es: lista de espera, obras, cuestionario, generar con IA, entrega | `.claude/rules/certificadores-app.md` · 10,7 KB | 16 |
 | `claude-automatizacion` | Claude y automatización — asistente por WhatsApp, llave de Claude, hooks y scripts de mantenimiento | `.claude/rules/claude-automatizacion.md` · 30,6 KB | 8 |
-| `clientes` | Clientes y partners — fichas, propietarios y cedentes, contactos comercial/técnico, cobro y venta cruzada | `.claude/rules/clientes.md` · 28,4 KB | 10 |
+| `clientes` | Clientes y partners — fichas, propietarios y cedentes, contactos comercial/técnico, cobro y venta cruzada | `.claude/rules/clientes.md` · 31,2 KB | 10 |
 | `consultas` | _(sin regla de nivel 2: lo que vale siempre está en CLAUDE.md)_ | — | 11 |
 | `cuadro-mando` | Cuadro de mando de dirección — EBITDA, caja, salud, previsión y negocio de toda la empresa | `.claude/rules/cuadro-mando.md` · 6,5 KB | 2 |
 | `documentacion-fotos` | Documentación y fotos — DocsManager, alcance, subida en tanda, buzón, ventanas, fotos del WhatsApp, Anexo Fotográfico | `.claude/rules/documentacion-fotos.md` · 22,0 KB | 26 |
@@ -357,6 +357,7 @@
 - **262** → `.claude/rules/propuesta.md` — Con REFORMA (RES080), sola o en comparativa, la propuesta NO ofrece el FACTOR MULTIPLICADOR, de momento
 - **263** → `.claude/rules/oportunidades.md` — El PARTNER puede ACEPTAR la propuesta por su cliente, en el MISMO formulario que el cliente, o reenviársela
 - **264** → `.claude/rules/cee.md` — En la COMUNITAT VALENCIANA el CEE que se da por bueno es el que DEVUELVE el IVACE, y va a la casilla PDF FIR…
+- **265** → `.claude/rules/clientes.md` — Cada OPORTUNIDAD puede llevar SU COMERCIAL: una persona de la ficha del partner, y lo comercial de esa obra …
 
 ## Documentos por área
 

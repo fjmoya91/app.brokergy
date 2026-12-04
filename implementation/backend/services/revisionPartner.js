@@ -25,7 +25,7 @@
 // la sesión.
 // ─────────────────────────────────────────────────────────────────────────────
 const supabase = require('./supabaseClient');
-const { partnerNotifyTargets, PARTNER_CONTACT_FIELDS, saludoPartner } = require('./notifyContacts');
+const { partnerNotifyTargets, PARTNER_CONTACT_FIELDS, saludoPartner, conComercialDeObra } = require('./notifyContacts');
 
 /** La app de verdad, también desde el PC (cuyo FRONTEND_URL es localhost). */
 const APP = () => {
@@ -63,7 +63,8 @@ async function destinatarios(op) {
         .select(`id_empresa, ${PARTNER_CONTACT_FIELDS}`).eq('id_empresa', empresa).maybeSingle();
     if (error || !p) return [];
     const vistos = new Set();
-    return partnerNotifyTargets(p, 'comercial')
+    // Si la obra tiene marcado SU comercial, solo a él.
+    return partnerNotifyTargets(conComercialDeObra(p, op), 'comercial')
         .filter(t => t.tlf)
         .map(t => ({ ...t, saludo: (t.nombre || '').trim().split(/\s+/)[0] || saludoPartner(p) }))
         .filter(t => { const k = String(t.tlf).replace(/\D/g, '').slice(-9); if (vistos.has(k)) return false; vistos.add(k); return true; });
@@ -78,7 +79,7 @@ async function destinatarios(op) {
 async function cerrarRevision(oportunidadId, { antes, despues } = {}) {
     try {
         const { data: op, error } = await supabase.from('oportunidades')
-            .select('id, id_oportunidad, prescriptor_id, instalador_asociado_id, peticion:datos_calculo->inputs->peticion_revision, direccion:datos_calculo->inputs->>direccion')
+            .select('id, id_oportunidad, prescriptor_id, instalador_asociado_id, comercial_contacto_id, peticion:datos_calculo->inputs->peticion_revision, direccion:datos_calculo->inputs->>direccion')
             .eq('id', oportunidadId).maybeSingle();
         if (error || !op) return { cerrada: false, motivo: error?.message || 'sin oportunidad' };
         const pet = op.peticion;

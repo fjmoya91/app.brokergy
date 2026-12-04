@@ -13,6 +13,8 @@ Se descartaron:
   cuelgan los avisos al instalador, la propuesta y la comisión de la empresa.
 - **Un contacto de `contactos_notificacion`**: es un JSONB sin id estable (se reescribe
   entero al guardar la ficha del partner) y sirve para AVISAR, no para atribuir.
+  (Desde el 04/12/2026 cada contacto sí lleva un id estable, para el comercial de la
+  obra; la razón de fondo sigue: avisar no es atribuir.)
 - **Una nota**: no se filtra ni se suma.
 
 ### Lo que hay
@@ -38,6 +40,12 @@ se avisa, ni el bono.** La oportunidad sigue colgando de su `prescriptor_id`; lo
 avisos y la propuesta siguen el reparto de siempre (regla de contactos comercial /
 técnico); la comisión de la empresa sigue en `caePricePrescriptor`. `comisionistas.prescriptor_id`
 («trabaja en») es solo informativo.
+
+Desde el 04/12/2026 a quién de la empresa se le escribe de UNA obra se elige aparte: es
+el **comercial de la obra** (`oportunidades.comercial_contacto_id`, una persona de la
+ficha del partner con id estable; ver «El COMERCIAL de cada obra» en
+`clientes/el-aviso-lo-recibe-el-comercial-o-el-tecnico.md`). El comisionista sigue sin
+tocar los avisos: uno atribuye y el otro recibe.
 
 **REGLA — es del EQUIPO INTERNO, y lo pactado solo de ADMIN** (reglas 6 y 102). Las
 rutas son `staffOnly`; un partner no recibe ni `comisionista_id` ni `comisionista_importe`

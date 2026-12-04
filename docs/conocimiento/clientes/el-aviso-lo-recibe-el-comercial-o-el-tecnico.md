@@ -200,3 +200,68 @@ compatibilidad) y lo único que se contesta es qué recibe cada persona.
 - El aviso de "sin repartir" solo aparece con **dos o más** personas: con una, o recibe
   ella o recibe la empresa, y pedir una decisión que no cambia nada es lo que hace que se
   ignoren los avisos que sí importan.
+
+## El COMERCIAL de cada obra (2026-12-04)
+
+**El caso** (Fran, 04/12/2026): en LOS SIETE HERMANOS DEL BONILLO (SH) llevan obras tres
+personas —Rufino y David (comerciales) y Juanma (el ingeniero, que también trae obras)—
+y los avisos de una obra les llegaban a los dos comerciales a la vez, o a Rufino, lleve
+quien lleve esa obra. El reparto por ROLES de la ficha decide «el comercial de la
+EMPRESA»; faltaba decir «el comercial de ESTA obra».
+
+**Cómo queda**: `oportunidades.comercial_contacto_id` (texto, escalar) apunta a UNA
+persona de `contactos_notificacion` del partner por su **id estable** `ct_xxxxxxxxxx`
+([oportunidades_comercial_contacto.sql](implementation/backend/scripts/oportunidades_comercial_contacto.sql):
+la columna y el id a cada persona que ya existía —65 contactos el 04/12/2026—). Con la
+obra marcada, **todo lo COMERCIAL de esa obra y de su expediente le llega SOLO a esa
+persona**: la propuesta, la aceptación, las fotos y su rechazo, la revisión del partner,
+el CEE registrado, la factura de gestión y el envío en bloque del parte diario. Lo
+TÉCNICO (CIFO, RITE) sigue el reparto de la ficha.
+
+**REGLA — cada persona de la ficha lleva un id ESTABLE, y guardar la ficha no lo cambia.**
+`asignarIdsContactos` (en `notifyContacts.js`) lo da al guardar: respeta el que trae el
+formulario; a quien no lo trae (un formulario abierto antes del cambio) le devuelve el
+suyo buscándolo entre los que ya tenía la ficha por teléfono, email o nombre; y solo a
+una persona nueva le da uno nuevo. Por eso el `PATCH /api/prescriptores/:id` lee antes los
+contactos que había (si la lectura falla, 503: sin ellos se darían ids nuevos y las obras
+perderían a su comercial). La posición en la lista NO es el id: borrar a alguien
+desplazaría a los demás y la obra pasaría a otro sin que nadie lo decida.
+
+**REGLA — la marca viaja PEGADA a la ficha, no como un parámetro más.**
+`conComercialDeObra(p, op)` (backend) y su espejo en `docContacts.js` devuelven la ficha
+con `_comercial_obra`; así `contactosPara(p, 'comercial')`, `partnerNotifyTarget(s)`,
+`instaladorContacts` y `priorizarPorRol` la respetan sin tocar a quienes ya reciben la
+ficha. El contacto marcado sale con `asignado: true` y, en los popups, con el rótulo
+«Comercial de esta obra», preseleccionado él solo.
+
+**REGLA — la marca nunca deja a nadie sin aviso.** Si la persona ya no está en la ficha
+(la han borrado), la marca no casa con nadie y manda el reparto por roles de siempre. Si
+el aviso va a OTRA empresa (el instalador asociado, que no es el partner), tampoco casa:
+los ids son únicos. Se puede marcar a cualquiera de la ficha, tenga el rol que tenga
+(Juanma no tiene rol comercial y lleva obras suyas).
+
+**REGLA — la marcan el equipo interno y el PARTNER, y se guarda AL MOMENTO.**
+`GET/PUT /api/oportunidades/:id/comercial` (`enforceAuth, suyaSiPartner`): un partner solo
+en lo suyo (404 en lo ajeno) y solo entre las personas de SU empresa (400 con una persona
+de otra ficha); el cambio queda en el historial de la oportunidad. El guardado de la
+calculadora no toca la columna; `/asignar`, o un guardado que cambia de partner, la ponen
+a `null` (sería una persona de otra empresa).
+
+**Dónde se elige**: una pieza, [ComercialDeObra.jsx](implementation/frontend/src/features/comisionistas/ComercialDeObra.jsx),
+en la cabecera de la calculadora y en la del expediente (no la ve el certificador) y en
+la página de la oportunidad del PARTNER (`ResumenOportunidadPartner`, tema claro). Al
+cambiarla emite `brokergy:comercial-obra` y los popups abiertos (propuesta, envío de
+anexos, rechazo de un documento) vuelven a leerla con `useComercialDeObraId`. Banco sin
+sesión: `/comercial-prueba.html`.
+
+**En el parte diario**: la fila lleva `comercial_contacto_id` solo si el instalador al que
+se escribe ES el partner de la oportunidad; y en el envío en bloque, dos obras de la misma
+empresa con comerciales distintos son DOS mensajes (lo técnico sigue siendo uno por
+empresa).
+
+No es el COMISIONISTA (regla 218): aquel es quién TRAJO la obra, para atribuir y pagar;
+este es a quién se le ESCRIBE de ella. Pueden ser la misma persona o no.
+
+Tras tocarlo: `test_reparto_contactos.js` (secciones 10 y 11), `test_rutas_partner.js`
+(bloque «Comercial de la obra»), `test_rutas_sin_sesion.js`, `auditar_rutas_sin_guardian.js`
+y el build.

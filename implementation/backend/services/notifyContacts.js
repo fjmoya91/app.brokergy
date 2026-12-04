@@ -107,11 +107,16 @@ function rolesDe(c) {
 
 /**
  * Normaliza el array de contactos para persistir: recorta strings, descarta
- * entradas sin ningún dato y limita campos a { nombre, tlf, email, cargo, roles }.
+ * entradas sin ningún dato y limita campos a { id, nombre, tlf, email, cargo, roles }.
+ *
+ * El `id` se CONSERVA si viene (no se genera aquí: leer no puede inventar ids
+ * distintos en cada lectura). Los da `asignarIdsContactos` al guardar.
  */
+const ID_CONTACTO_RE = /^[A-Za-z0-9_-]{2,40}$/;
 function normalizeContactos(value) {
     return parseContactos(value)
         .map(c => ({
+            ...(ID_CONTACTO_RE.test(String(c?.id || '')) ? { id: String(c.id) } : {}),
             nombre: (c?.nombre || '').toString().trim(),
             tlf:    (c?.tlf || '').toString().trim(),
             email:  (c?.email || '').toString().trim().toLowerCase(),
@@ -119,6 +124,44 @@ function normalizeContactos(value) {
             roles:  rolesDe(c),
         }))
         .filter(c => c.nombre || c.tlf || c.email);
+}
+
+/**
+ * REGLA — cada persona de `contactos_notificacion` lleva un `id` ESTABLE
+ * (`ct_xxxxxxxxxx`) (2026-12-04). Lo apunta `oportunidades.comercial_contacto_id`
+ * (el comercial de ESA obra), así que no puede cambiar al guardar la ficha, ni
+ * depender de la posición en la lista (borrar a alguien desplazaría a los demás
+ * y la obra pasaría a otra persona sin que nadie lo decida).
+ *
+ * Al guardar: el id que trae el formulario se respeta; a quien no lo trae se le
+ * busca entre los que ya tenía la ficha (`previos`) por teléfono, email o nombre
+ * —un formulario antiguo abierto antes del cambio no lo devuelve—, y si es nuevo
+ * de verdad se le da uno. Dos con el mismo id: el segundo recibe otro.
+ */
+function asignarIdsContactos(contactos, previos = []) {
+    const crypto = require('crypto');
+    const digitos = (t) => String(t || '').replace(/\D/g, '').slice(-9);
+    const norm = (s) => String(s || '').trim().toLowerCase();
+    const libres = parseContactos(previos).filter(p => ID_CONTACTO_RE.test(String(p?.id || '')));
+    const usados = new Set();
+    const nuevoId = () => {
+        let id;
+        do { id = `ct_${crypto.randomBytes(5).toString('hex')}`; } while (usados.has(id));
+        return id;
+    };
+    const casa = (c, p) => (digitos(c.tlf) && digitos(c.tlf) === digitos(p.tlf))
+        || (norm(c.email) && norm(c.email) === norm(p.email))
+        || (norm(c.nombre) && norm(c.nombre) === norm(p.nombre));
+    return (contactos || []).map(c => {
+        let id = ID_CONTACTO_RE.test(String(c?.id || '')) ? String(c.id) : '';
+        if (!id) {
+            const previo = libres.find(p => !usados.has(String(p.id)) && casa(c, p));
+            if (previo) id = String(previo.id);
+        }
+        if (!id || usados.has(id)) id = nuevoId();
+        usados.add(id);
+        return { ...c, id };
+    });
 }
 
 /**
@@ -163,10 +206,14 @@ function canalGeneral(p) {
  */
 function contactosDePartner(p) {
     if (!p) return [];
+    const comercialObra = comercialDeObraMarcado(p);
     const out = normalizeContactos(p.contactos_notificacion)
         .filter(hasChannel)
         .map((c, i) => ({
+            // `c{i}` sigue siendo el id de la FILA en los popups (espejo de
+            // `instaladorContacts`); el de la persona, estable, es `contactoId`.
             id: `c${i}`,
+            contactoId: c.id || null,
             nombre: c.nombre ? capitalizar(c.nombre) : '',
             etiqueta: c.nombre || 'Contacto',
             cargo: c.cargo || '',
@@ -174,6 +221,8 @@ function contactosDePartner(p) {
             email: c.email || '',
             roles: c.roles,
             general: false,
+            // El comercial que lleva ESTA obra (ver `conComercialDeObra`).
+            asignado: !!comercialObra && c.id === comercialObra,
         }));
 
     // Respaldo de las fichas antiguas que solo tienen el contacto plano y nunca
@@ -208,6 +257,14 @@ function contactosPara(p, rol) {
     const lista = contactosDePartner(p).filter(c => !c.general);
     if (!lista.length) return [];
 
+    // El comercial de ESTA obra manda sobre el reparto de la ficha: lo comercial
+    // le llega solo a él, tenga marcado el rol que tenga (en SH, Juanma es el
+    // ingeniero y lleva obras suyas). Lo técnico no cambia.
+    if (rol === 'comercial') {
+        const asignado = lista.find(c => c.asignado);
+        if (asignado) return [asignado];
+    }
+
     const conRol = rol ? lista.filter(c => c.roles.includes(rol)) : [];
     if (conRol.length) return conRol;
 
@@ -241,6 +298,7 @@ function partnerNotifyTargets(p, rol = null) {
             email: c.email || null,
             tlf: c.tlf || null,
             general: false,
+            ...(c.asignado ? { asignado: true } : {}),
         }));
     }
     const general = canalGeneral(p);
@@ -259,7 +317,8 @@ function partnerNotifyTargets(p, rol = null) {
  */
 function partnerNotifyTarget(p, rol = null) {
     const [primero] = partnerNotifyTargets(p, rol);
-    const cubierto = !!rol && contactosDePartner(p).some(c => !c.general && c.roles.includes(rol));
+    const cubierto = !!rol && (!!primero?.asignado
+        || contactosDePartner(p).some(c => !c.general && c.roles.includes(rol)));
     return {
         nombre: primero?.nombre || null,
         tlf: primero?.tlf || null,
@@ -268,7 +327,59 @@ function partnerNotifyTarget(p, rol = null) {
         // `sinRol` = nadie está marcado para este asunto en la ficha. No impide
         // enviar; es lo que el popup enseña en ámbar para poder arreglarlo.
         sinRol: !!rol && !cubierto,
+        // El destinatario es el comercial elegido para ESTA obra.
+        asignado: !!primero?.asignado,
     };
+}
+
+// ─── El COMERCIAL de una oportunidad ─────────────────────────────────────────
+// REGLA — una oportunidad puede llevar marcado SU comercial
+// (`oportunidades.comercial_contacto_id` = el `id` de una persona de
+// `contactos_notificacion` de su partner), y entonces los avisos COMERCIALES de
+// esa obra y de su expediente le llegan SOLO a él (2026-12-04, Fran, LOS SIETE
+// HERMANOS DEL BONILLO: Rufino, David y Juanma llevan obras distintas y los
+// avisos les llegaban a todos o a Rufino). Lo técnico (CIFO, RITE) sigue
+// el reparto de la ficha. Sin marcar, o si esa persona ya no está en la ficha,
+// el reparto de siempre: la marca nunca deja a nadie sin aviso.
+//
+// La marca viaja PEGADA a la ficha del partner (`_comercial_obra`), no como un
+// parámetro más: así la respetan, sin tocarlos, todos los que ya reciben la
+// ficha y piden 'comercial' (popups, parte diario, avisos automáticos). Y como
+// el id es único, si se avisa a OTRA empresa (el instalador asociado) la marca
+// no casa con nadie y no cambia nada.
+const MARCA_COMERCIAL = '_comercial_obra';
+
+/**
+ * Devuelve la ficha del partner con el comercial de la obra marcado.
+ * @param {object} p   fila de `prescriptores`
+ * @param {object|string} op  la oportunidad (con `comercial_contacto_id`) o el id directamente
+ */
+function conComercialDeObra(p, op) {
+    if (!p) return p;
+    const id = typeof op === 'string' ? op : op?.comercial_contacto_id;
+    if (!id || !ID_CONTACTO_RE.test(String(id))) return p;
+    return { ...p, [MARCA_COMERCIAL]: String(id) };
+}
+
+function comercialDeObraMarcado(p) {
+    const id = p?.[MARCA_COMERCIAL];
+    return id && ID_CONTACTO_RE.test(String(id)) ? String(id) : null;
+}
+
+/**
+ * Las personas que se pueden elegir como comercial de una obra: todas las de la
+ * ficha que tienen id (con o sin canal: se elige a la persona, no el canal).
+ */
+function personasDelPartner(p) {
+    return normalizeContactos(p?.contactos_notificacion)
+        .filter(c => c.id)
+        .map(c => ({
+            id: c.id,
+            nombre: c.nombre ? capitalizar(c.nombre) : 'Contacto',
+            cargo: c.cargo || '',
+            roles: c.roles,
+            tieneCanal: hasChannel(c),
+        }));
 }
 
 /**
@@ -390,8 +501,9 @@ function contactoClienteDesdePartner(p) {
 module.exports = {
     ROLES, ROL_LABEL, ROL_RECIBE, PARTNER_CONTACT_FIELDS,
     CLIENTE_CONTACT_FIELDS, contactosDeCliente, contactoClienteDesdePartner,
-    normalizeContactos, parseContactos, rolesDe,
+    normalizeContactos, asignarIdsContactos, parseContactos, rolesDe,
     contactosDePartner, contactosPara, canalGeneral,
+    conComercialDeObra, comercialDeObraMarcado, personasDelPartner,
     partnerNotifyTargets, partnerNotifyTarget, repartoPartner, rolDeDocumento,
     saludoPartner,
 };

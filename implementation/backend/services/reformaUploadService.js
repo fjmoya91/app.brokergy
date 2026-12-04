@@ -21,7 +21,7 @@ const { slotsFm, LABEL_CLIENTE_FM } = require('../utils/viaFm');
 const driveService = require('./driveService');
 const emailService = require('./emailService');
 const whatsappService = require('./whatsappService');
-const { partnerNotifyTargets, PARTNER_CONTACT_FIELDS } = require('./notifyContacts');
+const { partnerNotifyTargets, PARTNER_CONTACT_FIELDS, conComercialDeObra } = require('./notifyContacts');
 
 const SUBCARPETA_DOCS = '12. DOCUMENTOS PARA CEE'; // misma que usa /firma y scan-photos
 // Nombre CANÓNICO tal cual viene en la plantilla de Drive (con espacio tras el punto).
@@ -1921,7 +1921,8 @@ async function notifyRechazo({ opp, slotLabel, motivo, subidoPor }) {
                     .eq('id_empresa', insId).maybeSingle();
                 // Una foto de obra rechazada la vuelve a hacer quien está en la
                 // obra: asunto COMERCIAL, no del técnico que firma.
-                if (p) targets = partnerNotifyTargets(p, 'comercial');
+                // Si la obra tiene marcado SU comercial, solo a él.
+                if (p) targets = partnerNotifyTargets(conComercialDeObra(p, opp), 'comercial');
             }
         } else {
             // cliente (también para 'admin'/desconocido: avisamos al cliente por defecto)

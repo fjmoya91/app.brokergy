@@ -38,7 +38,8 @@ import { tipoEmpresaLabel } from '../../../utils/tiposEmpresa';
 // expediente (CIFO, RITE, solicitar lo que falta): un partner tiene comercial y
 // técnico, y la propuesta es asunto COMERCIAL. Aquí solo se listaba una persona
 // —la del desvío de notificaciones— y el resto de la ficha no se podía elegir.
-import { instaladorContacts, defaultContactIds } from '../../expedientes/utils/docContacts';
+import { instaladorContacts, defaultContactIds, conComercialDeObra } from '../../expedientes/utils/docContacts';
+import { useComercialDeObraId } from '../../comisionistas/ComercialDeObra';
 // Las @font-face auto-alojadas: la MISMA función que usa el CIFO, para que los
 // dos documentos carguen sus tipografías por el mismo camino.
 import { buildFontFaces, FUENTE_PROPUESTA } from '../../expedientes/logic/fuentesDoc';
@@ -894,6 +895,9 @@ export function ProposalModal({ isOpen, onClose, result: resultCalculo, inputs, 
     // envío: releer sus datos es lo que hace que el canal (email/WhatsApp) se
     // encienda solo en cuanto se rellenan, sin cerrar y volver a abrir.
     const [contactosRefresh, setContactosRefresh] = useState(0);
+    // El COMERCIAL de esta obra (regla 265): la persona del partner a la que le
+    // llegan sus avisos comerciales. Viene marcada en el popup de envío.
+    const comercialObraId = useComercialDeObraId(inputs?.id_oportunidad, !!isOpen);
     const [recipientSelections, setRecipientSelections] = useState(new Set());
     const [emailChoice, setEmailChoice] = useState(false);
     const [enviarOpen, setEnviarOpen] = useState(false); // popup unificado de envío (homogéneo con anexos)
@@ -2831,7 +2835,9 @@ info@brokergy.es · 623 926 179`;
     // el compañero con el que se lleva la obra no se podía elegir sin salir a su
     // ficha. `ficha` viaja para poder advertir del desvío al canal general.
     const personasDe = (info) => {
-        const ficha = info?.ficha;
+        // Con el comercial de la obra marcado, viene él solo (su id es único: en
+        // la ficha de otra empresa no casa con nadie).
+        const ficha = conComercialDeObra(info?.ficha, comercialObraId);
         if (!ficha) return {};
         const personas = instaladorContacts(ficha);
         if (personas.length < 1) return {};

@@ -638,6 +638,9 @@ function fila(e, bloque, extra) {
         cliente_id: e.cliente_id,
         certificador_id: e.certificador_id || null,
         instalador_id: e.instalador_id || null,
+        // La persona de la ficha del instalador que lleva ESTA obra (regla 265): el envío
+        // en bloque le escribe a ella lo comercial, y no al reparto de la ficha.
+        comercial_contacto_id: e.comercial_contacto_id || null,
         direccion: (e.instalacion?.direccion || '').trim() || null,
         municipio: (e.instalacion?.municipio || '').trim() || null,
         dias: extra.d ?? null,
@@ -678,7 +681,7 @@ async function escanear(opts = {}) {
         .select(`
             id, numero_expediente, estado, cliente_id, created_at, seguimiento, instalacion,
             oportunidad_id, lote_id,
-            oportunidades(instalador_asociado_id,prescriptor_id,uploads:datos_calculo->reforma_uploads),
+            oportunidades(instalador_asociado_id,prescriptor_id,comercial_contacto_id,uploads:datos_calculo->reforma_uploads),
             certificador_id:cee->>certificador_id,
             ai_ini:cee->agente_ia->inicial->>estado,
             ai_fin:cee->agente_ia->final->>estado,
@@ -760,6 +763,11 @@ async function escanear(opts = {}) {
         // pseudo-partner de Brokergy y no es un instalador real.
         const insId = e.oportunidades?.instalador_asociado_id || e.oportunidades?.prescriptor_id || null;
         e.instalador_id = (insId && String(insId) !== '1') ? insId : null;
+        // El comercial asignado a la obra es una persona de la ficha del PARTNER de la
+        // oportunidad: solo vale si el instalador al que se escribe es ese partner.
+        e.comercial_contacto_id = (e.oportunidades?.comercial_contacto_id && e.instalador_id
+            && String(e.instalador_id) === String(e.oportunidades?.prescriptor_id))
+            ? e.oportunidades.comercial_contacto_id : null;
 
         // Las fotos también viven en la oportunidad. ⚠️ Antes los detectores leían
         // `e.uploads` sin que nadie lo rellenara, así que el bloque de material del
@@ -896,6 +904,13 @@ function aLaCasa(f) {
  *
  * @returns {Array<{clave, tipo, bloque, def, destinatario:{tipo,id,nombre}, filas}>}
  */
+// Rol del partner al que va cada tipo de envío en bloque (`TIPOS_LOTE`). Se carga al
+// usarlo: seguimientoLote no depende del radar, pero así no hay ciclo posible.
+function rolPartnerDe(tipo) {
+    try { return require('./seguimientoLote').TIPOS_LOTE?.[tipo]?.rolPartner || null; }
+    catch { return null; }
+}
+
 function agruparPorDestinatario(filas) {
     const g = new Map();
 
@@ -914,6 +929,14 @@ function agruparPorDestinatario(filas) {
         // Sin destinatario identificable no se puede agrupar ni escribir: se queda
         // fuera de esta vista (sigue estando en la de bloques, que es diagnóstica).
         if (!dest.id) return null;
+        // Lo COMERCIAL de un instalador va a la persona que lleva cada obra: dos obras
+        // de la misma empresa con comerciales distintos son DOS mensajes. Lo técnico
+        // sigue siendo uno por empresa (su técnico es el mismo para todas).
+        if (dest.tipo === 'INSTALADOR' && f.comercial_contacto_id
+            && rolPartnerDe(f.accion.tipo) === 'comercial') {
+            const d = { ...dest, comercial_contacto_id: f.comercial_contacto_id };
+            return { dest: d, clave: `${f.accion.tipo}:${dest.tipo}:${dest.id}:${f.comercial_contacto_id}` };
+        }
         // La clave NO lleva el `scope`: al mismo certificador se le reclama de una vez
         // el CEE inicial de una obra y el final de otra — es la misma petición
         // ("regístralos") y cada línea del mensaje ya dice de cuál se trata y lleva su

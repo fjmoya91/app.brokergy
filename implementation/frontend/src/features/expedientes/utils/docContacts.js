@@ -83,6 +83,27 @@ export function clienteContacts(cli = {}) {
     return out;
 }
 
+// ─── El COMERCIAL de cada obra (regla 265) ─────────────────────────────────────
+// Espejo de `conComercialDeObra` del backend: la oportunidad apunta, con
+// `comercial_contacto_id`, a UNA persona de la ficha del partner (su id `ct_…`).
+// La marca viaja pegada a la ficha (`_comercial_obra`) y solo la usan
+// `instaladorContacts` / `contactosPara`. Como el id es único, en la ficha de OTRA
+// empresa (el instalador asociado) no casa con nadie y todo sigue como siempre.
+const ID_CONTACTO_RE = /^[A-Za-z0-9_-]{2,40}$/;   // igual que el backend
+const MARCA_COMERCIAL = '_comercial_obra';
+
+export function conComercialDeObra(pres, op) {
+    if (!pres) return pres;
+    const id = typeof op === 'string' ? op : op?.comercial_contacto_id;
+    if (!id || !ID_CONTACTO_RE.test(String(id))) return pres;
+    return { ...pres, [MARCA_COMERCIAL]: String(id) };
+}
+
+function comercialDeObraMarcado(pres) {
+    const id = pres?.[MARCA_COMERCIAL];
+    return id && ID_CONTACTO_RE.test(String(id)) ? String(id) : null;
+}
+
 /** Lee el array de contactos venga como array o como texto JSON. */
 function parseContactos(raw) {
     if (Array.isArray(raw)) return raw;
@@ -100,13 +121,17 @@ const rolesDe = (c) => ROLES.filter(r => (Array.isArray(c?.roles) ? c.roles : []
  */
 export function instaladorContacts(pres = {}) {
     const out = [];
+    const comercialObra = comercialDeObraMarcado(pres);
     parseContactos(pres.contactos_notificacion).forEach((c, i) => {
         if (c && (c.tlf || c.email)) {
+            const asignado = !!comercialObra && c.id === comercialObra;
             out.push({
                 id: `c${i}`, label: c.nombre || 'Contacto', saludo: c.nombre || '',
-                sublabel: c.cargo || 'Persona de contacto',
+                sublabel: asignado ? 'Comercial de esta obra' : (c.cargo || 'Persona de contacto'),
                 phone: c.tlf || '', email: c.email || '',
                 roles: rolesDe(c), general: false,
+                // El comercial que lleva ESTA obra (ver `conComercialDeObra`).
+                asignado,
             });
         }
     });
@@ -150,6 +175,11 @@ export function instaladorContacts(pres = {}) {
 export function contactosPara(pres = {}, rol = null) {
     const lista = instaladorContacts(pres).filter(c => !c.general);
     if (!lista.length) return [];
+    // El comercial de ESTA obra manda sobre el reparto de la ficha (espejo del backend).
+    if (rol === 'comercial') {
+        const asignado = lista.find(c => c.asignado);
+        if (asignado) return [asignado];
+    }
     const conRol = rol ? lista.filter(c => c.roles.includes(rol)) : [];
     if (conRol.length) return conRol;
     if (!esVerdadero(pres.contacto_notificaciones_activas)) return [];
@@ -210,8 +240,11 @@ export function avisoReparto(pres = {}, rol = null, contacto = null) {
  */
 export function priorizarPorRol(contactos = [], rol = null) {
     if (!rol) return [...contactos];
-    const suyos = contactos.filter(c => (c.roles || []).includes(rol));
-    return [...suyos, ...contactos.filter(c => !suyos.includes(c))];
+    // El COMERCIAL DE LA OBRA, si lo hay, va delante de los comerciales de la ficha.
+    const asignado = rol === 'comercial' ? contactos.filter(c => c.asignado) : [];
+    const suyos = contactos.filter(c => !asignado.includes(c) && (c.roles || []).includes(rol));
+    const delante = [...asignado, ...suyos];
+    return [...delante, ...contactos.filter(c => !delante.includes(c))];
 }
 
 /** Cómo se llama una empresa en una línea (para rotular de quién es un contacto). */

@@ -23,7 +23,8 @@ import { CesionManuscritaModal, esFirmaManuscrita } from './CesionManuscritaModa
 import { SendActionOverlay } from '../../../components/SendActionOverlay';
 import FirmarConCertificadoModal from './FirmarConCertificadoModal';
 import { SIGN_BOXES, cajaConvenioCesionario } from '../logic/signBoxes';
-import { clienteContacts, instaladorContacts, contactosPara, defaultContactId, phoneValid } from '../utils/docContacts';
+import { clienteContacts, instaladorContacts, contactosPara, defaultContactId, phoneValid, conComercialDeObra } from '../utils/docContacts';
+import { useComercialDeObraId, idOportunidadDeExpediente } from '../../comisionistas/ComercialDeObra';
 import { calcCifo } from '../logic/calcCifo';
 import { SLOTS_INCIDENCIA, incidenciasDeSlot, resumenSlot } from '../logic/incidenciaSlots';
 import { incidenciasFechasCifo } from '../logic/cifoFechas';
@@ -1443,6 +1444,11 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
     // persona de contacto). Sin esto el aviso iba siempre al contacto que eligiera
     // el backend, y con la mayoría de instaladores se habla con otra persona.
     const [rejectContactId, setRejectContactId] = useState(null);
+    // El COMERCIAL asignado a esta obra (regla 265): la ficha del partner lo lleva
+    // marcado, así el aviso comercial de un rechazo le llega a él y no a todos.
+    // (El certificador no ve la oportunidad, que es comercial: no se le pregunta.)
+    const comercialObraId = useComercialDeObraId(idOportunidadDeExpediente(expediente), (user?.rol || '').toUpperCase() !== 'CERTIFICADOR');
+    const presObra = conComercialDeObra(expediente?.prescriptores || {}, comercialObraId);
     // ── REQUERIMIENTO ────────────────────────────────────────────────────────
     // El mismo popup sirve para las dos cosas, porque el gesto es el mismo: este
     // documento firmado ya no vale y hay que volver a pedirlo. Lo que cambia es de
@@ -2326,7 +2332,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
     const rejectContacts = rejectTarget === 'cliente'
         ? clienteContacts(expediente?.clientes || {})
         : rejectTarget === 'instalador'
-            ? instaladorContacts(expediente?.prescriptores || {})
+            ? instaladorContacts(presObra)
             : [];
     const rejectContact = rejectContacts.find(c => c.id === rejectContactId) || rejectContacts[0] || null;
 
@@ -2349,7 +2355,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
         // Sin contacto marcado se cae al MISMO criterio que el backend: el
         // contacto del rol que pide este documento, y si no hay ninguno, el canal
         // general de la empresa (fuente única en utils/docContacts).
-        const p = expediente?.prescriptores || {};
+        const p = presObra;
         const auto = contactosPara(p, rolDeDoc(rejectDoc?.field))[0]
             || instaladorContacts(p).find(c => c.general)
             || null;
@@ -2498,7 +2504,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
         if (isReforma) clienteFields.push('cert_cifo_signed_link');
         const t = clienteFields.includes(field) ? 'cliente' : 'instalador';
         setRejectTarget(t);
-        setRejectContactId(defaultContactId(t, expediente?.clientes || {}, expediente?.prescriptores || {}, rolDeDoc(field)));
+        setRejectContactId(defaultContactId(t, expediente?.clientes || {}, presObra, rolDeDoc(field)));
         setRejectDoc({ field, label });
         setManagingSigned(null);
     };
@@ -2506,7 +2512,7 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
     // Cambiar de destinatario recoloca el contacto marcado en el que toca por defecto.
     const switchRejectTarget = (t) => {
         setRejectTarget(t);
-        setRejectContactId(t === 'ninguno' ? null : defaultContactId(t, expediente?.clientes || {}, expediente?.prescriptores || {}, rolDeDoc(rejectDoc?.field)));
+        setRejectContactId(t === 'ninguno' ? null : defaultContactId(t, expediente?.clientes || {}, presObra, rolDeDoc(rejectDoc?.field)));
     };
 
     // `reenviar` → tras registrar el rechazo abre el envío del documento con él ya

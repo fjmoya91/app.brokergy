@@ -119,10 +119,11 @@ async function destinatarioCliente(idCliente, porDefecto = {}) {
 async function destinatarioInstalador(opp) {
     const id = opp?.instalador_asociado_id || opp?.prescriptor_id;
     if (!id) return null;
-    const { PARTNER_CONTACT_FIELDS, partnerNotifyTarget } = require('./notifyContacts');
+    const { PARTNER_CONTACT_FIELDS, partnerNotifyTarget, conComercialDeObra } = require('./notifyContacts');
     const { data: p } = await supabase.from('prescriptores').select(`id_empresa, ${PARTNER_CONTACT_FIELDS}`).eq('id_empresa', id).maybeSingle();
     if (!p) return null;
-    const t = partnerNotifyTarget(p, 'comercial');
+    // Si la obra tiene marcado SU comercial, a él (y no a todos los comerciales).
+    const t = partnerNotifyTarget(conComercialDeObra(p, opp), 'comercial');
     return t?.tlf ? { tlf: t.tlf, saludo: t.nombre || '', empresa: p.acronimo || p.razon_social || '' } : null;
 }
 

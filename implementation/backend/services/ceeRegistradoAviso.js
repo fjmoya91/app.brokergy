@@ -19,7 +19,7 @@ const whatsappService = require('./whatsappService');
 const reformaUploadService = require('./reformaUploadService');
 const botVinculos = require('./botVinculos');
 const recordatorios = require('./recordatorios');
-const { partnerNotifyTargets, PARTNER_CONTACT_FIELDS } = require('./notifyContacts');
+const { partnerNotifyTargets, PARTNER_CONTACT_FIELDS, conComercialDeObra } = require('./notifyContacts');
 
 // ─── Helpers de notificación CEE registrado ───────────────────────────────────
 // Extraídos de los IIFE async dentro de PUT /:id para que también se puedan
@@ -150,7 +150,8 @@ async function loadNotificationContext(expediente) {
         const { data: pData } = await supabase.from('prescriptores')
             .select(PARTNER_CONTACT_FIELDS)
             .eq('id_empresa', partnerId).maybeSingle();
-        if (pData) partnerTargets = partnerNotifyTargets(pData, 'comercial');
+        // Si la obra tiene marcado SU comercial, solo a él.
+        if (pData) partnerTargets = partnerNotifyTargets(conComercialDeObra(pData, op), 'comercial');
     }
     const partnerPhones = [...new Set(partnerTargets.map(t => t.tlf).filter(Boolean))];
     const emails = [...new Set(partnerTargets.map(t => (t.email || '').toLowerCase()).filter(Boolean))];
