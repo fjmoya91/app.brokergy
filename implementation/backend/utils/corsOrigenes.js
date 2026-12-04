@@ -3,7 +3,9 @@
 // - La APP (app.brokergy.es = FRONTEND_URL, cee.brokergy.es = CERTAPP_URL, localhost y, fuera de producción,
 //   la LAN privada): exactamente como siempre, con credenciales.
 // - La WEB pública (brokergy.es y www.brokergy.es): SOLO GET/HEAD, SIN credenciales y SOLO a
-//   `/api/public/marketplace/…` (la ficha del instalador y sus fotos). A cualquier otra ruta, como un desconocido.
+//   `/api/public/marketplace/…` (la ficha del instalador y sus fotos). Y, desde el 04/12/2026, un POST sin
+//   credenciales a `/api/public/contacto` (el formulario de contacto de la web → correo a info@). A cualquier otra
+//   ruta, como un desconocido.
 // - Un origen DESCONOCIDO: 403 `ORIGEN_NO_PERMITIDO` sin cabeceras de CORS. Antes el `origin` de `cors`
 //   devolvía `cb(new Error(...))` y, sin manejador de errores, Express contestaba **500** con su página de error:
 //   la web veía un fallo del servidor en vez de un «no». La ruta tampoco se ejecuta ahora (igual que antes).
@@ -14,6 +16,9 @@ const cors = require('cors');
 const ORIGENES_WEB = ['https://brokergy.es', 'https://www.brokergy.es'];
 const PREFIJO_WEB = '/api/public/marketplace/';
 const METODOS_WEB = ['GET', 'HEAD'];
+// El formulario de contacto de brokergy.es: solo esa ruta exacta y solo POST (con su preflight, por el JSON).
+const RUTA_CONTACTO = '/api/public/contacto';
+const METODOS_CONTACTO = ['POST'];
 
 function origenesDeLaApp(env = process.env) {
   const lista = String(env.FRONTEND_URL || 'https://app.brokergy.es').split(',').map(s => s.trim()).filter(Boolean);
@@ -44,6 +49,14 @@ function crearCors(env = process.env) {
 
   const corsApp = cors({ origin: true, credentials: true });
   const corsWeb = cors({ origin: true, credentials: false, methods: METODOS_WEB, maxAge: 600 });
+  const corsContacto = cors({ origin: true, credentials: false, methods: METODOS_CONTACTO, allowedHeaders: ['Content-Type'], maxAge: 600 });
+
+  const esRutaContacto = (req) => {
+    if (String(req.path || '') !== RUTA_CONTACTO) return false;
+    if (METODOS_CONTACTO.includes(req.method)) return true;
+    return req.method === 'OPTIONS'
+      && METODOS_CONTACTO.includes(String(req.headers['access-control-request-method'] || '').toUpperCase());
+  };
 
   const esRutaWeb = (req) => {
     const ruta = String(req.path || '');
@@ -58,9 +71,10 @@ function crearCors(env = process.env) {
     const origin = req.headers.origin;
     if (esDeLaApp(origin)) return corsApp(req, res, next);
     if (ORIGENES_WEB.includes(origin) && esRutaWeb(req)) return corsWeb(req, res, next);
+    if (ORIGENES_WEB.includes(origin) && esRutaContacto(req)) return corsContacto(req, res, next);
     res.setHeader('Vary', 'Origin');
     return res.status(403).json({ error: 'ORIGEN_NO_PERMITIDO', message: 'Este origen no puede llamar a esta API.' });
   };
 }
 
-module.exports = { crearCors, origenesDeLaApp, esLanPrivada, ORIGENES_WEB, PREFIJO_WEB };
+module.exports = { crearCors, origenesDeLaApp, esLanPrivada, ORIGENES_WEB, PREFIJO_WEB, RUTA_CONTACTO };

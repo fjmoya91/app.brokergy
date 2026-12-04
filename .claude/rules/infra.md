@@ -23,6 +23,7 @@ paths:
 
 ## Documentos del área (nivel 3)
 
+- `docs/conocimiento/infra/formulario-de-contacto-de-la-web.md` — El formulario de contacto de brokergy.es llega por correo a info@ (2026-12-04) · 1,6 KB
 - `docs/conocimiento/infra/la-api-de-gemini-va-en-nivel-de-pago.md` — La API de Gemini va en NIVEL DE PAGO (2026-09-01) · 2,2 KB
 - `docs/conocimiento/infra/razonamiento-y-temperatura-segun-el-modelo.md` — El RAZONAMIENTO y la TEMPERATURA de Gemini, según el modelo (2026-10-07) · 3,7 KB
 

@@ -16,6 +16,9 @@ function montar(mw) {
   app.get('/api/public/marketplace/red/:slug/pagina', (req, res) => { ejecutadas++; res.json({ slug: req.params.slug }); });
   app.get('/api/public/marketplace/foto/:id', (req, res) => { ejecutadas++; res.type('image/jpeg').send(Buffer.from([0xff, 0xd8])); });
   app.post('/api/public/marketplace/lead', (req, res) => { ejecutadas++; res.json({ ok: true }); });
+  app.post('/api/public/contacto', (req, res) => { ejecutadas++; res.json({ ok: true }); });
+  app.get('/api/public/contacto', (req, res) => { ejecutadas++; res.json({ ok: true }); });
+  app.post('/api/public/contacto/x', (req, res) => { ejecutadas++; res.json({ ok: true }); });
   app.get('/api/oportunidades', (req, res) => { ejecutadas++; res.json([]); });
   app.post('/api/oportunidades', (req, res) => { ejecutadas++; res.json({ ok: true }); });
   return { app, ejecutadas: () => ejecutadas };
@@ -85,6 +88,19 @@ const escuchar = (app) => new Promise(r => { const s = app.listen(0, '127.0.0.1'
 
     const truco = await pedir(s, { path: '/api/public/marketplacex/foto/1', origin: web });
     t(truco.status === 403, `${web}: un prefijo parecido no cuela`, truco.status);
+
+    // El formulario de contacto (04/12/2026): POST sin credenciales a esa ruta exacta, y nada más.
+    const preC = await pedir(s, { method: 'OPTIONS', path: '/api/public/contacto', origin: web, headers: { 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Headers': 'content-type' } });
+    t(preC.status === 204 && /POST/.test(preC.headers['access-control-allow-methods'] || '') && /content-type/i.test(preC.headers['access-control-allow-headers'] || '')
+      && !preC.headers['access-control-allow-credentials'], `${web}: preflight del contacto → 204, POST + Content-Type, sin credenciales`, `${preC.status} ${preC.headers['access-control-allow-methods']}`);
+    const c = await pedir(s, { method: 'POST', path: '/api/public/contacto', origin: web });
+    t(c.status === 200 && c.headers['access-control-allow-origin'] === web && !c.headers['access-control-allow-credentials'], `${web}: POST del contacto → 200 con CORS, sin credenciales`, c.status);
+    const cGet = await pedir(s, { path: '/api/public/contacto', origin: web });
+    t(cGet.status === 403, `${web}: GET al contacto → 403`, cGet.status);
+    const cSub = await pedir(s, { method: 'POST', path: '/api/public/contacto/x', origin: web });
+    t(cSub.status === 403, `${web}: POST a una subruta del contacto → 403`, cSub.status);
+    const prePut = await pedir(s, { method: 'OPTIONS', path: '/api/public/contacto', origin: web, headers: { 'Access-Control-Request-Method': 'PUT' } });
+    t(prePut.status === 403, `${web}: preflight de PUT al contacto → 403`, prePut.status);
   }
 
   // Un origen DESCONOCIDO: 403 sin cabeceras de CORS y la ruta no se ejecuta.
