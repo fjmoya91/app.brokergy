@@ -171,6 +171,8 @@ function alcanceFromExpediente(exp, opp) {
         // ¿El equipo NUEVO de ACS es otra máquina, o el depósito va dentro de la
         // unidad interior? De ahí depende que se pidan una foto o dos.
         acs_equipo_propio: exp ? acsEquipoPropio(inst) : null,
+        // Monobloc sin unidad interior: lo rellena `conUdInterior` (mira el catálogo).
+        sin_ud_interior: null,
         emisor: familiaEmisor(inst.tipo_emisor),
         piscina: inst.piscina?.activa === true ? true : (exp ? false : null),
         envolvente: envolventeDeclarada(doc.envolvente || e.envolvente),
@@ -220,6 +222,60 @@ function contextoFmDe(e, opp) {
  * REGLA 22 — se piden CAMPOS CONCRETOS del JSONB, nunca `documentacion` ni `cee`
  * enteros: `cee.xml_inicial` son megas y aquí no hace ninguna falta.
  */
+// ── ¿El equipo de calefacción es un MONOBLOC sin unidad interior? ──────────────
+// Un monobloc (todo en la máquina de fuera) no tiene "unidad de dentro" ni su
+// placa: pedir esas dos fotos es pedir algo que no existe. Medido el 04/12/2026
+// en 26RES060FM_285 (Johnson AURUM160VMT) y 26RES060FM_330 (Panasonic WH-WDG16ME5):
+// el contestador le reclamó al instalador «la pegatina de la máquina de dentro».
+// El depósito de ACS / inercia, si lo hay, tiene su propio apartado.
+//
+// Solo se AFIRMA (true) con TODAS las unidades de calefacción identificadas en el
+// catálogo, de tipo monobloc y sin modelo de unidad interior ni en el catálogo ni
+// en el expediente (66 monoblocs del catálogo SÍ llevan módulo interior). En
+// cualquier otro caso `null`: no consta, y manda el comportamiento de siempre.
+const _catCache = new Map(); // id → { at, fila }
+const CAT_TTL_MS = 10 * 60 * 1000;
+
+async function filasCatalogo(ids) {
+    const ahora = Date.now();
+    const faltan = ids.filter(id => !(_catCache.get(id)?.at > ahora - CAT_TTL_MS));
+    if (faltan.length) {
+        const { data, error } = await supabase
+            .from('aerotermia')
+            .select('id, tipo, modelo_ud_interior')
+            .in('id', faltan);
+        if (error) throw error;
+        for (const id of faltan) {
+            const fila = (data || []).find(r => String(r.id) === id) || null;
+            _catCache.set(id, { at: ahora, fila });
+        }
+    }
+    return ids.map(id => _catCache.get(id)?.fila || null);
+}
+
+async function sinUdInterior(inst) {
+    const unidades = getUnidades(inst?.aerotermia_cal);
+    if (!unidades.length) return null;
+    if (unidades.some(u => present(u.modelo_ud_interior))) return null;
+    const ids = unidades.map(u => (u.aerotermia_db_id == null ? '' : String(u.aerotermia_db_id).trim()));
+    if (ids.some(id => !id)) return null;
+    const filas = await filasCatalogo(ids);
+    const monobloc = (f) => !!f && /monobloc/i.test(String(f.tipo || '')) && !present(f.modelo_ud_interior);
+    return filas.every(monobloc) ? true : null;
+}
+
+/** Añade `sin_ud_interior` al alcance (va a la BD solo si hay expediente). */
+async function conUdInterior(alcance, exp) {
+    if (!alcance || !exp?.instalacion) return alcance;
+    try {
+        alcance.sin_ud_interior = await sinUdInterior(exp.instalacion);
+    } catch (e) {
+        console.warn('[docsAlcance] sin_ud_interior:', e.message);
+        alcance.sin_ud_interior = null;
+    }
+    return alcance;
+}
+
 async function resolver(opp) {
     if (!opp?.id) return alcanceFromExpediente(null, opp);
     try {
@@ -247,7 +303,7 @@ async function resolver(opp) {
             ].join(', '))
             .eq('oportunidad_id', opp.id)
             .maybeSingle();
-        return alcanceFromExpediente(exp, opp);
+        return await conUdInterior(alcanceFromExpediente(exp, opp), exp);
     } catch (e) {
         console.warn('[docsAlcance] resolver:', e.message);
         return alcanceFromExpediente(null, opp);
@@ -282,6 +338,8 @@ function conAlcance(datosCalculo, alcance) {
 module.exports = {
     present,
     acsEquipoPropio,
+    sinUdInterior,
+    conUdInterior,
     familiaEmisor,
     envolventeDeclarada,
     acsEnAlcance,

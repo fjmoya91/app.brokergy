@@ -35,6 +35,32 @@ tampoco nombran el ACS («Unidad interior», «Placa de la unidad interior»). P
 que son dos aparatos hay que tener IDENTIFICADO el de ACS, o un expediente sin
 rellenar diría "dos" con la misma autoridad que uno comprobado.
 
+## Un MONOBLOC no tiene unidad interior (2026-12-04)
+
+En 26RES060FM_285 (Johnson AURUM160VMT) y 26RES060FM_330 (Panasonic WH-WDG16ME5), los dos
+monoblocs, el contestador de WhatsApp le pidió al instalador «la pegatina de la máquina de
+dentro». Esa máquina no existe: todo va en la de fuera, y las placas del depósito de ACS y de
+inercia ya estaban en su propio apartado. Al aceptar, `buildDocChecklist` pasaba a obligatorias
+`FOTO_UNIDAD_INTERIOR` y `FOTO_UNIDAD_INTERIOR_PLACA` en cualquier obra.
+
+**REGLA — Con un monobloc sin unidad interior, la foto de la unidad de dentro y la de su placa no
+se piden.** La marca es `alcance.sin_ud_interior` (`conUdInterior` en `services/docsAlcance.js`, lo
+llaman `resolver()` y el barrido de `buildChecklistData`). Solo vale `true` cuando se cumplen las
+tres condiciones:
+- todas las unidades de calefacción están identificadas en el catálogo;
+- su `tipo` contiene «monobloc»;
+- no tienen `modelo_ud_interior`, ni en el catálogo ni en el expediente.
+
+Hace falta mirar el modelo porque 66 monoblocs del catálogo sí llevan un módulo interior. En
+cualquier otro caso queda en `null` y se piden como siempre. El catálogo se lee con una sola
+consulta por id y se guarda 10 minutos en caché.
+
+Con la marca, las dos casillas quedan `optionalAlways`, así que no pasan a obligatorias al aceptar.
+El barrido las da por «no procede» con el motivo «Monobloc: no tiene unidad interior».
+`buildDocsView` las retira si están vacías; si ya tienen algo subido, se quedan.
+
+Prueba: `test_docs_fotos.js`, bloque 2.
+
 ## Y el ANEXO de una hibridación no dice «Sustitución» (2026-10-20)
 
 El Anexo Fotográfico rotulaba la actuación de aerotermia siempre como «Sustitución de caldera por

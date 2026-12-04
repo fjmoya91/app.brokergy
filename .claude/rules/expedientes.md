@@ -41,7 +41,7 @@ paths:
 - `docs/conocimiento/expedientes/carpetas-de-drive-por-estado.md` — Carpetas de Drive por estado (2026-07-24) · 2,7 KB
 - `docs/conocimiento/expedientes/el-formulario-fm-te-interesa.md` — El formulario «¿te interesa el factor multiplicador?» (/fm/:id), su seguimiento y el cribado de la cartera (2026-12-03) · 24,3 KB
 - `docs/conocimiento/expedientes/el-listado-de-expedientes-las-columnas-se-eligen.md` — El listado de expedientes: las columnas se ELIGEN (2026-09-15) · 13,6 KB
-- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 56,8 KB
+- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 57,7 KB
 - `docs/conocimiento/expedientes/modulo-lifecycle-de-expedientes.md` — Módulo Lifecycle de Expedientes (2026-05-20) · 6,7 KB
 - `docs/conocimiento/expedientes/pasar-a-doc-completa-se-valida-todo.md` — Pasar a DOC. COMPLETA es haberlo VALIDADO TODO (2026-11-05) · 3,4 KB
 
@@ -111,6 +111,8 @@ autoriza desde la firma a pasar de una a otra sin novarlo.**
   - **REGLA — las cifras son las de la pestaña Económico, no se recalculan.**
   - **REGLA — el convenio FM va en DOS hojas con un cedente (desde la V8, 30/11/2026; antes, tres), y en
 CUATRO con varios; la firma busca la casilla por el nº de páginas.**
+  - **REGLA — Cada documento FM lleva su `quien`, y el contestador lo respeta: la oferta de
+mantenimiento la pide al CLIENTE, nunca al instalador**
 - `docs/conocimiento/expedientes/modulo-lifecycle-de-expedientes.md`
   - **REGLA**
 - `docs/conocimiento/expedientes/pasar-a-doc-completa-se-valida-todo.md`

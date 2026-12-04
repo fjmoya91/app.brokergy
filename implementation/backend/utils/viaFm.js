@@ -428,7 +428,7 @@ function documentosFm(ctx) {
         label: 'Facturas con el número de serie, posteriores al 22/03/2026 y anteriores al 01/12/2027', help: 'Las facturas de la obra, con la descripción y el nº de serie de los equipos principales.' });
     add({ punto: '7', key: 'FM_FOTOS', cubre: 'anexo_fotografico', quien: 'brokergy',
         label: 'Informe fotográfico antes y después', help: 'El Anexo Fotográfico, con las fotos del gestor.' });
-    add({ punto: '8', key: 'FM_OFERTA_MANTENIMIENTO', slot: 'FM_OFERTA_MANTENIMIENTO', genera: 'oferta_mantenimiento', quien: 'instalador',
+    add({ punto: '8', key: 'FM_OFERTA_MANTENIMIENTO', slot: 'FM_OFERTA_MANTENIMIENTO', genera: 'oferta_mantenimiento', quien: 'cliente',
         label: 'Oferta de mantenimiento de 2 años, aceptada o desistida',
         help: 'La oferta del contrato de mantenimiento de la empresa habilitada (≥ 2 años desde la puesta en servicio), con la firma del propietario aceptándola O desistiendo. La app la GENERA; el cliente la firma en su enlace, junto al Anexo A.' });
     if (hib || d.bt_aplica === true) {
@@ -550,6 +550,11 @@ function slotsFm(ctx) {
         viaFm: true,
         puntoFm: x.punto,
         generaFm: x.genera || null,
+        // A QUIÉN se le pide (cliente | instalador | brokergy). El barrido lo lleva a
+        // su item para que el contestador no lo trate como «cliente o instalador»:
+        // la oferta de mantenimiento la genera BROKERGY y la firma el CLIENTE, y se
+        // le pidió a un instalador (26RES060FM_285 y _330, 04/12/2026).
+        quienFm: x.quien || null,
     }));
 }
 

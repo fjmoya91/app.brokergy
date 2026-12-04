@@ -153,6 +153,16 @@ function alcance() {
     const conAcs = svc.buildDocChecklist({ ...base, alcance: { acs: true } }).find(s => s.key === 'FOTO_UNIDAD_INTERIOR');
     ok(/ACS/.test(conAcs?.label || ''), 'con el ACS dentro, el rótulo de siempre', conAcs?.label);
 
+    // 26RES060FM_285 (04/12/2026): MONOBLOC sin unidad interior → ni la unidad de
+    // dentro ni su placa pasan a obligatorias al aceptar; con un bibloc, sí.
+    const interiores = (dc) => svc.buildDocChecklist(dc).filter(s => /^FOTO_UNIDAD_INTERIOR/.test(s.key));
+    const mono = interiores({ ...base, alcance: { acs: true, sin_ud_interior: true } });
+    ok(mono.length === 2 && mono.every(s => !s.required && s.optionalAlways),
+        'monobloc: unidad interior y su placa quedan opcionales', mono.map(s => `${s.key}:${s.required}`));
+    ok(mono.every(s => /monobloc/i.test(s.noRequeridoMotivo || '')), 'y el barrido dice por qué no se piden');
+    const bi = interiores({ ...base, alcance: { acs: true, sin_ud_interior: null } });
+    ok(bi.length === 2 && bi.every(s => s.required), 'sin constar el monobloc, se piden como siempre');
+
     // 26RES060_299: caldera de gasóleo, la simulación dice «Termo» en el ACS y la obra
     // no toca el ACS → el termo es el depósito de la caldera (reglas 12.b y 201).
     const termo = { estado: 'ACEPTADA', inputs: { boilerHeatingType: 'Caldera de Gasóleo', boilerAcsType: 'Termo', fuelType: 'gasoleo' } };
@@ -176,10 +186,25 @@ function alcance() {
     ok(acsEquipoPropio({ misma_aerotermia_acs: true }) === false, 'el flag activo también basta');
 }
 
+// ── 3. El contestador: a quién se le pide un documento FM ──────────────────
+function quienFm() {
+    console.log('\n3. Vía FM: a quién se le pide');
+    const { _pendientesParaCliente } = require('../services/botContexto');
+    const item = (key, quien) => ({ key, label: key, fase: 'DESPUES', presente: false, required: true, ...(quien ? { quien } : {}) });
+    const p = _pendientesParaCliente({ grupos: [{ responsable: 'CUALQUIERA', items: [
+        item('FM_OFERTA_MANTENIMIENTO', 'cliente'), item('FM_X', 'brokergy'), item('FOTO_UNIDAD_EXTERIOR'),
+    ] }] });
+    const r = Object.fromEntries(p.map(x => [x.clave, x.responsable]));
+    ok(r.FM_OFERTA_MANTENIMIENTO === 'CLIENTE', 'la oferta de mantenimiento es del CLIENTE, no «cliente o instalador»', r);
+    ok(!('FM_X' in r), 'lo de BROKERGY no se le pide a nadie de fuera');
+    ok(r.FOTO_UNIDAD_EXTERIOR === 'CLIENTE_O_INSTALADOR', 'una foto de después sigue siendo de cualquiera');
+}
+
 (async () => {
     console.log('── Gestor de fotografías ────────────────────────────────');
     await tanda();
     alcance();
+    quienFm();
     console.log(`\n${fallos ? `✗ ${fallos} comprobación(es) fallida(s)` : '✓ todo correcto'}\n`);
     process.exit(fallos ? 1 : 0);
 })();

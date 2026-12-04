@@ -767,5 +767,23 @@ declara está en sus documentos.
 
   El documento ya es el Anexo A.
 
+**REGLA — Cada documento FM lleva su `quien`, y el contestador lo respeta: la oferta de
+mantenimiento la pide al CLIENTE, nunca al instalador** (2026-12-04). En 26RES060FM_285 y _330,
+el contestador de WhatsApp le pidió al instalador «la oferta de mantenimiento firmada», y esa
+oferta la genera BROKERGY y la firma el cliente.
+
+Había dos causas:
+- el punto 8 estaba marcado `quien: 'instalador'` en `documentosFm`;
+- el barrido metía todos los slots FM en el grupo `CUALQUIERA`, y `pendientesParaCliente`
+  (`botContexto.js`) los convertía en «cliente o instalador».
+
+Ahora el punto 8 es `quien: 'cliente'`. `slotsFm` lleva el `quien` al slot (`quienFm`), el barrido
+lo pasa a su item y `pendientesParaCliente` lo aplica así:
+- `cliente` → CLIENTE;
+- `instalador` → INSTALADOR;
+- `brokergy` → no se le pide a nadie de fuera.
+
+Prueba: `test_docs_fotos.js`, bloque 3.
+
 Tras tocarlo: `node implementation/backend/scripts/test_via_fm.mjs`, `check_documentos_fm.mjs`,
 `check_anexo_cesion_2pag.mjs`, `test_docs_fotos.js` y `auditar_rutas_sin_guardian.js`.

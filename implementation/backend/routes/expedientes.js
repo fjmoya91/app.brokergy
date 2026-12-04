@@ -854,7 +854,7 @@ async function buildChecklistData(exp, cli, op, { soloLectura = false } = {}) {
     // del admin: el barrido no puede pedir cosas distintas de las que la app
     // ofrece, o "lo que falta" deja de casar con lo que hay dónde subir.
     // Se calcula sin volver a la BD: el expediente ya está en la mano.
-    const alcanceExp = docsAlcance.alcanceFromExpediente(exp, { datos_calculo: datos });
+    const alcanceExp = await docsAlcance.conUdInterior(docsAlcance.alcanceFromExpediente(exp, { datos_calculo: datos }), exp);
     const datosChecklist = docsAlcance.conAlcance(
         { ...datos, docs_overrides: overridesConInst, estado: 'ACEPTADA' },
         alcanceExp
@@ -898,7 +898,8 @@ async function buildChecklistData(exp, cli, op, { soloLectura = false } = {}) {
             // `required` es el EFECTIVO (ya descontado el cierre por Anexo Fotográfico),
             // que es lo que decide qué viene premarcado en la solicitud.
             return mk(s.key, s.label || s.key, 'CUALQUIERA', subida || waived, obj, detalle, null,
-                { waived, fase: s.fase, required: requerida, subida, opcional, no_procede: noProcede, motivo_no_procede: motivo });
+                { waived, fase: s.fase, required: requerida, subida, opcional, no_procede: noProcede, motivo_no_procede: motivo,
+                  ...(s.quienFm ? { quien: s.quienFm } : {}) });
         });
 
     const todos = [...grupoCliente, ...grupoBrokergy, ...grupoInstalador, ...grupoCertificador, ...grupoFotos];

@@ -228,12 +228,19 @@ function pendientesParaCliente(checklist, traducir = (k, l) => l) {
             if (i.required === false) continue;
             // `datos_personales` lo completamos nosotros desde la ficha.
             if (i.key === 'datos_personales') continue;
+            // Un documento de la vía FM dice A QUIÉN se le pide (`quien`, de
+            // utils/viaFm.js). Lo de BROKERGY no es tarea de nadie de fuera, y lo del
+            // cliente no se le pide al instalador: la oferta de mantenimiento la
+            // genera la app y la firma el cliente (26RES060FM_285, 04/12/2026).
+            const quienFm = String(i.quien || '').toLowerCase();
+            if (quienFm === 'brokergy') continue;
+            const porQuien = quienFm === 'cliente' ? 'CLIENTE' : quienFm === 'instalador' ? 'INSTALADOR' : null;
             out.push({
                 clave: i.key,
                 que: traducir(i.key, i.label),
                 fase: i.fase || null,                 // ANTES | DESPUES | null
                 responsable: g.responsable === 'CUALQUIERA'
-                    ? (i.fase === 'DESPUES' ? 'CLIENTE_O_INSTALADOR' : 'CLIENTE')
+                    ? (porQuien || (i.fase === 'DESPUES' ? 'CLIENTE_O_INSTALADOR' : 'CLIENTE'))
                     : g.responsable,
                 bloqueado: i.bloqueado ? (i.nota || 'aún no se puede pedir') : null,
                 detalle: i.detalle || null,

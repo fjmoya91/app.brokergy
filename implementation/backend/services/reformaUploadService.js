@@ -656,10 +656,16 @@ function buildDocChecklist(datosCalculo = {}) {
     // Con el ACS fuera del alcance, el rótulo no lo nombra: es el que sale en el
     // Anexo Fotográfico, y «/ ACS» ahí describe una actuación que no se ha hecho
     // (26RES093_19, 19/11/2026).
-    push({ key: 'FOTO_UNIDAD_INTERIOR', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
+    // MONOBLOC sin unidad interior (`alcance.sin_ud_interior`, docsAlcance): no hay
+    // máquina de dentro ni su placa. Las dos casillas quedan OPCIONALES (no pasan a
+    // obligatorias al aceptar, el barrido las da por «no procede» y el contestador
+    // no las pide) y buildDocsView las retira si están vacías (26RES060FM_285, 04/12/2026).
+    const sinUdInt = datosCalculo.alcance?.sin_ud_interior === true
+        ? { optionalAlways: true, noRequeridoMotivo: 'Monobloc: no tiene unidad interior' } : {};
+    push({ key: 'FOTO_UNIDAD_INTERIOR', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO, ...sinUdInt,
            label: sel.changeAcs ? 'Unidad interior / ACS' : 'Unidad interior',
            help: sel.changeAcs ? 'La unidad de dentro (split, hidrokit o depósito) ya instalada.' : 'La unidad de dentro (split o hidrokit) ya instalada.' });
-    push({ key: 'FOTO_UNIDAD_INTERIOR_PLACA', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
+    push({ key: 'FOTO_UNIDAD_INTERIOR_PLACA', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO, ...sinUdInt,
            label: sel.changeAcs ? 'Placa de la unidad interior / DEPOSITO ACS' : 'Placa de la unidad interior',
            help: sel.changeAcs ? 'La etiqueta de datos de la unidad de dentro o del depósito de agua caliente. Que se lean marca, modelo y número de serie.' : 'La etiqueta de datos de la unidad de dentro. Que se lean marca, modelo y número de serie.' });
     if (want('FOTO_ARMARIO_SUELO_RADIANTE', sel.sueloRadiante)) push({ key: 'FOTO_ARMARIO_SUELO_RADIANTE', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
@@ -1597,6 +1603,7 @@ async function buildDocsView(opp, opts = {}) {
     const checklistVivo = checklist.filter(s => {
         if (emisorDesencaja(s.key, alcance.emisor)) return tieneMaterial(s.key);
         if (acsDepositoIncluido && s.key === 'FOTO_ACS_DEPOSITO') return tieneMaterial(s.key);
+        if (alcance.sin_ud_interior === true && (s.key === 'FOTO_UNIDAD_INTERIOR' || s.key === 'FOTO_UNIDAD_INTERIOR_PLACA')) return tieneMaterial(s.key);
         if (ocultarPrescindibles && s.prescindible && !pedidos.has(s.key)) return tieneMaterial(s.key);
         return true;
     });
