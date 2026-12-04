@@ -496,6 +496,37 @@ router.get('/', enforceAuth, async (req, res) => {
     }
 });
 
+// ─── GET /api/expedientes/via-fm/formularios ──────────────────────────────────
+// El SEGUIMIENTO de los formularios «¿te interesa el factor multiplicador?» (regla 267):
+// cada expediente con formulario, su oferta, a quién y cuándo se le mandó, si lo abrió,
+// qué contestó, si ya pasó a FM y qué toca ahora. Solo staff; sin margen ni IP. Va
+// ANTES de `/:id` por claridad (la lógica, en services/viaFmExpediente.js).
+router.get('/via-fm/formularios', staffOnly, async (req, res) => {
+    try {
+        const filas = await require('../services/viaFmExpediente').listarFormulariosFm();
+        res.json({ formularios: filas });
+    } catch (err) {
+        console.error('Error GET expedientes/via-fm/formularios:', err.message);
+        res.status(err.status === 503 ? 503 : 500).json({ error: err.status === 503 ? 'La base de datos no responde' : 'No se pudo leer el seguimiento de los formularios FM' });
+    }
+});
+
+// ─── GET /api/expedientes/via-fm/susceptibles ────────────────────────────────
+// Para el filtro «Vía FM» del listado: qué expedientes RES060/RES093 son SUSCEPTIBLES de
+// la vía del factor multiplicador antes de que el cliente conteste (regla 267), y por qué
+// los demás no. Solo ADMIN: lleva cifras del bono y `via_fm` (regla 260). El cribado
+// tarda ~1 min: se calcula en segundo plano y se guarda unas horas en la memoria del
+// servidor; mientras, `calculando: true`. `?recalcular=1` lo rehace.
+router.get('/via-fm/susceptibles', adminOnly, async (req, res) => {
+    try {
+        const r = require('../services/viaFmCribado').susceptiblesFm({ forzar: req.query.recalcular === '1' });
+        res.json(r);
+    } catch (err) {
+        console.error('Error GET expedientes/via-fm/susceptibles:', err.message);
+        res.status(err.status === 503 ? 503 : 500).json({ error: err.status === 503 ? 'La base de datos no responde' : 'No se pudo calcular qué expedientes son susceptibles de FM' });
+    }
+});
+
 // ─── GET /api/expedientes/:id ─────────────────────────────────────────────────
 router.get('/:id', enforceAuth, async (req, res) => {
     try {
@@ -8342,154 +8373,11 @@ router.patch('/:id/regenerar-numero', adminOnly, async (req, res) => {
 // expedienteService.cambiarViaFm. Ver
 // docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md
 
-// Estado de cada documento que ya cubre OTRO del expediente.
-function estadoDocCubierto(cubre, exp, uploads) {
-    const doc = exp.doc || {};
-    const seg = exp.seguimiento || {};
-    const firmado = (campo) => (doc[campo] ? 'firmado' : null);
-    switch (cubre) {
-        case 'anexo_i': return firmado('anexo_i_signed_link') || 'pendiente';
-        case 'convenio': {
-            // Punto 12: el consentimiento del IRPF va en el Convenio de la vía FM. Uno
-            // firmado ANTES de pasar a la vía no lo lleva: hay que volver a firmarlo.
-            // Y en la VISTA PREVIA (el expediente aún va por la vigente) cualquier
-            // Convenio firmado es sin cláusula: solo la lleva el de un número FM.
-            if (!doc.anexo_cesion_signed_link) return 'pendiente';
-            if (!require('../utils/fichas').esNumeroFm(exp.numero_expediente)) return 'sin_clausula';
-            const activada = exp.via_fm?.activada_at;
-            const firmadoAt = doc.anexo_cesion_signed_at;
-            return activada && (!firmadoAt || firmadoAt < activada) ? 'sin_clausula' : 'firmado';
-        }
-        case 'convenio_fg': {
-            // Punto 13 (RES060_FM en zona D/E): la cláusula del «informado» va en el
-            // Convenio desde su V7. Uno enviado (o firmado) antes no la lleva. Un
-            // documento suelto ya firmado (el de antes del 30/11/2026) también vale.
-            if ((uploads.FM_INFORMADO_FG || []).length) return 'aportado';
-            const base = estadoDocCubierto('convenio', exp, uploads);
-            if (base !== 'firmado') return base;
-            const cuando = doc.anexo_cesion_sent_at || doc.anexo_cesion_signed_at;
-            return cuando && String(cuando) >= require('../utils/viaFm').CONVENIO_FG_DESDE ? 'firmado' : 'sin_clausula';
-        }
-        case 'cifo': return firmado('cert_cifo_signed_link') || 'pendiente';
-        // Punto 1 (tipología y, en D/E, sistema de seguridad): va dentro del CIFO desde
-        // el 30/11/2026. Una declaración suelta ya subida también vale.
-        case 'cifo_tipologia':
-            return (uploads.FM_DECL_INSTALADOR || []).length ? 'aportado' : estadoDocCubierto('cifo', exp, uploads);
-        case 'anexo_fotografico': return firmado('anexo_fotografico_signed_link') || 'pendiente';
-        case 'DOC_RITE': return doc.cert_rite_drive_link || (uploads.DOC_RITE || []).length ? 'aportado' : 'pendiente';
-        case 'DOC_FACTURAS': return (doc.facturas || []).length || (uploads.DOC_FACTURAS || []).length ? 'aportado' : 'pendiente';
-        // Mismo criterio que `ceeFinalOk` del checklist de validación.
-        case 'cee_final': return doc.fecha_registro_cee_final || String(seg.cee_final || '').toUpperCase() === 'REGISTRADO' ? 'registrado' : 'pendiente';
-        default: return null;
-    }
-}
-
-async function cargarViaFm(id) {
-    const { data: exp, error } = await supabase
-        .from('expedientes')
-        .select([
-            'id', 'numero_expediente', 'estado', 'lote_id', 'oportunidad_id', 'seguimiento',
-            'via_fm:documentacion->via_fm',
-            'fm_docs:documentacion->fm_docs',
-            'facturas:documentacion->facturas',
-            'anexo_i_signed_link:documentacion->>anexo_i_signed_link',
-            'anexo_cesion_signed_link:documentacion->>anexo_cesion_signed_link',
-            'anexo_cesion_signed_at:documentacion->>anexo_cesion_signed_at',
-            'anexo_cesion_sent_at:documentacion->>anexo_cesion_sent_at',
-            'cert_cifo_signed_link:documentacion->>cert_cifo_signed_link',
-            'anexo_fotografico_signed_link:documentacion->>anexo_fotografico_signed_link',
-            'cert_rite_drive_link:documentacion->>cert_rite_drive_link',
-            'fecha_registro_cee_final:documentacion->>fecha_registro_cee_final',
-            'lf_e:cee->cee_final->>emisionesLetra', 'lf_c:cee->cee_final->>epnrLetra',
-            'li_e:cee->cee_inicial->>emisionesLetra', 'li_c:cee->cee_inicial->>epnrLetra',
-            'li_zona:cee->cee_inicial->>zonaClimatica',
-        ].join(', '))
-        .eq('id', id)
-        .maybeSingle();
-    if (error) throw Object.assign(new Error(error.message), { status: 503 });
-    if (!exp) return null;
-    const { data: op } = await supabase
-        .from('oportunidades')
-        .select('zona:datos_calculo->>zona, inputs:datos_calculo->inputs, uploads:datos_calculo->reforma_uploads')
-        .eq('id', exp.oportunidad_id)
-        .maybeSingle();
-    exp.doc = {
-        anexo_i_signed_link: exp.anexo_i_signed_link, anexo_cesion_signed_link: exp.anexo_cesion_signed_link,
-        cert_cifo_signed_link: exp.cert_cifo_signed_link, anexo_fotografico_signed_link: exp.anexo_fotografico_signed_link,
-        cert_rite_drive_link: exp.cert_rite_drive_link, facturas: Array.isArray(exp.facturas) ? exp.facturas : [],
-        fecha_registro_cee_final: exp.fecha_registro_cee_final,
-        anexo_cesion_signed_at: exp.anexo_cesion_signed_at,
-    };
-    return { exp, op: op || {} };
-}
-
-function respuestaViaFm({ exp, op }) {
-    const viaFm = require('../utils/viaFm');
-    const fichas = require('../utils/fichas');
-    const inputs = op.inputs || {};
-    const uploads = op.uploads || {};
-    const ficha = fichas.fichaFromNumero(exp.numero_expediente);
-    const ctx = viaFm.contextoFm({
-        numero: exp.numero_expediente,
-        datos: exp.via_fm || {},
-        inputs,
-        zona: op.zona || inputs.zona || exp.li_zona || null,
-        letrasFinal: [exp.lf_e, exp.lf_c],
-        letrasInicial: [exp.li_e, exp.li_c],
-    });
-    // Para enseñar lo que pediría ANTES de pasar a la vía, se calcula como si lo fuera.
-    const ctxVista = ctx.activa ? ctx : viaFm.contextoFm({
-        numero: String(exp.numero_expediente || '').replace(/^(\d{2})(RES060|RES080|RES093)_/, '$1$2FM_'),
-        datos: exp.via_fm || {}, inputs, zona: op.zona || inputs.zona || exp.li_zona || null,
-        letrasFinal: [exp.lf_e, exp.lf_c], letrasInicial: [exp.li_e, exp.li_c],
-    });
-    // Los que GENERA la app: firmado = ya está en su apartado del gestor; borrador =
-    // generado y esperando firma (`documentacion.fm_docs`, sin enlace: el panel lo
-    // vuelve a maquetar para enseñarlo, y los enlaces de Drive son solo de ADMIN).
-    const fmDocs = exp.fm_docs || {};
-    const documentos = viaFm.documentosFm(ctxVista).map((d) => {
-        const n = d.slot ? (uploads[d.slot] || []).length : 0;
-        const b = d.genera ? fmDocs[d.genera] : null;
-        // Generado: firmado solo si lo subido es POSTERIOR al borrador de ahora
-        // (regenerarlo vuelve a pedir la firma, `firmadoVigente`).
-        const estadoGenerado = viaFm.firmadoVigente(uploads[d.slot], b?.drive_at) ? 'firmado' : (b?.drive_at ? 'borrador' : 'pendiente');
-        return {
-            ...d,
-            estado: d.slot
-                ? (d.genera ? estadoGenerado : (n ? 'aportado' : 'pendiente'))
-                : estadoDocCubierto(d.cubre, exp, uploads),
-            ficheros: d.slot ? n : undefined,
-            ...(d.genera ? {
-                firma: viaFm.GENERADOS_FM[d.genera]?.firma || null,
-                borrador: b?.drive_at ? {
-                    at: b.drive_at, por: b.por || null, signed_at: b.signed_at || null,
-                    // Oferta de mantenimiento: si el cliente elige en su enlace, y qué eligió.
-                    elige: viaFm.variantesVigentes(b) != null,
-                    decision_cliente: b.decision_cliente || null,
-                } : null,
-            } : {}),
-        };
-    });
-    // Inicio de la actuación: la PRIMERA factura, sea anticipo, material o lo que
-    // sea (regla 93; la marca `motivo_no_inicio` ya no cuenta, Fran 15/11/2026).
-    const fechasFact = (exp.doc.facturas || [])
-        .map((f) => String(f.fecha_factura || f.fecha || '').slice(0, 10))
-        .filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f)).sort();
-    const inicioObra = fechasFact[0] || null;
-    const bloqueo = expedienteService.bloqueoCambioVia(exp);
-    return {
-        numero_expediente: exp.numero_expediente,
-        admite: fichas.admiteViaFm(ficha),
-        activa: ctx.activa,
-        bloqueo,
-        contexto: { ...ctxVista, activa: ctx.activa },
-        documentos,
-        vivienda_habitual: ctxVista.tipologia.clase === 'bloque' ? null
-            : viaFm.validarViviendaHabitual(ctxVista.datos.facturas_luz, inicioObra),
-        inicio_obra: inicioObra,
-        facturas_fuera_de_plazo: viaFm.facturasFueraDePlazo(exp.doc.facturas),
-    };
-}
+// El estado de cada documento, la carga y la respuesta del panel, y el seguimiento
+// del formulario «¿te interesa?», en services/viaFmExpediente.js (los usan también
+// la ruta pública del formulario y scripts/fm_formularios.mjs).
+const viaFmExpediente = require('../services/viaFmExpediente');
+const { cargarViaFm, respuestaViaFm } = viaFmExpediente;
 
 // GET /api/expedientes/:id/via-fm — el panel de la vía: qué pide, qué hay y qué falla.
 router.get('/:id/via-fm', staffOnly, async (req, res) => {
@@ -8533,6 +8421,46 @@ router.put('/:id/via-fm/datos', staffOnly, async (req, res) => {
     } catch (err) {
         console.error('Error PUT expedientes/:id/via-fm/datos:', err.message);
         res.status(500).json({ error: 'No se pudieron guardar los datos de la vía FM', details: err.message });
+    }
+});
+
+// POST /api/expedientes/:id/via-fm/formulario — { hasta_eur, vigente_eur, forzar? }.
+// Prepara el FORMULARIO «¿te interesa el factor multiplicador?» para el cliente de un
+// expediente que todavía va por la ficha vigente: la oferta «hasta X €» (la cifra FM
+// PRUDENTE del panel, la que se le puede prometer) y el enlace `/fm/:id?token=`. No
+// envía nada: el envío lo apunta `/formulario/envio` y sale con el «sí» de Fran.
+// `documentacion.via_fm_formulario` (BLACKLIST + CLAVES_PROTEGIDAS) con la RPC de MERGE:
+// aquí solo se escriben `token` y `oferta`; `respuesta` la escribe el cliente. Regla 267.
+router.post('/:id/via-fm/formulario', staffOnly, async (req, res) => {
+    try {
+        const r = await viaFmExpediente.prepararFormularioFm(req.params.id, {
+            hasta_eur: req.body?.hasta_eur, vigente_eur: req.body?.vigente_eur,
+            forzar: !!req.body?.forzar, por: req.user?.email || null,
+        });
+        res.json({ ok: true, url: r.url, oferta: r.oferta, respuesta: r.respuesta ? { ...r.respuesta, ip: undefined } : null });
+    } catch (err) {
+        if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message, codigo: err.codigo });
+        if (err.status === 503) return res.status(503).json({ error: err.message });
+        console.error('Error POST expedientes/:id/via-fm/formulario:', err.message);
+        res.status(500).json({ error: 'No se pudo preparar el formulario de la vía FM', details: err.message });
+    }
+});
+
+// POST /api/expedientes/:id/via-fm/formulario/envio — { canal, a }. APUNTA que el enlace
+// del formulario salió al cliente (`via_fm_formulario.envios` + historial): lo llama el
+// modal de envío del panel DESPUÉS del WhatsApp, o el equipo si lo mandó por fuera. No
+// envía nada. Es lo que deja saber, en la lista de formularios, a quién ya se le mandó.
+router.post('/:id/via-fm/formulario/envio', staffOnly, async (req, res) => {
+    try {
+        const por = req.user?.nombre || req.user?.email || null;
+        const r = await viaFmExpediente.registrarEnvioFormularioFm(req.params.id, req.body || {}, por);
+        const cargado = await cargarViaFm(req.params.id);
+        res.json({ ok: true, envio: r.envio, via: cargado ? respuestaViaFm(cargado) : null });
+    } catch (err) {
+        if (err.status && err.status < 500) return res.status(err.status).json({ error: err.message, codigo: err.codigo });
+        if (err.status === 503) return res.status(503).json({ error: err.message });
+        console.error('Error POST expedientes/:id/via-fm/formulario/envio:', err.message);
+        res.status(500).json({ error: 'No se pudo apuntar el envío del formulario', details: err.message });
     }
 });
 

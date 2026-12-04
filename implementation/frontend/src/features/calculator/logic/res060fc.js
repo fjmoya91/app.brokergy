@@ -336,7 +336,12 @@ function avisosFm(r, ctx) {
     if (r.acsSupuesto || r.acsSinScop) add('aviso', textoFaltaAcs(r));
     if (r.potencia?.noCubre) {
         const p = r.potencia;
-        add('aviso', `La bomba (${n1(p.bombaKw)} kW) no llega a la carga de diseño: ${n0(r.dem)} kWh/año ÷ ${n0(p.horas)} h de clima ${p.temporada} = ${n1(p.disenoKw)} kW, así que cubre el ${n0(p.cobertura * 100)} %. La RES060_FM pide que la bomba satisfaga TODA la calefacción y el ACS (apartado 1; si la caldera se queda, el doc. 3.b justifica la cobertura íntegra). Si no se justifica, va como hibridación en paralelo (${p.ficha}) con C_b ${n2(p.cb * 100)} %: ${n0(r.prudente?.cae)} kWh en vez de ${n0(r.cae)}.`);
+        const carga = `La bomba (${n1(p.bombaKw)} kW) no llega a la carga de diseño: ${n0(r.dem)} kWh/año ÷ ${n0(p.horas)} h de clima ${p.temporada} = ${n1(p.disenoKw)} kW, así que cubre el ${n0(p.cobertura * 100)} %.`;
+        if (p.calderaQueda) {
+            add('aviso', `${carga} La caldera se QUEDA en preinstalación: la RES060_FM pide entonces el doc. 3.b, que justifica que la bomba cubre toda la calefacción y el ACS. Si no se justifica, va como hibridación en paralelo (${p.ficha}) con C_b ${n2(p.cb * 100)} %: ${n0(r.prudente?.cae)} kWh en vez de ${n0(r.cae)}.`);
+        } else {
+            add('info', `${carga} Con la caldera RETIRADA la ficha no pide justificar la cobertura (el doc. 3.b es solo «si no se retira la caldera»), así que la cifra no se rebaja. Si la caldera se quedase en preinstalación, haría falta el 3.b; sin él, ${p.ficha} con C_b ${n2(p.cb * 100)} %: ${n0(p.caeSiQueda)} kWh.`);
+        }
     }
     if (r.etaAcsPropio) add('info', `El ACS existente tiene su propio equipo, con un rendimiento (${n0(r.etaAcs * 100)} %) más alto que el de la caldera (${n0(r.eta * 100)} %): el término del ACS se calcula con él, como la vía vigente (26RES060_168). La fórmula dice que, si se sustituyen varias calderas, se toma el rendimiento más alto (nota 9).`);
     if (r.etaPorDefecto) add('aviso', 'Rendimiento de caldera «por defecto»: la ficha toma el del Anexo II según el combustible, la antigüedad y el tipo de la caldera. Elige su fila.');
@@ -403,6 +408,7 @@ export function calculateRes060FM({
     acsEffId = null,    // su fila de BOILER_EFFICIENCIES (para el Anexo II de la FM)
     potenciaBomba = null, // kW nominales de la(s) bomba(s) en calefacción; null = no consta
     temporadaScop = null, // temporada del SCOP de calefacción aplicado ('calido' | 'medio' | 'frio')
+    calderaQueda = false, // la caldera se queda en preinstalación (`via_fm.caldera_retirada === false`)
     contexto = {},      // { sinCalefaccion, combustible, solido, ceeFinal, inicioObra, finObra, tramite, aireAire, comunidad, hoy, climaFm }
 }) {
     const tip = tipologiaFM({ tipo, bloque });
@@ -514,18 +520,25 @@ export function calculateRes060FM({
             noCubre,
             ficha: CB_PARALELO[letraZona(zonaPot)].ficha,
             cb: noCubre ? cbParaleloFm(zonaPot, h.coverage, fuenteBomba) : 1,
+            calderaQueda: calderaQueda === true,
         };
+        // Lo que quedaría si la caldera se quedase y la cobertura no se justificase.
+        if (noCubre) potencia.caeSiQueda = Math.max(0, (ahc + (acsSupuesto ? 0 : aha)) * cb * potencia.cb * fm);
     }
 
     // REGLA — la cifra PRUDENTE es la que queda si sale mal lo que la app SUPONE:
     // sin el ACS que no está en el presupuesto (`acsSupuesto`) y, si la bomba no
-    // llega, con el C_b de la hibridación. null si no supone nada.
+    // llega Y LA CALDERA SE QUEDA, con el C_b de la hibridación. null si no supone nada.
+    // 03/12/2026 (Fran, ficha RES060_FM V1.0): la justificación de la cobertura (doc.
+    // 3.b) solo se pide «si no se retira la caldera»; retirada (o sin decir aún), la
+    // potencia no descuenta.
+    const potenciaDescuenta = potencia?.noCubre === true && calderaQueda === true;
     const motivos = [];
     if (acsSupuesto && aha > 0) motivos.push('acs');
-    if (potencia?.noCubre) motivos.push('potencia');
+    if (potenciaDescuenta) motivos.push('potencia');
     const prudente = motivos.length ? {
         motivos,
-        cae: Math.max(0, (ahc + (acsSupuesto ? 0 : aha)) * cb * (potencia?.noCubre ? potencia.cb : 1) * fm),
+        cae: Math.max(0, (ahc + (acsSupuesto ? 0 : aha)) * cb * (potenciaDescuenta ? potencia.cb : 1) * fm),
         acsKwh: acsSupuesto ? aha * cb * fm : 0, // lo que aporta el ACS supuesto a la cifra
     } : null;
 

@@ -149,7 +149,40 @@ export function mensajeEsperaFm({ saludo = '', numero = '', cifras = null, terce
     ].join('\n');
 }
 
-const eurMsg = (v) => (v > 0 ? `${Math.round(v).toLocaleString('es-ES', { useGrouping: true })} €` : null);
+// Los miles con punto a mano: el Node del backend (y los scripts en seco) no trae el ICU
+// completo y `toLocaleString('es-ES')` escribía «5309 €».
+const eurMsg = (v) => (v > 0 ? `${String(Math.round(v)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €` : null);
+
+/**
+ * El WhatsApp con el enlace del FORMULARIO «¿te interesa el factor multiplicador?»
+ * (/fm/:id, regla 267). DIRECTO (Fran, 04/12/2026: «Hola tal… Ha habido un cambio de
+ * normativa y ahora dan más dinero por tu actuación»): la novedad y la cifra en la
+ * primera frase; el detalle lo explican el vídeo y la página. Las cifras, las de la
+ * OFERTA sellada (hasta = la FM prudente; hoy = la vigente). `conVideo`: el vídeo sale
+ * detrás del texto, como en la bienvenida. Sin emojis y sin presentarse.
+ */
+export function mensajeFormularioFm({ saludo = '', numero = '', oferta = null, url = '', tercero = false, conVideo = false } = {}) {
+    const hasta = eurMsg(oferta?.hasta_eur);
+    const hoy = eurMsg(oferta?.vigente_eur);
+    const hola = saludo ? `Hola ${saludo},` : 'Hola,';
+    const obra = tercero ? `la aerotermia de tu cliente${numero ? ` (${numero})` : ''}` : 'tu aerotermia';
+    const cifra = hasta
+        ? ` Por ${tercero ? 'esa obra podría' : 'tu obra podrías'} cobrar *hasta ${hasta}*${hoy ? `, en vez de los ${hoy} de ahora` : ''}.`
+        : '';
+    return [
+        hola,
+        '',
+        `Ha habido un cambio de normativa y ahora dan más dinero por ${obra}.${cifra}`,
+        '',
+        conVideo
+            ? `Te mando debajo un vídeo que lo explica. Si ${tercero ? 'os' : 'te'} interesa, solo hay que decírnoslo en este enlace (es un minuto):`
+            : `En este enlace ${tercero ? 'lo tenéis' : 'lo tienes'} explicado. Si ${tercero ? 'os' : 'te'} interesa, solo hay que decírnoslo ahí (es un minuto):`,
+        url,
+    ].join('\n');
+}
+
+/** El vídeo que va detrás del WhatsApp del formulario y dentro de la página (servido por la app). */
+export const VIDEO_FM_RUTA = '/videos/factor-multiplicador.mp4';
 
 /**
  * La línea del mensaje con el que se ENVÍA el Convenio FM al cliente: el importe

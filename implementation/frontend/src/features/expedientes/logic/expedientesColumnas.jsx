@@ -27,6 +27,7 @@ import { esRechazado, claseEstado } from './rechazoExpediente';
 import EstadoRechazado from '../components/EstadoRechazado';
 import EstadoEnLote from '../components/EstadoEnLote';
 import { estaEnLote, estadoVisible, conEnLote } from './enLote';
+import { categoriaViaFm, casaFiltroViaFm, etiquetaFiltroViaFm, CATEGORIAS_VIA_FM, CATEGORIA_VIA_FM, GRUPOS_VIA_FM } from './viaFmListado';
 
 const norm = s => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -952,6 +953,60 @@ export const COLUMNAS = [
         },
     },
     {
+        // ¿Es o puede ser de la vía del FACTOR MULTIPLICADOR? (regla 267). Antes de que
+        // el cliente acepte: lo calcula el cribado del servidor (logic/viaFmListado.js).
+        // Lleva cifras del bono y `via_fm`: solo ADMIN (regla 260), y la ruta es adminOnly.
+        key: 'via_fm',
+        label: 'Vía FM',
+        grupo: 'Economía',
+        ancho: 190,
+        roles: ['ADMIN'],
+        valor: (exp, ctx) => {
+            const cat = categoriaViaFm(exp, ctx.viaFm?.datos);
+            return cat ? CATEGORIA_VIA_FM[cat.c]?.etiqueta || cat.c : null;
+        },
+        render: (exp, ctx) => {
+            const cat = categoriaViaFm(exp, ctx.viaFm?.datos);
+            if (!cat) return <span className="text-white/25 text-[10px] italic">{ctx.viaFm?.calculando ? 'calculando…' : '—'}</span>;
+            const def = CATEGORIA_VIA_FM[cat.c] || { etiqueta: cat.c, tono: 'gris' };
+            const tono = {
+                brand: 'bg-brand/10 border-brand/30 text-brand',
+                verde: 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400',
+                cian: 'bg-cyan-500/10 border-cyan-500/30 text-cyan-400',
+                ambar: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
+                gris: 'bg-white/[0.03] border-white/10 text-white/35',
+            }[def.tono];
+            const detalle = cat.c === 'susceptible' && cat.gana != null ? `+${fmtEur(cat.gana)}`
+                : cat.c === 'formulario' ? String(cat.t || '').replace(/^Formulario:\s*/, '')
+                : null;
+            return (
+                <div className="flex flex-col items-start gap-0.5" title={cat.t || def.etiqueta}>
+                    <span className={`inline-flex items-center px-2 py-0.5 rounded border text-[9px] font-black uppercase tracking-wider ${tono}`}>{def.etiqueta}</span>
+                    {detalle && <span className="text-[10px] text-white/45 truncate max-w-[170px]">{detalle}</span>}
+                </div>
+            );
+        },
+        filtro: (ctx) => (
+            <Sel
+                value={ctx.filtros.via_fm || 'ALL'}
+                onChange={v => (v === 'RECALCULAR' ? ctx.viaFm?.recalcular?.() : ctx.setFiltro('via_fm', v))}
+                activo={(ctx.filtros.via_fm || 'ALL') !== 'ALL'}
+                title={ctx.viaFm?.calculado_at ? `Calculado ${new Date(ctx.viaFm.calculado_at).toLocaleString('es-ES')}` : 'Calculando quién es susceptible…'}
+            >
+                <Opt value="ALL">{ctx.viaFm?.calculando ? 'TODAS (CALCULANDO…)' : 'TODAS'}</Opt>
+                {Object.entries(GRUPOS_VIA_FM).map(([k, g]) => <Opt key={k} value={k}>{g.etiqueta.toUpperCase()}</Opt>)}
+                {CATEGORIAS_VIA_FM.map(x => <Opt key={x.c} value={x.c}>{x.etiqueta.toUpperCase()}</Opt>)}
+                <Opt value="RECALCULAR">↻ RECALCULAR</Opt>
+            </Sel>
+        ),
+        match: (exp, ctx) => ctx.rol !== 'ADMIN' || casaFiltroViaFm(exp, ctx.viaFm?.datos, ctx.filtros.via_fm),
+        filtroActivo: (ctx) => ctx.filtros.via_fm && ctx.filtros.via_fm !== 'ALL' && {
+            label: 'Vía FM',
+            value: etiquetaFiltroViaFm(ctx.filtros.via_fm) + (ctx.viaFm?.calculando && !ctx.viaFm?.datos ? ' (calculando…)' : ''),
+        },
+        limpiar: (ctx) => ctx.setFiltro('via_fm', 'ALL'),
+    },
+    {
         key: 'anio',
         label: 'Año Act.',
         grupo: 'Fechas',
@@ -1075,6 +1130,14 @@ export const PRESETS = [
         nombre: 'Cartera',
         descripcion: 'Quién trae la obra y a quién llamar',
         cols: ['expediente', 'cliente', 'telefono', 'instalador', 'municipio', 'estado'],
+    },
+    {
+        // `roles`: el preset solo se ofrece a quien puede ver sus columnas clave.
+        id: 'via_fm',
+        nombre: 'Vía FM',
+        descripcion: 'Qué expedientes son o pueden ser del factor multiplicador',
+        roles: ['ADMIN'],
+        cols: ['expediente', 'cliente', 'estado', 'ficha', 'via_fm', 'cae', 'instalador'],
     },
 ];
 

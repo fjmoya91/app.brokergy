@@ -17,7 +17,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const supabase = require('./supabaseClient');
 const docsAlcance = require('./docsAlcance');
-const { slotsFm, LABEL_CLIENTE_FM } = require('../utils/viaFm');
+const { slotsFm, slotFacturasLuzPrevioFm, LABEL_CLIENTE_FM } = require('../utils/viaFm');
 const driveService = require('./driveService');
 const emailService = require('./emailService');
 const whatsappService = require('./whatsappService');
@@ -721,6 +721,10 @@ function buildDocChecklist(datosCalculo = {}) {
     // instalador va como el RITE (`aportaInstalador`): no se le reclama al cliente.
     if (datosCalculo.alcance?.fm?.activa) {
         for (const s of slotsFm(datosCalculo.alcance.fm)) push(s);
+    } else if (datosCalculo.alcance?.fm_facturas_luz) {
+        // Aún en la vigente, pero el cliente dijo «sí» al FM (regla 267): solo las
+        // facturas de la luz, opcionales, en el mismo slot que pedirá la vía.
+        push(slotFacturasLuzPrevioFm());
     }
     push({ key: 'OTROS_DESPUES', fase: PHASE.DESPUES, required: false, optionalAlways: true, prescindible: true, multiple: true, named: true, accept: ACCEPT_CUALQUIERA,
            label: 'Otros (después de la obra)', help: 'PDF, fotos, vídeos u otros archivos que no encajen en las categorías anteriores. Al subirlos se te pedirá un nombre para guardarlos identificados.' });

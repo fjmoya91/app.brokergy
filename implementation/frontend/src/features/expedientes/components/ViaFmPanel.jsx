@@ -7,6 +7,8 @@ import { cifrasViaFm, FM_PRESENTACION } from '../logic/convenioFm';
 import { prudenteViaFm, motivosPrudenteTxt } from '../../calculator/logic/viaFm';
 import { getClientCaeRate } from '../utils/docGenerators';
 import { AvisoEsperaFmModal } from './AvisoEsperaFmModal';
+import { EnvioFormularioFmModal } from './EnvioFormularioFmModal';
+import { ETAPA_CHIP, CANAL_TXT } from '../logic/formularioFmUi';
 import { bonoDeclaradoDe, vulnerableFmDeBono, etiquetaBonoSocial } from '../logic/confirmacionCliente';
 
 const eur0 = (v) => (Number.isFinite(v) ? `${Math.round(v).toLocaleString('es-ES', { useGrouping: true })} €` : '—');
@@ -60,6 +62,8 @@ const ESTADO_CHIP = {
     aportado: { t: 'Aportado', c: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
     registrado: { t: 'Registrado', c: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
     sin_clausula: { t: 'Firmado SIN la cláusula FM', c: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
+    // CIFO firmado ANTES de pasar a FM: lleva la ficha de antes y hay que regenerarlo y volver a firmarlo.
+    sin_ficha_fm: { t: 'Firmado con la ficha de antes', c: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
     borrador: { t: 'Generado · sin firmar', c: 'bg-sky-500/10 text-sky-300 border-sky-500/30' },
     pendiente: { t: 'Pendiente', c: 'bg-amber-500/10 text-amber-300/80 border-amber-500/20' },
 };
@@ -68,6 +72,9 @@ const DONDE_SE_FIRMA = {
     instalador: 'lo firma el instalador en su enlace, junto al CIFO',
 };
 const QUIEN = { cliente: 'Cliente', instalador: 'Instalador', brokergy: 'Brokergy' };
+// Lo que contesta el cliente en /fm/:id (routes/public.js, `fm-interes`).
+const FACTURAS_TXT = { si: 'las tiene', buscar: 'las busca', no: 'no las tiene' };
+const MANTENIMIENTO_TXT = { no: 'no la contrata (se firma igual)', si: 'le interesa: pasarle las condiciones' };
 
 function Opciones({ label, hint, value, onChange, opciones, disabled }) {
     return (
@@ -149,6 +156,10 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
     const [error, setError] = useState(null);
     const [cambiando, setCambiando] = useState(false);
     const [guardado, setGuardado] = useState(null); // 'guardando' | 'ok' | 'error'
+    // El formulario «¿te interesa el FM?» del cliente (regla 267): preparar y copiar el enlace.
+    const [preparandoForm, setPreparandoForm] = useState(false);
+    const [copiado, setCopiado] = useState(false);
+    const [envioModo, setEnvioModo] = useState(null); // 'whatsapp' | 'apuntar'
     const timer = useRef(null);
     const ultimo = useRef(null);
     const onDatosRef = useRef(onDatos);
@@ -275,6 +286,30 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
         await guardar(nuevos);
     };
 
+    // Prepara (o re-sella con la cifra de ahora) el enlace del formulario. No envía nada:
+    // se copia y el WhatsApp sale con el «sí» de Fran.
+    const prepararFormulario = async (hastaEur, vigenteEur) => {
+        setPreparandoForm(true);
+        try {
+            const { data } = await axios.post(`/api/expedientes/${expedienteId}/via-fm/formulario`, { hasta_eur: hastaEur, vigente_eur: vigenteEur });
+            setVia((v) => (v ? { ...v, formulario: { ...(v.formulario || {}), url: data.url, oferta: data.oferta, respuesta: data.respuesta } } : v));
+            cargar(); // el seguimiento (etapa, qué toca) lo calcula el servidor
+        } catch (e) {
+            showAlert(e.response?.data?.error || e.message, 'No se ha preparado el formulario', 'error');
+        } finally {
+            setPreparandoForm(false);
+        }
+    };
+    const copiarEnlace = async (url) => {
+        try {
+            await navigator.clipboard.writeText(url);
+            setCopiado(true);
+            setTimeout(() => setCopiado(false), 2000);
+        } catch {
+            showAlert(url, 'Copia el enlace a mano', 'info');
+        }
+    };
+
     if (error) return <p className="text-sm text-amber-300">No se pudo leer la vía FM: {error}</p>;
     if (!via || !datos) return <p className="text-sm text-white/40">Cargando la vía del factor multiplicador…</p>;
     if (!via.admite) return <p className="text-sm text-white/40">La vía del factor multiplicador solo existe para RES060, RES080 y RES093.</p>;
@@ -298,6 +333,16 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
     const aprox = cifras?.estimada ? '≈ ' : '';
     const aviso = datos.aviso_espera;
     const respuesta = datos.espera_cliente || null;
+    // El formulario /fm/:id (regla 267): se ofrece «hasta» la cifra FM PRUDENTE (si la hay),
+    // y solo cuando el FM gana, la cifra es fiable y el número no ha salido de casa.
+    const form = via.formulario || null;
+    const formOferta = form?.oferta || null;
+    const formResp = form?.respuesta || null;
+    const seg = form?.seguimiento || null;
+    const enviosForm = Array.isArray(form?.envios) ? form.envios : [];
+    const pasoFm = form?.paso_fm || null;
+    const hastaForm = Math.round(pruFm?.eur ?? cifras?.fm?.eur ?? 0);
+    const puedeOfrecer = hayCifras && !(cifras.bloquea?.length) && !via.bloqueo && gana > 0 && hastaForm > Math.round(cifras.general.eur || 0);
     // Lo que declaró el CLIENTE al aceptar sobre el bono social (logic/confirmacionCliente.js).
     // El alta ya marca el vulnerable cuando no hay duda; aquí se ve al lado y, si no
     // casa (expediente anterior, o desmarcado), se aplica con un clic.
@@ -393,6 +438,105 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
                 {!via.activa && respuesta === 'acepta' && (
                     <p className="mt-3 text-[12px] text-emerald-300 font-bold">El cliente acepta esperar: pulsa «Pasar a la vía FM» y genera los documentos de abajo.</p>
                 )}
+
+                {/* El FORMULARIO del cliente (/fm/:id, regla 267): «hasta X €», qué pide de más
+                    y su respuesta. Se prepara aquí; el WhatsApp con el enlace, con el «sí» de Fran. */}
+                {(!via.activa || form) && (
+                    <div className="mt-4 pt-4 border-t border-white/10">
+                        <div className="flex items-start justify-between gap-4 max-md:flex-col">
+                            <div className="min-w-0 text-[12px] text-white/60 leading-snug">
+                                <p className="font-bold text-white/80">Formulario para el cliente</p>
+                                <p className="text-[11px] text-white/40 mt-0.5">
+                                    Le dice que hay normativa nueva, cuánto puede conseguir («hasta» la cifra FM prudente), qué le pide de más y le pregunta si le interesa.
+                                    {formOferta ? ` Oferta: hasta ${eur0(formOferta.hasta_eur)} (hoy ${eur0(formOferta.vigente_eur)}), preparada el ${fechaEs(formOferta.at)}.` : ''}
+                                </p>
+                            </div>
+                            <div className="shrink-0 flex flex-col items-end gap-2 max-md:items-start">
+                                {!via.activa && (
+                                    <button type="button" disabled={preparandoForm || !puedeOfrecer}
+                                        onClick={() => prepararFormulario(hastaForm, cifras.general.eur)}
+                                        className="px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest bg-white/10 text-white hover:bg-white/20 disabled:opacity-40">
+                                        {preparandoForm ? 'Preparando…' : form ? `Actualizar cifra (${eur0(hastaForm)})` : 'Preparar enlace'}
+                                    </button>
+                                )}
+                                {!via.activa && !puedeOfrecer && (
+                                    <p className="text-[10px] text-amber-300 max-w-xs text-right max-md:text-left">
+                                        {via.bloqueo ? 'El número ya ha salido de casa: no se ofrece.' : !hayCifras || cifras.bloquea.length ? 'Sin una cifra FM fiable no se ofrece.' : 'Con el FM no gana: no se ofrece.'}
+                                    </p>
+                                )}
+                                {form?.url && !formResp && (
+                                    <div className="flex gap-2 flex-wrap justify-end max-md:justify-start">
+                                        <button type="button" onClick={() => setEnvioModo('whatsapp')} disabled={!expediente}
+                                            className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-brand text-black hover:brightness-110 disabled:opacity-40">
+                                            {form.envios?.length ? 'Recordárselo' : 'Enviar por WhatsApp'}
+                                        </button>
+                                        <button type="button" onClick={() => setEnvioModo('apuntar')}
+                                            className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-white/10 text-white hover:bg-white/20">
+                                            Apuntar envío
+                                        </button>
+                                    </div>
+                                )}
+                                {form?.url && (
+                                    <div className="flex gap-2">
+                                        <button type="button" onClick={() => copiarEnlace(form.url)}
+                                            className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-white/10 text-white hover:bg-white/20">
+                                            {copiado ? 'Copiado' : 'Copiar enlace'}
+                                        </button>
+                                        <a href={form.url} target="_blank" rel="noreferrer"
+                                            className="px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest bg-white/10 text-white hover:bg-white/20">
+                                            Ver
+                                        </a>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                        {form && (
+                            <div className="mt-3 rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-[12px] leading-snug space-y-2">
+                                {/* En qué punto está y qué toca (utils/viaFm.js · estadoFormularioFm) */}
+                                {seg && (
+                                    <div className="flex items-start justify-between gap-3 max-md:flex-col">
+                                        <p className="text-white/80">
+                                            <span className={`inline-block mr-2 px-2 py-0.5 rounded-md border text-[9px] font-black uppercase tracking-widest ${ETAPA_CHIP[seg.etapa] || ETAPA_CHIP.preparado}`}>{seg.etiqueta}</span>
+                                            {seg.dias != null && <span className="text-white/35 text-[11px]">hace {seg.dias} {seg.dias === 1 ? 'día' : 'días'}</span>}
+                                        </p>
+                                        {seg.siguiente && <p className="text-[11px] text-white/45 text-right max-md:text-left">{seg.quien ? <b className="text-white/60">{seg.quien}: </b> : null}{seg.siguiente}</p>}
+                                    </div>
+                                )}
+                                {enviosForm.length > 0 ? (
+                                    <div className="text-[11px] text-white/45 space-y-0.5">
+                                        {enviosForm.slice(-4).map((e, i) => (
+                                            <p key={`${e.at}-${i}`}>Enviado el {fechaEs(e.at)} por {CANAL_TXT[e.canal] || e.canal}{e.a?.length ? ` a ${e.a.join(', ')}` : ''}{e.por ? ` · ${e.por}` : ''}</p>
+                                        ))}
+                                        {enviosForm.length > 4 && <p className="text-white/30">… y {enviosForm.length - 4} envíos más antes.</p>}
+                                    </div>
+                                ) : (
+                                    !formResp && <p className="text-[11px] text-amber-300/80">No consta ningún envío: si ya lo mandaste por fuera, pulsa «Apuntar envío».</p>
+                                )}
+                                {!formResp && (
+                                    <p className="text-white/50">
+                                        {form.visto_at ? `Lo abrió el ${fechaEs(form.visto_at)}, sin contestar todavía.` : 'Todavía no lo ha abierto.'}
+                                    </p>
+                                )}
+                                {pasoFm && (
+                                    pasoFm.ok
+                                        ? <p className="text-[11px] text-emerald-300">{pasoFm.ya_era_fm ? `Con su «sí» (${fechaEs(pasoFm.at)}) ya estaba en la vía FM.` : `Con su «sí» pasó solo a la vía FM el ${fechaEs(pasoFm.at)}: ${pasoFm.numero_antes} → ${pasoFm.numero}.`} Genera los documentos FM de abajo y revisa que estén todos.</p>
+                                        : <p className="text-[11px] text-amber-300">Con su «sí» NO se ha podido pasar a FM ({fechaEs(pasoFm.at)}): {pasoFm.error}. Pásalo a mano cuando se pueda.</p>
+                                )}
+                                {formResp?.interesa === false && (
+                                    <p className="text-white/70"><b className="text-white">No le interesa</b> ({fechaEs(formResp.at)}): sigue por la vía vigente.{formResp.comentario ? ` «${formResp.comentario}»` : ''}</p>
+                                )}
+                                {formResp?.interesa === true && (
+                                    <div className="space-y-1">
+                                        <p className="text-emerald-300 font-bold">Le interesa ({fechaEs(formResp.at)}).{!via.activa ? ' Pasa el expediente a la vía FM.' : ''}</p>
+                                        <p className="text-white/60">Facturas de la luz: <b className="text-white">{FACTURAS_TXT[formResp.facturas] || '—'}</b></p>
+                                        <p className="text-white/60">Mantenimiento: <b className="text-white">{MANTENIMIENTO_TXT[formResp.mantenimiento] || '—'}</b></p>
+                                        {formResp.comentario && <p className="text-white/60">Comenta: «{formResp.comentario}»</p>}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
             </div>
             <AvisoEsperaFmModal
                 isOpen={avisoAbierto}
@@ -400,6 +544,15 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
                 expediente={expediente}
                 cifras={cifras}
                 onEnviado={apuntarAviso}
+            />
+            <EnvioFormularioFmModal
+                isOpen={!!envioModo}
+                modo={envioModo || 'whatsapp'}
+                onClose={() => setEnvioModo(null)}
+                expediente={expediente}
+                expedienteId={expedienteId}
+                formulario={form}
+                onApuntado={(data) => { if (data?.via) setVia(data.via); else cargar(); }}
             />
 
             {/* 2 · Lo que decide qué se pide */}

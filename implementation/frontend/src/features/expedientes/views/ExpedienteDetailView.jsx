@@ -872,6 +872,8 @@ export function ExpedienteDetailView({ expedienteId, onBack, onNavigate, onOpenE
                     ceeInicial: cee.cee_inicial,
                     hibridacion: fmClima.hibridacion,
                     vulnerable: datosFmVia.vulnerable === true,
+                    // La potencia solo rebaja la prudente si la caldera se QUEDA (doc. 3.b).
+                    calderaQueda: datosFmVia.caldera_retirada === false,
                     // Lo mismo que `fmExpediente.js` (CIFO del servidor): el η del ACS
                     // existente, la potencia de la bomba y la temporada de su SCOP.
                     ...entradasFmExpediente({ inst, opInputs, calcInputs, zona: zonaFm, boilerEffValue, fmClima }),

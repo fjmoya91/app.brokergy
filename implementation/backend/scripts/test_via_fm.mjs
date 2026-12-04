@@ -329,6 +329,17 @@ console.log('\n— El Convenio FM cubre las DOS fichas (Fran, 08/11/2026) —');
     const p1 = html.split(/class="conv-page[ "]/)[1] || '';
     ok(p1.includes('Tercera. Ahorro anual de energía y ficha por la que se tramita') && p1.includes('conv-tabla-fm'), 'la Tercera FM y su tabla van en la hoja 1');
     const p2 = html.split(/class="conv-page[ "]/)[2] || '';
+    // 03/12/2026: el convenio RES060_FM recoge el ámbito (caldera), el punto 4 y el 8.
+    ok(p2.includes('su residencia habitual') && p2.includes('se retira o queda en preinstalación') && p2.includes('oferta de mantenimiento de al menos 2 años'),
+        'RES060_FM: la Octava declara residencia habitual, caldera retirada o en preinstalación y la oferta de mantenimiento');
+    const conVia = (v) => ({ ...exp('26RES060FM_9'), documentacion: { via_fm: v } });
+    ok(buildAnexoCesionHtml(conVia({ caldera_retirada: true }), R, { previo: false }).includes('que se ha retirado')
+        && buildAnexoCesionHtml(conVia({ caldera_retirada: true }), R, { previo: true }).includes('que se retirará')
+        && buildAnexoCesionHtml(conVia({ caldera_retirada: false, inquilino: true }), R, {}).includes('queda en preinstalación, sin hibridar')
+        && buildAnexoCesionHtml(conVia({ inquilino: true }), R, {}).includes('residencia habitual de su arrendatario'),
+        'y lo dice según via_fm: retirada (pasado/futuro), en preinstalación, vivienda del arrendatario');
+    ok(!buildAnexoCesionHtml(exp('26RES093FM_9'), R, {}).includes('oferta de mantenimiento') && !vig.includes('oferta de mantenimiento'),
+        'la hibridación FM y la vigente no llevan esa declaración');
     ok(p1.includes('Son estimaciones') && p2.includes('Cuarta. Tipo de contraprestación') && p2.includes('Novena. Notificaciones') && p2.includes('conv-sign'), 'con un cedente, la hoja 2 abre con la Cuarta y cierra con las Notificaciones y las firmas');
 
     console.log('\n— El aviso de ESPERAR al 15/01/2027 (panel «Vía FM») —');

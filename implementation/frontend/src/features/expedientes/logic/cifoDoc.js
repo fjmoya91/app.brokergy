@@ -700,8 +700,9 @@ function derivaFm({ exp, fmRes, tieneAcs, temporadaCal, zoneStr, climaScopCal, e
     if (r.dcalFuente === 'cee_inicial') {
         avisos.push('La D_cal y la superficie son las del CEE INICIAL: la ficha FM pide las del CEE posterior (registrado). Si el final ya está, cárgalo.');
     }
-    if (r.potencia?.noCubre) {
-        avisos.push(`La bomba (${nEsMax(r.potencia.bombaKw, 1)} kW) no llega a la carga de diseño que sale de la D_cal (${nEsMax(r.potencia.disenoKw, 1)} kW con ${r.potencia.horas} h): la ficha pide que cubra TODA la calefacción. Si la caldera se queda, el certificado tiene que justificar la cobertura íntegra a la temperatura de proyecto (doc. 3.b); si no se puede, es una hibridación (${r.potencia.ficha}).`);
+    // Solo con la caldera en preinstalación: retirada, la ficha no pide el doc. 3.b.
+    if (r.potencia?.noCubre && r.potencia.calderaQueda) {
+        avisos.push(`La bomba (${nEsMax(r.potencia.bombaKw, 1)} kW) no llega a la carga de diseño que sale de la D_cal (${nEsMax(r.potencia.disenoKw, 1)} kW con ${r.potencia.horas} h) y la caldera se QUEDA en preinstalación: el instalador tiene que justificar la cobertura íntegra a la temperatura de proyecto (doc. 3.b); si no se puede, es una hibridación (${r.potencia.ficha}).`);
     }
     const temp = String(temporadaCal || '').toLowerCase();
     if (!climaAjustado && temp.startsWith('medio') && String(zoneStr).toUpperCase() !== 'E1') {

@@ -119,6 +119,7 @@ pantalla cambiada sin haberla cambiado. La elección se guarda en ESE navegador
 | **Seguimiento CEE** | En qué fase está cada certificado y desde cuándo |
 | **Económica** | Ahorro, bono y margen POR SEPARADO (ordenables), con su lote |
 | **Cartera** | Quién trae la obra y a quién llamar: cliente · teléfono · instalador · municipio |
+| **Vía FM** (solo ADMIN, 03/12/2026) | Qué obras pueden pasar al factor multiplicador: cliente · estado · ficha · Vía FM · CAE · instalador (ver `el-formulario-fm-te-interesa.md`) |
 
 ### El LOGO de la empresa, y una sola pieza para pintarlo
 

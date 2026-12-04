@@ -11,7 +11,7 @@ import { buildFontFaces, FUENTE_INTER } from '../logic/fuentesDoc.js';
 import { cedentesDe, repartoPago, cuotaTxt } from '../logic/cedentes.js';
 import { representacionDe } from '../logic/representacion.js';
 import { casillaFirmaConvenioPx, CONVENIO_FIRMAS } from '../logic/signBoxes.js';
-import { fichaOficialDeExpediente, textoConsentimientoFm, textoConsentimientoFmVarios, informadoFgEnConvenio, textoInformadoFg } from '../logic/viaFm.js';
+import { fichaOficialDeExpediente, textoConsentimientoFm, textoConsentimientoFmVarios, informadoFgEnConvenio, textoInformadoFg, textoDeclaracionFmRes060 } from '../logic/viaFm.js';
 import { cifrasConvenioFm, CAUSAS_SUBSIDIARIA_FM } from '../logic/convenioFm.js';
 import { usaDireccionCliente, direccionDelCliente } from '../logic/direccionInstalacion.js';
 
@@ -976,6 +976,11 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
     // Punto 13 de la RES060_FM (zona D o E): la cláusula del «informado» va en la
     // hoja de FIRMAS, encima de las casillas (logic/viaFm.js · informadoFgEnConvenio).
     const informadoFg = fmConvenio ? informadoFgEnConvenio(expediente) : null;
+    // RES060_FM: el ámbito (caldera retirada o en preinstalación), la residencia
+    // habitual (punto 4) y la oferta de mantenimiento (punto 8), al final de la Octava.
+    const declaracionFm = fmConvenio
+        ? textoDeclaracionFmRes060({ numero: expediente.numero_expediente, via: expediente.documentacion?.via_fm, previo })
+        : null;
     // FM con VARIOS cedentes: la tabla no cabe ni en tres; va en CUATRO y las firmas
     // pasan a la cuarta (signBoxes.paginaFirmasConvenio). Lo mide check_anexo_cesion_2pag.mjs.
     // Con la cláusula del punto 13 también: con varios en tres hojas, la de firmas
@@ -1216,7 +1221,7 @@ export const buildAnexoCesionHtml = (expediente, results, opts = {}) => {
               <p>${fmConvenio ? 'El Cedente informará al Cesionario de todas las ayudas públicas que obtenga para la actuación, también de las concedidas después de firmar este convenio.' : 'En todo caso, el Cedente se compromete a informar al Cesionario de todas las ayudas públicas que finalmente obtenga para, o con motivo de, la ejecución de la actuación, incluso si estas ayudas se conceden con posterioridad a la firma de este convenio.'}</p>
             </div>
             <div class="conv-cl">
-              <p><strong>Octava. Declaración responsable</strong><br>${fmConvenio ? `El Cedente no suscribirá otros convenios por los ahorros de energía ${previo ? 'previstos o generados por' : 'generados por'} esta actuación y declara que no están comprometidos con ninguna otra entidad o acuerdo previo.` : clDeclaracion}</p>
+              <p><strong>Octava. Declaración responsable</strong><br>${fmConvenio ? `El Cedente no suscribirá otros convenios por los ahorros de energía ${previo ? 'previstos o generados por' : 'generados por'} esta actuación y declara que no están comprometidos con ninguna otra entidad o acuerdo previo.${declaracionFm ? ` ${declaracionFm}` : ''}` : clDeclaracion}</p>
             </div>`;
     const clInformadoFg = !informadoFg ? '' : `
             <div class="conv-cl"${tresHojas ? ' style="margin-top:auto"' : ''}>

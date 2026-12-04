@@ -54,6 +54,7 @@ import { RecibidoCobroView } from './features/cobro/views/RecibidoCobroView';
 import { ConsejoFacturaView } from './features/public/views/ConsejoFacturaView';
 import { FacturaObraView } from './features/public/views/FacturaObraView';
 import { FacturaAhorroView } from './features/cobro/views/FacturaAhorroView';
+import { InteresFmView } from './features/fm/views/InteresFmView';
 import { EnlaceCortoView } from './features/public/views/EnlaceCortoView';
 import { RespuestasCobroView } from './features/cobro/views/RespuestasCobroView';
 import AsistenteFlotante from './features/asistente/AsistenteFlotante';
@@ -236,6 +237,12 @@ function App() {
     // /cobro/:id/recibido — el recordatorio «¿te ha llegado el ingreso?» (RecibidoCobroView).
     const recibido = path.split('/cobro/')[1]?.split('/')[1] === 'recibido';
     return { id, recibido, token: new URLSearchParams(window.location.search).get('token') || '' };
+  });
+
+  // Factor multiplicador: ¿le interesa al cliente la vía nueva? /fm/:expedienteId?token= (regla 267).
+  const [fmInteresData] = useState(() => {
+    const m = window.location.pathname.match(/^\/fm\/([^/]+)\/?$/);
+    return m ? { id: m[1], token: new URLSearchParams(window.location.search).get('token') || '' } : null;
   });
 
   // Autofactura de un cliente EMPRESA: /factura-ahorro/:expedienteId?token= (mismo token que /cobro).
@@ -1284,8 +1291,8 @@ function App() {
 
   // Rutas públicas con su propio layout full-bleed → sin red decorativa y
   // sin padding del contenedor padre (el componente cubre 100% del viewport).
-  const isPublicRoute = !!(landingRoute || reformaDocsData || ceeDocsData || firmaOportunidadId || ofertaCeeToken || informeToken || certAckData || enlaceCorto || cobroData || facturaAhorroData || consejoFacturaData || facturaObraData || cifoUploadId || riteUploadId || instaladorId || presentarCeeData || presentarEncargoData || presentarPendientesToken || ceeUploadData || ceeDirectoUploadData || ceeAckData || firmarAnexosId || firmarRegistroCeeId || firmaMovilToken || croquisMovilToken || encargoData || firmarLoteId || soPublicoToken || portalRoute);
-  const isLoggedDashboard = user && !firmaOportunidadId && !ofertaCeeToken && !informeToken && !ceeDocsData && !resetToken && !certAckData && !enlaceCorto && !cobroData && !facturaAhorroData && !consejoFacturaData && !facturaObraData && !cifoUploadId && !riteUploadId && !instaladorId && !presentarCeeData && !presentarEncargoData && !presentarPendientesToken && !ceeUploadData && !ceeDirectoUploadData && !ceeAckData && !firmarAnexosId && !firmarRegistroCeeId && !firmaMovilToken && !croquisMovilToken && !encargoData && !soPublicoToken && !reformaDocsData && !landingRoute && !portalRoute && !envolventeId;
+  const isPublicRoute = !!(landingRoute || reformaDocsData || ceeDocsData || firmaOportunidadId || ofertaCeeToken || informeToken || certAckData || enlaceCorto || cobroData || facturaAhorroData || fmInteresData || consejoFacturaData || facturaObraData || cifoUploadId || riteUploadId || instaladorId || presentarCeeData || presentarEncargoData || presentarPendientesToken || ceeUploadData || ceeDirectoUploadData || ceeAckData || firmarAnexosId || firmarRegistroCeeId || firmaMovilToken || croquisMovilToken || encargoData || firmarLoteId || soPublicoToken || portalRoute);
+  const isLoggedDashboard = user && !firmaOportunidadId && !ofertaCeeToken && !informeToken && !ceeDocsData && !resetToken && !certAckData && !enlaceCorto && !cobroData && !facturaAhorroData && !fmInteresData && !consejoFacturaData && !facturaObraData && !cifoUploadId && !riteUploadId && !instaladorId && !presentarCeeData && !presentarEncargoData && !presentarPendientesToken && !ceeUploadData && !ceeDirectoUploadData && !ceeAckData && !firmarAnexosId && !firmarRegistroCeeId && !firmaMovilToken && !croquisMovilToken && !encargoData && !soPublicoToken && !reformaDocsData && !landingRoute && !portalRoute && !envolventeId;
   const wrapperPadding = (isLoggedDashboard || isPublicRoute || (user && envolventeId)) ? 'p-0' : 'px-4 py-8';
   const wrapperHeight = isLoggedDashboard ? 'h-screen overflow-hidden' : '';
 
@@ -1433,6 +1440,8 @@ function App() {
           <SubirInstaladorView expedienteId={instaladorId} />
         ) : enlaceCorto ? (
           <EnlaceCortoView codigo={enlaceCorto} />
+        ) : fmInteresData ? (
+          <InteresFmView expedienteId={fmInteresData.id} token={fmInteresData.token} />
         ) : facturaAhorroData ? (
           <FacturaAhorroView expedienteId={facturaAhorroData.id} token={facturaAhorroData.token} />
         ) : consejoFacturaData ? (

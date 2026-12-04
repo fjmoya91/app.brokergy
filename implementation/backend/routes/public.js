@@ -3362,6 +3362,215 @@ router.post('/cobro/:expedienteId/recibido', async (req, res) => {
     }
 });
 
+// ─── ¿Te interesa el FACTOR MULTIPLICADOR? — /fm/:expedienteId?token= ──────────
+// (regla 267) El formulario que se le manda a un cliente cuyo expediente va por la
+// vía vigente y GANA con la FM: la cifra («hasta X €»), lo que pide en sencillo y
+// «¿te interesa?». Con el «sí», el enlace de subida de las facturas de la luz y la
+// respuesta (mantenimiento, facturas) en `documentacion.via_fm_formulario.respuesta`.
+// Con el «SÍ», el expediente PASA A LA VÍA FM solo (Fran, 03/12/2026), por
+// `viaFmExpediente.pasarAFmPorFormulario`: mismo correlativo con «FM», carpeta
+// renombrada e historial; si no se puede (lote, presentado…) queda apuntado en
+// `via_fm_formulario.paso_fm` para el equipo. Un «no» posterior NO lo devuelve.
+// Token propio (`via_fm_formulario.token`), comparado en tiempo constante; nunca
+// devuelve el margen, el via_fm ni enlaces de Drive.
+async function cargarFmInteres(req, res) {
+    const { data: exp, error } = await supabase.from('expedientes')
+        .select([
+            'id', 'numero_expediente', 'estado', 'lote_id', 'oportunidad_id', 'cliente_id',
+            'formulario:documentacion->via_fm_formulario', 'via_fm:documentacion->via_fm',
+            'cesion_sent_at:documentacion->>anexo_cesion_sent_at',
+            'lf_e:cee->cee_final->>emisionesLetra', 'lf_c:cee->cee_final->>epnrLetra',
+            'li_e:cee->cee_inicial->>emisionesLetra', 'li_c:cee->cee_inicial->>epnrLetra',
+            'li_zona:cee->cee_inicial->>zonaClimatica',
+        ].join(', '))
+        .eq('id', req.params.expedienteId).maybeSingle();
+    if (error) { res.status(503).json({ error: 'Ahora mismo no podemos cargar tu expediente. Prueba en unos minutos.' }); return null; }
+    if (!exp) { res.status(404).json({ error: 'Expediente no encontrado' }); return null; }
+    // MODO PRUEBA (utils/fmPrueba.js): datos reales, nada se escribe. Se le quita la
+    // respuesta y el seguimiento reales: la prueba empieza siempre de cero.
+    const prueba = require('../utils/fmPrueba')
+        .leerPrueba(exp.id, req.query.prueba || req.body?.prueba, req.query.token || req.body?.token);
+    if (prueba) {
+        return { ...exp, prueba: true, formulario: { oferta: { ...prueba, at: null }, respuesta: null } };
+    }
+    const guardado = exp.formulario?.token;
+    if (!guardado || !cobroService.tokenValido(guardado, req.query.token || req.body?.token)) {
+        res.status(403).json({ error: 'Enlace no válido o caducado' });
+        return null;
+    }
+    return exp;
+}
+
+async function vistaFmInteres(exp) {
+    const viaFm = require('../utils/viaFm');
+    const { esNumeroFm } = require('../utils/fichas');
+    const { nombrePila } = require('../services/recordatorios');
+    const yaFm = esNumeroFm(exp.numero_expediente);
+    const [{ data: op }, { data: cli }] = await Promise.all([
+        supabase.from('oportunidades')
+            .select('id, zona:datos_calculo->>zona, inputs:datos_calculo->inputs')
+            .eq('id', exp.oportunidad_id).maybeSingle(),
+        exp.cliente_id
+            ? supabase.from('clientes')
+                .select('nombre_razon_social, es_empresa, representante_nombre')
+                .eq('id_cliente', exp.cliente_id).maybeSingle()
+            : Promise.resolve({ data: null }),
+    ]);
+    const inputs = op?.inputs || {};
+    // El contexto se calcula COMO SI ya fuera FM: lo que pide la ficha depende del
+    // número (RES060FM, RES093FM…), y el cliente aún está en la vigente.
+    const numeroFm = yaFm ? exp.numero_expediente
+        : String(exp.numero_expediente || '').replace(/(RES060|RES093|RES080)_/, '$1FM_');
+    const ctx = viaFm.contextoFm({
+        numero: numeroFm, datos: exp.via_fm || {}, inputs,
+        zona: op?.zona || inputs.zona || exp.li_zona || null,
+        letrasFinal: [exp.lf_e, exp.lf_c], letrasInicial: [exp.li_e, exp.li_c],
+    });
+    const f = exp.formulario || {};
+    const hasta = Number(f.oferta?.hasta_eur) || 0;
+    const vigente = Number(f.oferta?.vigente_eur) || 0;
+    const nombre = cli?.es_empresa ? nombrePila(cli?.representante_nombre) : nombrePila(cli?.nombre_razon_social);
+    let subida = null;
+    // En prueba no se da el enlace REAL de subida: lo que se subiera iría al expediente.
+    if (exp.prueba) subida = f.respuesta?.interesa === true ? '#prueba' : null;
+    else if (f.respuesta?.interesa === true && op?.id) {
+        const base = await reformaUploadService.uploadLinkSiExiste(op.id);
+        subida = base ? `${base}&need=FM_VIVIENDA_HABITUAL` : null;
+    }
+    const FRONTEND = process.env.FRONTEND_URL || 'https://app.brokergy.es';
+    // El botón de firmar, solo cuando el Convenio de la vía (con la cláusula del IRPF)
+    // ya se le ha MANDADO a firmar: recién pasado a FM, el enlace aún tendría el de
+    // antes. Hasta entonces: «te avisamos cuando estén listos».
+    const activada = exp.via_fm?.activada_at || null;
+    const convenioListo = yaFm && !!exp.cesion_sent_at && (!activada || String(exp.cesion_sent_at) >= String(activada));
+    // Con FM_ANEXOS_AUTO_ENABLED el «sí» prepara SOLO el Anexo A y el Convenio
+    // (services/fmAnexosAuto.js) en unos segundos: mientras, la página dice
+    // «preparando» y vuelve a preguntar. Diez minutos sin nada = algo falló: deja de
+    // esperar (el equipo tiene el aviso) y sale el «te avisamos» de siempre.
+    const sinAnexosAun = !f.anexos_auto?.at && f.respuesta?.at && Date.now() - Date.parse(f.respuesta.at) < 10 * 60 * 1000;
+    const anexosPreparando = exp.prueba
+        ? f.respuesta?.interesa === true
+        : require('../services/fmAnexosAuto').activo() && yaFm && f.respuesta?.interesa === true && !convenioListo && !!sinAnexosAun;
+    return {
+        numero: exp.numero_expediente,
+        nombre,
+        hasta_eur: hasta,
+        mejora_eur: hasta && vigente ? Math.max(0, Math.round(hasta - vigente)) : null,
+        requisitos: viaFm.requisitosClienteFm(ctx),
+        // El vídeo para clientes (brokergy-marketing, 2026-12), servido por la propia app
+        // (relativo: la página /fm la sirve el mismo frontend); es el que sale detrás del
+        // WhatsApp. FM_VIDEO_URL lo cambia (vacío = sin vídeo).
+        video_url: (process.env.FM_VIDEO_URL ?? '/videos/factor-multiplicador.mp4').trim() || null,
+        // La IP se guarda como prueba, pero no se le devuelve.
+        respuesta: f.respuesta ? { ...f.respuesta, ip: undefined } : null,
+        subida_url: subida,
+        firma_url: convenioListo && !exp.prueba ? `${FRONTEND}/firmar-anexos/${exp.id}` : null,
+        // En prueba, la página simula el «preparando» y luego enseña el botón sin enlace.
+        anexos_preparando: !!anexosPreparando,
+        ya_fm: yaFm,
+        ...(exp.prueba ? { prueba: true } : {}),
+    };
+}
+
+router.get('/fm-interes/:expedienteId', async (req, res) => {
+    try {
+        const exp = await cargarFmInteres(req, res);
+        if (!exp) return;
+        const vista = await vistaFmInteres(exp);
+        // La primera vez que lo abre se sella (para el panel: «lo ha visto»). Merge
+        // superficial sobre la clave: no pisa la respuesta ni la oferta.
+        if (!exp.prueba && !exp.formulario?.visto_at) {
+            const { error } = await supabase.rpc('merge_expediente_doc_json', {
+                p_expediente_id: exp.id, p_field: 'via_fm_formulario',
+                p_value: { visto_at: new Date().toISOString() },
+            });
+            if (error) console.warn('[fm-interes visto_at]', error.message);
+        }
+        res.json(vista);
+    } catch (e) {
+        console.error('[fm-interes GET]', e.message);
+        res.status(500).json({ error: 'Error del servidor' });
+    }
+});
+
+// Body: { token, interesa: bool, facturas: 'si'|'no'|'buscar', mantenimiento: 'no'|'si', comentario }
+router.post('/fm-interes/:expedienteId', async (req, res) => {
+    try {
+        const exp = await cargarFmInteres(req, res);
+        if (!exp) return;
+        const b = req.body || {};
+        if (typeof b.interesa !== 'boolean') return res.status(400).json({ error: 'Dinos si te interesa o no.' });
+        const respuesta = {
+            interesa: b.interesa,
+            facturas: b.interesa && ['si', 'no', 'buscar'].includes(b.facturas) ? b.facturas : null,
+            mantenimiento: b.interesa && ['no', 'si'].includes(b.mantenimiento) ? b.mantenimiento : (b.interesa ? 'no' : null),
+            comentario: String(b.comentario || '').trim().slice(0, 500) || null,
+            at: new Date().toISOString(),
+            ip: ipDe(req),
+        };
+        // MODO PRUEBA: no se guarda la respuesta, ni el historial, ni el enlace de
+        // subida, ni se pasa a FM. Se enseña lo que vería el cliente con el «sí».
+        if (exp.prueba) {
+            const numeroFm = b.interesa && !require('../utils/fichas').esNumeroFm(exp.numero_expediente)
+                ? String(exp.numero_expediente).replace(/(RES060|RES093|RES080)_/, '$1FM_') : exp.numero_expediente;
+            console.log(`[fm-interes PRUEBA] ${exp.numero_expediente}: respuesta ${b.interesa ? 'SÍ' : 'NO'} (no se guarda nada)`);
+            return res.json(await vistaFmInteres({ ...exp, numero_expediente: numeroFm, formulario: { ...exp.formulario, respuesta } }));
+        }
+        const { error } = await supabase.rpc('merge_expediente_doc_json', {
+            p_expediente_id: exp.id, p_field: 'via_fm_formulario', p_value: { respuesta },
+        });
+        if (error) {
+            console.error('[fm-interes POST merge]', error.message);
+            return res.status(503).json({ error: 'No hemos podido guardar tu respuesta. Prueba en unos minutos.' });
+        }
+        const viaFmExpediente = require('../services/viaFmExpediente');
+        await viaFmExpediente.historialRespuestaFormularioFm(exp.id, respuesta);
+        // Con el «sí» se garantiza el enlace de subida (crea el token si falta):
+        // las facturas de la luz salen en su checklist (alcance.fm_facturas_luz).
+        if (b.interesa && exp.oportunidad_id) {
+            await reformaUploadService.ensureUploadLink(exp.oportunidad_id);
+        }
+        // …y el expediente pasa a la vía FM (si ya lo es, no se toca). Sin lanzar: si
+        // no se puede, el motivo queda en `paso_fm` y el cliente ve lo mismo.
+        let numero = exp.numero_expediente;
+        let viaFmDatos = exp.via_fm;
+        let paso = null;
+        if (b.interesa && !require('../utils/fichas').esNumeroFm(numero)) {
+            paso = await viaFmExpediente.pasarAFmPorFormulario(exp.id);
+            if (paso.ok && paso.numero) {
+                numero = paso.numero;
+                viaFmDatos = { ...(exp.via_fm || {}), activada_at: paso.at };
+            }
+        }
+        const vista = await vistaFmInteres({ ...exp, numero_expediente: numero, via_fm: viaFmDatos, formulario: { ...(exp.formulario || {}), respuesta } });
+        res.json(vista);
+        // Aviso al equipo por WhatsApp (WHATSAPP_ADMIN_CHAT), en segundo plano. En
+        // MODO PRUEBA no se llega aquí: la prueba no avisa a nadie.
+        const aviso = {
+            numero: exp.numero_expediente === numero ? numero : `${exp.numero_expediente} → ${numero}`,
+            cliente: vista?.nombre || null,
+            respuesta, paso, hastaEur: exp.formulario?.oferta?.hasta_eur,
+        };
+        // Con el «sí» y el expediente ya en FM, los anexos salen SOLOS (regla 267,
+        // FM_ANEXOS_AUTO_ENABLED): Anexo A + Convenio a Drive y a firma, y el WhatsApp
+        // con los dos PDF y los enlaces. El aviso al equipo espera y cuenta qué pasó.
+        const fmAnexosAuto = require('../services/fmAnexosAuto');
+        if (vista?.anexos_preparando) {
+            fmAnexosAuto.alAceptar(exp.id)
+                .then((anexos) => viaFmExpediente.avisarRespuestaFormularioFm({ ...aviso, anexos }))
+                .catch((e) => {
+                    console.warn('[fm-interes anexos]', e.message);
+                    viaFmExpediente.avisarRespuestaFormularioFm({ ...aviso, anexos: { ok: false, motivo: e.message } });
+                });
+        } else {
+            viaFmExpediente.avisarRespuestaFormularioFm(aviso);
+        }
+    } catch (e) {
+        console.error('[fm-interes POST]', e.message);
+        res.status(e.status || 500).json({ error: e.status ? e.message : 'Error del servidor' });
+    }
+});
+
 router.post('/cobro/:expedienteId', upload.single('justificante'), async (req, res) => {
     try {
         const exp = await cobroService.cargarExpediente(req.params.expedienteId);

@@ -184,6 +184,12 @@ function alcanceFromExpediente(exp, opp) {
         // Vía del FACTOR MULTIPLICADOR (26RES060FM_N / 26RES093FM_N): los documentos
         // de la ficha FM que se SUBEN al gestor (utils/viaFm.js). Null fuera de la vía.
         fm: esNumeroFm(e.numero_expediente) ? contextoFmDe(e, opp) : null,
+        // Aún en la VIGENTE, pero el cliente contestó «sí, me interesa» en el
+        // formulario /fm/:id (regla 267): se le abre SOLO el apartado de las facturas
+        // de la luz del invierno anterior, opcional, para que las suba ya.
+        fm_facturas_luz: (!esNumeroFm(e.numero_expediente)
+            && (e.fm_interesa === true || e.fm_interesa === 'true'
+                || doc.via_fm_formulario?.respuesta?.interesa === true)) ? true : null,
     };
 }
 
@@ -236,6 +242,8 @@ async function resolver(opp) {
                 'li_e:cee->cee_inicial->>emisionesLetra',
                 'li_c:cee->cee_inicial->>epnrLetra',
                 'li_zona:cee->cee_inicial->>zonaClimatica',
+                // Formulario del FM (regla 267): el «sí» abre las facturas de la luz.
+                'fm_interesa:documentacion->via_fm_formulario->respuesta->>interesa',
             ].join(', '))
             .eq('oportunidad_id', opp.id)
             .maybeSingle();

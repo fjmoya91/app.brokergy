@@ -347,6 +347,14 @@ if (require.main === module) {
     } catch (err) {
       console.warn('[bienvenida] no se pudo iniciar:', err.message);
     }
+    // Los ANEXOS de la vía FM salen solos con el «sí» del formulario (regla 267); la
+    // vuelta de cada 5 minutos manda los WhatsApp que esperaban a las 7:00. Nace
+    // APAGADO (FM_ANEXOS_AUTO_ENABLED): local escribe en producción y le escribiría al cliente.
+    try {
+      require('./services/fmAnexosAuto').start();
+    } catch (err) {
+      console.warn('[fm-anexos] no se pudo iniciar:', err.message);
+    }
   });
 }
 

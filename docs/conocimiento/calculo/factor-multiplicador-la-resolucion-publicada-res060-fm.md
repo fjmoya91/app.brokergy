@@ -436,6 +436,19 @@ prudente»), y el CIFO FM avisa sin bloquear.
 **REGLA — al cliente se le promete la PRUDENTE; la cifra FM es la que se pide.** La de arriba sale si la
 bomba cubre (o se justifica) y el ACS entra en la obra.
 
+**REGLA — la bomba que no llega solo rebaja la prudente si la caldera SE QUEDA (03/12/2026, Fran).**
+Releída la ficha RES060_FM V1.0: el apartado 1 pide la bomba que cubra calefacción y ACS, pero el único
+documento que lo hace justificar es el **3.b, «solo si no se retira la caldera»**. Con la caldera
+retirada no hay nada que justificar, así que se ofrece la FM entera (Fran: «si se quita la caldera se
+opta claramente a FM si cumple el resto»). `calculateRes060FM` recibe `calderaQueda`
+(`documentacion.via_fm.caldera_retirada === false`, la pregunta «¿Se desmonta la caldera?» del panel
+«Vía FM»); sin ese `true` la potencia no entra en `prudente.motivos` y el aviso pasa a **info** con la
+cifra que quedaría si la caldera se quedase (`potencia.caeSiQueda`). En la oportunidad no se sabe aún:
+cuenta como retirada. El ACS supuesto sigue rebajando igual. El CIFO FM solo avisa del 3.b con la
+caldera en preinstalación. Ejemplo: 26RES060_222 (José Grande), solo rebajado por la potencia → FM
+entera. ⚠️ Los `via_fm` guardados en las oportunidades (v4) llevan la prudente vieja hasta que se
+recalculen (`backfill_via_fm.mjs`, en seco primero).
+
 OP358 (12 kW CARRIER AQUASNAP, D3, 389 m², sin CEE): carga 41,4 kW (55.294 kWh ÷ 1.336 h), cubre el
 29 %, C_b 0,548 (RES093_FM) → prudente **63,0 MWh / 6.303 €** (el ACS supuesto aporta 7,98 MWh a la
 cifra FM) frente a

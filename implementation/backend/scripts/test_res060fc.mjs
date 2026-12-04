@@ -221,7 +221,7 @@ console.log('\n── La cifra PRUDENTE: sin el ACS supuesto y con el C_b si la 
     const OP358 = {
         provinciaCode: '13', anio: 1975, tipo: 'unifamiliar', zona: 'D3', superficie: 389,
         boilerEff: 0.79, boilerId: 'oil_post98', scopHeating: 4.43, scopAcs: 3.0, changeAcs: false,
-        qCalefaccion: 142.14 * 389, potenciaBomba: 12, temporadaScop: 'calido', contexto: { hoy: '2026-11-11' },
+        qCalefaccion: 142.14 * 389, potenciaBomba: 12, temporadaScop: 'calido', calderaQueda: true, contexto: { hoy: '2026-11-11' },
     };
     const r = calculateRes060FM(OP358);
     const ahc = 142.14 * 389 * (1 / 0.79 - 1 / 4.43);
@@ -235,6 +235,18 @@ console.log('\n── La cifra PRUDENTE: sin el ACS supuesto y con el C_b si la 
     ok(cerca(r.prudente.acsKwh, aha * 2, 1), `el ACS supuesto aporta ${Math.round(r.prudente.acsKwh)} kWh a la cifra FM`);
     ok(tiene(r, 'aviso', 'no llega a la carga de diseño') && tiene(r, 'aviso', '3.b'), 'aviso de potencia, con el doc. 3.b');
     ok(r.elegible, 'el aviso de potencia no bloquea');
+
+    // 03/12/2026 (Fran, ficha RES060_FM V1.0): el doc. 3.b solo se pide «si no se retira la
+    // caldera». Retirada (o sin decir aún), la potencia NO rebaja la prudente.
+    for (const [etq, extra] of [['retirada', { calderaQueda: false }], ['sin decir', { calderaQueda: undefined }]]) {
+        const ret = calculateRes060FM({ ...OP358, ...extra });
+        ok(ret.potencia.noCubre && !ret.potencia.calderaQueda && ret.prudente.motivos.join() === 'acs' && cerca(ret.prudente.cae, ahc * 2, 2),
+            `caldera ${etq}: la prudente solo quita el ACS (${Math.round(ret.prudente.cae)} kWh)`);
+        ok(!tiene(ret, 'aviso', 'carga de diseño') && tiene(ret, 'info', 'RETIRADA') && cerca(ret.potencia.caeSiQueda, ahc * 0.548 * 2, 2),
+            `caldera ${etq}: la potencia es info, con la cifra si se quedase`);
+    }
+    const retAcs = calculateRes060FM({ ...OP358, calderaQueda: false, changeAcs: true });
+    ok(retAcs.prudente === null && cerca(retAcs.cae, 2 * (ahc + aha), 2), 'caldera retirada y ACS en la bomba: sin prudente, FM entera');
 
     const medio = calculateRes060FM({ ...OP358, temporadaScop: 'medio' });
     ok(medio.potencia.horas === 2066 && medio.potencia.cobertura === 0.45 && medio.potencia.noCubre, 'con un SCOP de clima medio, 2.066 h: cubre el 45 %');

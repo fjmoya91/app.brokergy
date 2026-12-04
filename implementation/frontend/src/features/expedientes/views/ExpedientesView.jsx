@@ -11,6 +11,7 @@ import { parseCeeXml } from '../../calculator/logic/xmlCeeParser';
 import { acsComputaAhorro } from '../logic/aerotermiaUnits';
 import { ClienteFormModal } from '../../clientes/components/ClienteFormModal';
 import { IncidenciasModal } from '../components/IncidenciasModal';
+import { FormulariosFmModal } from '../components/FormulariosFmModal';
 import RechazoExpedienteModal from '../components/RechazoExpedienteModal';
 import EstadoRechazado from '../components/EstadoRechazado';
 import { ESTADO_RECHAZADO, ESTADOS_TERMINALES, esRechazado, claseEstado } from '../logic/rechazoExpediente';
@@ -37,6 +38,7 @@ import {
 import { ColumnasPicker } from '../components/ColumnasPicker';
 import { TablaExpedientesHead } from '../components/TablaExpedientesHead';
 import { useVistaGuardada, useGuardarVista, useScrollLista } from '../../../utils/memoriaVista';
+import { CATEGORIAS_VIA_FM, GRUPOS_VIA_FM } from '../logic/viaFmListado';
 
 // ─── Dropzone de XML (migración de expedientes desde CE3X) ────────────────────
 function XmlDrop({ label, slot, error, onFile }) {
@@ -828,6 +830,9 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
 
     const [showModal, setShowModal] = useState(false);
     const [selectedExpediente, setSelectedExpediente] = useState(null);
+    // Seguimiento de los formularios «¿te interesa el FM?» (regla 267), solo staff.
+    const [formulariosFmAbierto, setFormulariosFmAbierto] = useState(false);
+    const cerrarFormulariosFm = useCallback(() => setFormulariosFmAbierto(false), []);
 
     // CRM / History States
     const [historyModalExp, setHistoryModalExp] = useState(null);
@@ -929,6 +934,14 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
     const [prioridadFilter, setPrioridadFilter] = useState(initialPrioridad || memoria.prioridad || 'ALL');
     const [yearFilter, setYearFilter] = useState(memoria.anio || 'ALL');
     const [fichaFilter, setFichaFilter] = useState(memoria.ficha || 'ALL');
+    // Vía del factor multiplicador (columna «Vía FM», solo ADMIN, regla 267): quién es o
+    // puede ser FM. El cribado lo hace el servidor en segundo plano (~1 min) y lo guarda
+    // unas horas; aquí se pide solo si la columna está puesta o el filtro activo, y
+    // mientras calcula se vuelve a preguntar cada pocos segundos.
+    const [viaFmFilter, setViaFmFilter] = useState(memoria.via_fm || 'ALL');
+    const [viaFmDatos, setViaFmDatos] = useState(null);
+    const [viaFmCalculando, setViaFmCalculando] = useState(false);
+    const [viaFmPeticion, setViaFmPeticion] = useState(0);   // sube para recalcular
     const [certificadores, setCertificadores] = useState([]);
     const [prescriptores, setPrescriptores] = useState([]);   // todos, para resolver nombres
     const [showStats, setShowStats] = useState(memoria.showStats !== false);
@@ -991,9 +1004,32 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
         prioridad: prioridadFilter,
         anio: yearFilter,
         ficha: fichaFilter,
+        via_fm: viaFmFilter,
         sortBy,
         showStats,
     });
+
+    const viaFmEnUso = isAdmin && (colKeys.includes('via_fm') || viaFmFilter !== 'ALL');
+    useEffect(() => {
+        if (!viaFmEnUso) return undefined;
+        let vivo = true;
+        let timer = null;
+        const pedir = async (recalcular) => {
+            try {
+                const { data } = await axios.get('/api/expedientes/via-fm/susceptibles', { params: recalcular ? { recalcular: 1 } : {} });
+                if (!vivo) return;
+                if (data?.calculado_at) setViaFmDatos(data);
+                setViaFmCalculando(!!data?.calculando);
+                if (data?.calculando) timer = setTimeout(() => pedir(false), 8000);
+            } catch (err) {
+                if (!vivo) return;
+                setViaFmCalculando(false);
+                console.warn('[Vía FM] no se pudo calcular quién es susceptible:', err?.response?.data?.error || err.message);
+            }
+        };
+        pedir(viaFmPeticion > 0);
+        return () => { vivo = false; if (timer) clearTimeout(timer); };
+    }, [viaFmEnUso, viaFmPeticion]);
 
     // Hasta dónde habías bajado la lista: al abrir un expediente se apunta y al
     // volver se devuelve ahí. Solo para la vuelta de la ficha; cambiar de
@@ -1431,6 +1467,13 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
             incidencias: incidenciasFilter,
             creadoDesde, creadoHasta,
             comisionista: comisionistaFilter,
+            via_fm: viaFmFilter,
+        },
+        viaFm: {
+            datos: viaFmDatos,
+            calculando: viaFmCalculando,
+            calculado_at: viaFmDatos?.calculado_at || null,
+            recalcular: () => { setViaFmCalculando(true); setViaFmPeticion(n => n + 1); },
         },
         setFiltro: (key, val) => ({
             prioridad: setPrioridadFilter, ccaa: setCcaaFilter, ficha: setFichaFilter,
@@ -1439,6 +1482,7 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
             fase_inicial: setFaseIniFilter, fase_final: setFaseFinFilter, incidencias: setIncidenciasFilter,
             creadoDesde: setCreadoDesde, creadoHasta: setCreadoHasta,
             comisionista: setComisionistaFilter,
+            via_fm: setViaFmFilter,
         }[key]?.(val)),
         onStatusChange: (id, val, e) => handleStatusChange(id, val, e),
         // Rechazar es del equipo interno (la ruta es staffOnly): a los demás no se
@@ -1677,6 +1721,13 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
 
     return (
         <div ref={lista.ancla} className="p-6 sm:p-10 min-h-full animate-fade-in relative z-10 max-w-[1600px] mx-auto">
+            {isStaff && (
+                <FormulariosFmModal
+                    isOpen={formulariosFmAbierto}
+                    onClose={cerrarFormulariosFm}
+                    onAbrir={(id) => { setFormulariosFmAbierto(false); abrirExpediente({ id }); }}
+                />
+            )}
             {/* Header */}
             <div className="flex items-center justify-between mb-8 flex-wrap gap-4">
                 <div className="flex items-center gap-4">
@@ -1708,6 +1759,16 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
                 </div>
 
                 <div className="flex items-center gap-3">
+                    {isStaff && (
+                        <button
+                            onClick={() => setFormulariosFmAbierto(true)}
+                            className="px-3 py-2 rounded-xl border transition-all flex items-center gap-2 text-[10px] font-black uppercase tracking-wider bg-bkg-surface border-white/[0.06] text-white/40 hover:text-white hover:bg-bkg-hover"
+                            title="A quién se le ha mandado el formulario del factor multiplicador y qué ha contestado"
+                        >
+                            <span className="text-brand font-black">FM</span>
+                            <span className="hidden sm:inline">Formularios</span>
+                        </button>
+                    )}
                     {!isCertificador && (
                         <button
                             onClick={() => setShowStats(!showStats)}
@@ -2045,6 +2106,21 @@ export function ExpedientesView({ onNavigate, initialSelectedId, onClearInitialS
                                     {certificadores.map(c => (
                                         <option key={c.id_empresa} value={c.id_empresa} className="bg-bkg-deep">{c.razon_social || c.acronimo}</option>
                                     ))}
+                                </select>
+                            </div>
+                        )}
+                        {/* Vía FM (solo ADMIN, regla 267): sin columna detrás en el móvil */}
+                        {isAdmin && (
+                            <div className="col-span-2">
+                                <label className="block text-[9px] font-black uppercase tracking-widest text-white/30 mb-1.5">
+                                    Vía FM{viaFmCalculando ? ' · calculando…' : ''}
+                                </label>
+                                <select value={viaFmFilter} onChange={e => (e.target.value === 'RECALCULAR' ? colCtx.viaFm.recalcular() : setViaFmFilter(e.target.value))}
+                                    className="w-full bg-bkg-deep border border-white/[0.08] rounded-lg px-2.5 py-2.5 text-xs text-white focus:outline-none focus:border-brand/40 transition-all uppercase">
+                                    <option value="ALL" className="bg-bkg-deep">Todas</option>
+                                    {Object.entries(GRUPOS_VIA_FM).map(([k, g]) => <option key={k} value={k} className="bg-bkg-deep">{g.etiqueta}</option>)}
+                                    {CATEGORIAS_VIA_FM.map(x => <option key={x.c} value={x.c} className="bg-bkg-deep">{x.etiqueta}</option>)}
+                                    <option value="RECALCULAR" className="bg-bkg-deep">↻ Recalcular</option>
                                 </select>
                             </div>
                         )}

@@ -84,6 +84,14 @@ Pestaña **«Vía FM»** del expediente (solo staff, solo RES060/RES093), [ViaFm
 `documentacion.via_fm` NO se borra al volver a la vigente: si se vuelve a pasar, los datos siguen ahí.
 Con el expediente aún en la vigente, la pestaña enseña cómo quedaría (vista previa).
 
+**También pasa SOLO, con el «sí» del cliente en el formulario «¿te interesa el factor multiplicador?»**
+(03/12/2026, regla 267): la ruta pública llama a `pasarAFmPorFormulario`
+([services/viaFmExpediente.js](implementation/backend/services/viaFmExpediente.js)), que es este mismo
+`cambiarViaFm` con los mismos bloqueos; si no puede, no lanza y deja el motivo en
+`via_fm_formulario.paso_fm`. Volver a la vigente sigue siendo solo del panel. Lo firmado antes de
+`activada_at` no vale para la vía (Convenio `sin_clausula`, CIFO `sin_ficha_fm`). Ver
+[el-formulario-fm-te-interesa.md](docs/conocimiento/expedientes/el-formulario-fm-te-interesa.md).
+
 ### Decidir de un vistazo y proponérselo al cliente (08/11/2026, Fran)
 
 Fran: «quiero que la usabilidad para el cambio, el cálculo con FM y todo sea sencillo para poder rápido
@@ -125,10 +133,14 @@ Las dos llamadas del expediente al motor (`calcularFmExpediente` y el `calculate
   o `instalacion.potencia_bomba`, o la de la oportunidad si vino del catálogo;
 - la temporada del SCOP, para las horas con las que se compara la bomba con la carga de diseño.
 
-Si la bomba no llega, la pestaña Económico (fila ámbar «FM prudente» en Volumen y Ayuda), el panel «Vía
-FM» y el CIFO FM (aviso que NO bloquea: hace falta la justificación técnica del doc. 3.b) lo dicen. La
-cifra del panel y del Convenio no cambia: la prudente es la que se le puede prometer al cliente sin
-riesgo, no la que se pide.
+Si la bomba no llega **y la caldera se queda en preinstalación** (`via_fm.caldera_retirada === false`),
+la pestaña Económico (fila ámbar «FM prudente» en Volumen y Ayuda), el panel «Vía FM» y el CIFO FM
+(aviso que NO bloquea: hace falta la justificación técnica del doc. 3.b) lo dicen. Con la caldera
+retirada, o sin contestar aún, la ficha no pide el 3.b y la potencia no rebaja nada (03/12/2026, Fran;
+ver «La cifra PRUDENTE» en `calculo/factor-multiplicador-la-resolucion-publicada-res060-fm.md`): se
+pasa `calderaQueda` desde `calcularFmExpediente` y desde `ExpedienteDetailView`. La cifra del panel y
+del Convenio no cambia: la prudente es la que se le puede prometer al cliente sin riesgo, no la que se
+pide.
 
 ### Los datos de la vía
 
@@ -703,6 +715,21 @@ propietario, por un período de al menos 2 años desde la fecha de puesta en ser
 el contenido (empresa con su nº RITE, instalación con la serie, 2 años desde la puesta en servicio,
 casillas ACEPTO / NO ACEPTO y firma del propietario). Solo la firma el propietario: la empresa sale
 como emisora pero sin firma ni sello. Fran (30/11/2026): **se deja así**, sin la firma de la empresa.
+
+**La Octava DECLARA el resto de la ficha (03/12/2026).** Fran: «lo ideal es que ya el anexo de cesión de
+ahorros refleje todo». Revisado el convenio de un `26RES060FM_N` contra la ficha RES060_FM V1.0, le
+faltaban tres cosas que solo estaban en otros papeles: el ÁMBITO (la bomba cubre todo el servicio de la
+caldera, y la caldera se retira o queda en preinstalación, sin hibridar y solo para emergencias), el
+punto 4 (residencia habitual) y el 8 (oferta de mantenimiento de al menos 2 años, aceptable o rehusable).
+Ahora la Octava acaba con una frase que lo declara (`textoDeclaracionFmRes060` en
+[logic/viaFm.js](implementation/frontend/src/features/expedientes/logic/viaFm.js)), según `via_fm`:
+«que se retirará / que se ha retirado» (`caldera_retirada === true`, futuro o pasado como el resto del
+convenio), «que queda en preinstalación…» (`false`) o las dos opciones sin dato; y «residencia habitual
+de su arrendatario» si `inquilino`. **No sustituye a sus documentos**: las facturas de la luz del punto 4
+y la oferta firmada se siguen pidiendo. Solo la RES060_FM (ni hibridaciones ni RES080_FM), y la vigente
+no cambia. Medido con `check_anexo_cesion_2pag.mjs`: el caso más justo, «FM · con requerimiento», sigue
+cabiendo (p2: 7 px); la D3 real, ~50 px. Un Convenio FM ya firmado sin esta frase sigue valiendo: lo que
+declara está en sus documentos.
 
 ### El lote
 

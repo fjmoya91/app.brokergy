@@ -57,6 +57,7 @@ export function ColumnasPicker({ visibles, onChange, rol }) {
     const panelRef = useRef(null);
 
     const disponibles = COLUMNAS.filter(c => puedeVer(c, rol));
+    const presets = PRESETS.filter(p => !p.roles || p.roles.includes(rol));
     const marcadas = new Set(visibles);
 
     useLayoutEffect(() => {
@@ -112,7 +113,7 @@ export function ColumnasPicker({ visibles, onChange, rol }) {
     // El preset se marca como activo solo si coincide EXACTAMENTE con lo visible
     // (sin contar el orden): decir "Económica" sobre una vista retocada haría
     // creer que se está mirando otra cosa.
-    const presetActivo = PRESETS.find(p => {
+    const presetActivo = presets.find(p => {
         const suyas = p.cols.filter(k => disponibles.some(c => c.key === k));
         const puestas = visibles.filter(k => disponibles.some(c => c.key === k));
         return suyas.length === puestas.length && suyas.every(k => marcadas.has(k));
@@ -153,7 +154,7 @@ export function ColumnasPicker({ visibles, onChange, rol }) {
                             <button onClick={() => setOpen(false)} className="text-white/30 hover:text-white text-lg leading-none">×</button>
                         </div>
                         <div className="flex flex-wrap gap-1.5 mt-2">
-                            {PRESETS.map(p => (
+                            {presets.map(p => (
                                 <button
                                     key={p.id}
                                     onClick={() => aplicarPreset(p)}

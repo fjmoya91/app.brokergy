@@ -112,6 +112,27 @@ export function textoInformadoFg({ zona = null, varios = false, codigo = 'RES060
     return `${situacion}, debido al deficiente aislamiento térmico de la vivienda, la bomba de calor podría no alcanzar las prestaciones energéticas, económicas y de confort esperables y previstas.`;
 }
 
+/**
+ * Lo que el Cedente DECLARA en el Convenio de un `26RES060FM_N` para que el
+ * convenio recoja la ficha entera (Fran, 03/12/2026: «lo ideal es que ya el anexo
+ * de cesión de ahorros refleje todo»): el ámbito (la bomba cubre todo el servicio
+ * y la caldera se retira o queda en preinstalación sin hibridar), el punto 4
+ * (residencia habitual) y el 8 (oferta de mantenimiento de 2 años). No sustituye
+ * a sus documentos: las facturas del punto 4 y la oferta firmada se siguen pidiendo.
+ * Va al final de la Octava. null si el expediente no es RES060_FM.
+ */
+export function textoDeclaracionFmRes060({ numero = '', via = {}, previo = false } = {}) {
+    if (!/^\d{2}RES060FM_\d+$/i.test(String(numero || '').trim())) return null;
+    const v = via || {};
+    const caldera = v.caldera_retirada === true
+        ? (previo ? 'que se retirará' : 'que se ha retirado')
+        : v.caldera_retirada === false
+            ? 'que queda en preinstalación, sin hibridar y solo para emergencias'
+            : 'que se retira o queda en preinstalación, sin hibridar y solo para emergencias';
+    const vivienda = v.inquilino === true ? 'residencia habitual de su arrendatario' : 'su residencia habitual';
+    return `Declara además que la vivienda es ${vivienda}, que la bomba ${previo ? 'cubrirá' : 'cubre'} todo el servicio de la caldera sustituida, ${caldera}, y que ${previo ? 'recibirá' : 'ha recibido'} de la instaladora la oferta de mantenimiento de al menos 2 años, que puede aceptar o rehusar.`;
+}
+
 /** Nota al pie de la portada de la propuesta (vía FM elegida). */
 export const NOTA_FM_PROPUESTA = 'Si el bono se tramita por la vía del factor multiplicador, la ficha exige que el titular acepte por escrito, en el Convenio de Cesión, que el incentivo es un aumento patrimonial que tributa en su IRPF y que el ahorro dependerá de las condiciones de funcionamiento de la bomba de calor.';
 

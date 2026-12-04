@@ -299,6 +299,28 @@
       "port": 5187,
       "url": "http://localhost:5187",
       "autoPort": false
+    },
+    {
+      "name": "fm-prueba-back-3050",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "process.env.FM_PRUEBA_ENABLED='true';process.argv.splice(1,process.argv.length-1,require('path').resolve('server.js'),'--puerto','3050');require('./scripts/local_sin_envios.cjs');require('module').runMain()"
+      ],
+      "cwd": "implementation/backend",
+      "port": 3050,
+      "autoPort": false
+    },
+    {
+      "name": "fm-prueba-lan-5191",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "process.env.BACKEND_PORT='3050';process.argv.splice(1,process.argv.length-1,'vite','--port','5191','--strictPort','--host');import('./node_modules/vite/bin/vite.js')"
+      ],
+      "cwd": "implementation/frontend",
+      "port": 5191,
+      "autoPort": false
     }
   ]
 }

@@ -553,6 +553,29 @@ function slotsFm(ctx) {
     }));
 }
 
+/**
+ * El apartado de las facturas de la luz ANTES de pasar a la vía FM (regla 267):
+ * el cliente que contesta «sí, me interesa» en /fm/:id las sube ya, con el
+ * expediente aún en la vigente. Es el mismo slot `FM_VIVIENDA_HABITUAL` que
+ * pedirá la vía (así, al pasar, ya está), pero OPCIONAL: la vigente no las pide
+ * y no se le reclaman a nadie que no haya dicho que sí.
+ */
+function slotFacturasLuzPrevioFm() {
+    return {
+        key: 'FM_VIVIENDA_HABITUAL',
+        fase: 'ANTES',
+        required: false,
+        optionalAlways: true,
+        multiple: true,
+        accept: ACCEPT_DOC,
+        label: 'FM · Vivienda habitual: facturas de luz del 1/11 al 31/3 del invierno anterior',
+        help: 'Para la vía del factor multiplicador (el cliente dijo que le interesa): las facturas de la luz que cubran SIN huecos del 1 de noviembre al 31 de marzo del invierno anterior a la obra, con el CUPS y la dirección de la casa.',
+        viaFm: true,
+        puntoFm: '4',
+        generaFm: null,
+    };
+}
+
 /** Todas las claves de slot que la vía FM puede llegar a pedir (para el destino y el lenguaje de casa). */
 const SLOTS_FM = ['FM_DECL_INSTALADOR', 'FM_JUSTIF_PREINSTALACION', 'FM_CERT_INERCIA', 'FM_VIVIENDA_HABITUAL',
     'FM_OFERTA_MANTENIMIENTO', 'FM_BOLETIN_BT', 'FM_INFORMADO_FG', 'FM_FICHAS_HIBRIDO', 'FM_VULN_BONO_SOCIAL',
@@ -573,7 +596,103 @@ const LABEL_CLIENTE_FM = {
     FM_VULN_CERT_PRESIDENTE: { label: 'El certificado del presidente de la comunidad', help: 'Con la cuota de cada piso y cuáles ocupan personas con bono social.' },
 };
 
+/**
+ * Lo que pide la vía FM, contado al CLIENTE en sencillo (formulario «¿te interesa
+ * el factor multiplicador?», /fm/:id; regla 267). Sale de `documentosFm` del
+ * contexto FM, así que dice lo mismo que el panel: lo del cliente uno a uno y lo
+ * técnico (CIFO, inercia, facturas, RITE, CEE final), agrupado en «lo hacemos
+ * nosotros con tu instalador». Nunca cifras ni margen.
+ * Devuelve { tuyos: [{key, titulo, texto}], nuestros: [{key, titulo, texto}] }.
+ */
+function requisitosClienteFm(ctx) {
+    const docs = documentosFm(ctx);
+    const keys = new Set(docs.map((x) => x.key));
+    const tuyos = [];
+    const nuestros = [];
+    if (keys.has('FM_VIVIENDA_HABITUAL')) {
+        tuyos.push({ key: 'FM_VIVIENDA_HABITUAL', titulo: 'Que sea tu vivienda habitual',
+            texto: 'Se demuestra con las facturas de la luz del invierno anterior a la obra: todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna, con el CUPS (el código que empieza por ES) y la dirección de la casa.' });
+    }
+    tuyos.push({ key: 'FM_CONVENIO', titulo: 'Firmar el convenio nuevo y el Anexo A',
+        texto: 'Te lo preparamos nosotros y se firma desde el móvil. Recoge que la ayuda tributa en el IRPF como la de ahora y que, si por lo que sea no se pudiera pedir por esta vía, se pide por la de siempre sin firmar nada más.' });
+    if (keys.has('FM_OFERTA_MANTENIMIENTO')) {
+        tuyos.push({ key: 'FM_OFERTA_MANTENIMIENTO', titulo: 'Firmar la oferta de mantenimiento de 2 años',
+            texto: 'La norma obliga a que te la ofrezcan, pero no a contratarla: tu máquina es nueva y tiene garantía. Se firma igual, marcando si la contratas o no.' });
+    }
+    if (keys.has('FM_INFORMADO_FG')) {
+        tuyos.push({ key: 'FM_INFORMADO_FG', titulo: 'Saber cómo rinde la máquina en una zona fría',
+            texto: 'En tu zona, con una casa poco aislada, la máquina podría rendir algo menos de lo previsto. Va como una cláusula del mismo convenio: no hay que firmar otro papel.' });
+    }
+    if (ctx?.datos?.vulnerable) {
+        tuyos.push({ key: 'FM_VULNERABLE', titulo: 'Acreditar el bono social',
+            texto: 'Una factura con el bono social a tu nombre, la nota simple (o el contrato de alquiler), el empadronamiento y el Anexo B firmado, que te mandamos rellenado.' });
+    }
+    nuestros.push({ key: 'FM_TECNICO', titulo: 'Lo técnico lo hacemos nosotros con tu instalador',
+        texto: 'El certificado de la instalación (con el agua mínima del circuito), las facturas con el número de serie de la máquina, el registro de la instalación y el certificado energético final. Tú no tienes que hacer nada de esto.' });
+    nuestros.push({ key: 'FM_PLAZO', titulo: 'Cuándo se pide y cuándo se cobra',
+        texto: 'Por esta vía solo se puede pedir a partir del 15 de enero de 2027, por orden y con un cupo limitado, así que se cobra más tarde que por la vía de ahora. Si no entrara, se pide por la de siempre y cobras lo de ahora.' });
+    return { tuyos, nuestros };
+}
+
+/**
+ * En qué punto está el formulario «¿te interesa el FM?» de un expediente y qué toca
+ * ahora (regla 267): el SEGUIMIENTO de los que se han mandado. Una sola fuente para
+ * el listado de la app, el panel «Vía FM» y el script `fm_formularios.js`.
+ *
+ *   sin_enlace → preparado → enviado → visto → no_interesa
+ *                                            ↘ interesa → en_fm
+ *
+ * `f` es `documentacion.via_fm_formulario`; `esFm`, si el número ya lleva «FM»;
+ * `bloqueo`, el texto de `bloqueoCambioVia` (o null). `hoy` para los días.
+ * Devuelve { etapa, etiqueta, quien: 'BROKERGY'|'CLIENTE'|null, siguiente, dias, envios }.
+ */
+const ETAPAS_FORMULARIO_FM = ['sin_enlace', 'preparado', 'enviado', 'visto', 'no_interesa', 'interesa', 'en_fm'];
+function estadoFormularioFm(f, { esFm = false, bloqueo = null, hoy = new Date() } = {}) {
+    const envios = Array.isArray(f?.envios) ? f.envios.filter((e) => e && e.at) : [];
+    const ultimoEnvio = envios.length ? envios.map((e) => String(e.at)).sort().pop() : null;
+    const diasDesde = (iso) => (iso ? Math.max(0, Math.floor((hoy - new Date(iso)) / UN_DIA)) : null);
+    const r = f?.respuesta || null;
+    const base = { envios: envios.length, ultimo_envio: ultimoEnvio, visto_at: f?.visto_at || null, respuesta_at: r?.at || null };
+    if (!f || !f.token) {
+        return { ...base, etapa: 'sin_enlace', etiqueta: 'Sin enlace', quien: 'BROKERGY', siguiente: 'Preparar el enlace en el panel «Vía FM»', dias: null };
+    }
+    if (r && r.interesa === false) {
+        return { ...base, etapa: 'no_interesa', etiqueta: 'No le interesa', quien: null, siguiente: 'Sigue por la vía de ahora', dias: diasDesde(r.at) };
+    }
+    if (r && r.interesa === true) {
+        if (esFm) {
+            return { ...base, etapa: 'en_fm', etiqueta: 'Le interesa · ya en FM', quien: 'BROKERGY',
+                siguiente: 'Generar los documentos FM y revisar que estén todos', dias: diasDesde(r.at) };
+        }
+        return { ...base, etapa: 'interesa', etiqueta: 'Le interesa · sin pasar a FM', quien: 'BROKERGY',
+            siguiente: bloqueo ? `No se puede pasar a FM: ${bloqueo}` : 'Pasar el expediente a la vía FM',
+            dias: diasDesde(r.at) };
+    }
+    if (f.visto_at) {
+        return { ...base, etapa: 'visto', etiqueta: 'Lo ha abierto, sin contestar', quien: 'CLIENTE',
+            siguiente: 'Recordarle que conteste', dias: diasDesde(f.visto_at) };
+    }
+    if (envios.length) {
+        return { ...base, etapa: 'enviado', etiqueta: 'Enviado, sin abrir', quien: 'CLIENTE',
+            siguiente: 'Esperar a que lo abra; si pasan días, recordárselo', dias: diasDesde(ultimoEnvio) };
+    }
+    return { ...base, etapa: 'preparado', etiqueta: 'Preparado, sin enviar', quien: 'BROKERGY',
+        siguiente: 'Enviárselo al cliente (con el «sí» de Fran)', dias: diasDesde(f.oferta?.at || f.creado_at) };
+}
+
+/** Un envío del enlace, saneado: { at, por, canal, a: [..] }. */
+function sanearEnvioFormularioFm(b = {}, por = null) {
+    const canal = ['whatsapp', 'email', 'otro'].includes(b.canal) ? b.canal : 'whatsapp';
+    const a = (Array.isArray(b.a) ? b.a : [b.a]).map((x) => TEXTO(x, 120)).filter(Boolean).slice(0, 6);
+    return { at: new Date().toISOString(), por: por || null, canal, a };
+}
+
 module.exports = {
+    ETAPAS_FORMULARIO_FM,
+    estadoFormularioFm,
+    sanearEnvioFormularioFm,
+    requisitosClienteFm,
+    slotFacturasLuzPrevioFm,
     FICHA_HIBRIDACION_FM,
     TIPOLOGIAS,
     SLOTS_FM,

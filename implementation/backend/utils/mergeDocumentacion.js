@@ -83,6 +83,11 @@ const CLAVES_PROTEGIDAS = [
     // enlace de Drive y sellos de generado y firmado. Solo los escriben
     // POST /:id/via-fm/documento/:genera y las subidas públicas de los firmados.
     'fm_docs',
+    // El FORMULARIO de interés en el factor multiplicador que se le manda al cliente
+    // (token del enlace, la oferta «hasta X €» y lo que contestó). Lo escriben solo
+    // POST /:id/via-fm/formulario (staff) y POST /api/public/fm-interes/:id (cliente),
+    // con la RPC de MERGE: una copia vieja del navegador borraría su respuesta.
+    'via_fm_formulario',
 ];
 
 const { DOCUMENTO_VALIDABLE_LABELS, BORRADORES_CLIENTE, invalidarValidacionDocs } = require('./docValidacion');
