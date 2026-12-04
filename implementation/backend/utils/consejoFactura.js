@@ -33,7 +33,9 @@ const limpio = (v) => (v === null || v === undefined ? '' : String(v).trim());
 // están: la primera no se arregla con el papel y la segunda es de RES080.
 // UNIDADES_TERMINALES ya no tumba: desde el 11/11/2026 la ficha admite cambiar los emisores
 // (Resolución DGPLACE 4/11/2026; Fran, 20/11/2026). Las antiguas que sigan abiertas no piden rehacer.
-const GRAVES_QUE_TUMBAN = ['TITULAR', 'EMISOR', 'ALCANCE', 'ALCANCE_SIN_EQUIPO', 'SERIE_DISTINTA', 'FECHA', 'DUPLICADA'];
+// SIN_SERIE_FM (04/12/2026): en la vía del factor multiplicador, la factura sin el
+// modelo o el nº de serie del equipo también se rehace (punto 6 de la ficha FM).
+const GRAVES_QUE_TUMBAN = ['TITULAR', 'EMISOR', 'ALCANCE', 'ALCANCE_SIN_EQUIPO', 'SERIE_DISTINTA', 'SIN_SERIE_FM', 'FECHA', 'DUPLICADA'];
 
 const FRASE_EMAIL = 'Al final de este correo tienes el texto que te recomendamos para el concepto de la factura, listo para copiar.';
 const PIE_LINEAS = 'Cada línea con su importe; base imponible e IVA desglosados.';
@@ -68,13 +70,22 @@ function conectadaA(inst) {
     return 'conectada a los emisores existentes';
 }
 
-/** «marca X, modelo Y, nº de serie Z, de N kW» — lo que no se sepa, entre corchetes. */
+/**
+ * «marca X, modelo Y, nº de serie Z, de N kW» — lo que no se sepa, entre corchetes.
+ * En una BIBLOC (la unidad lleva `modelo_ud_interior`) van las DOS series, la de la
+ * exterior y la de la interior: las dos son equipo principal y la ficha FM las pide en la
+ * factura (punto 6). Sin la interior, el instalador rehacía la factura del consejo y volvía
+ * sin ella (26RES060FM_288 y _318, 04/12/2026).
+ */
 function equipoTxt(u, potenciaRespaldo = null) {
     const marca = limpio(u?.marca) || '[MARCA]';
     const modelo = limpio(u?.modelo) || limpio(u?.modelo_conjunto) || limpio(u?.modelo_ud_exterior) || '[MODELO]';
     const serie = limpio(u?.numero_serie) || limpio(u?.n_serie_ext) || '[Nº DE SERIE]';
     const kw = fmtKw(u?.potencia) || fmtKw(potenciaRespaldo) || '[XX]';
-    return `marca ${marca}, modelo ${modelo}, nº de serie ${serie}, de ${kw} kW`;
+    const series = limpio(u?.modelo_ud_interior)
+        ? `nº de serie ${serie} (unidad exterior) y ${limpio(u?.numero_serie_ud_interior) || '[Nº DE SERIE DE LA UNIDAD INTERIOR]'} (unidad interior)`
+        : `nº de serie ${serie}`;
+    return `marca ${marca}, modelo ${modelo}, ${series}, de ${kw} kW`;
 }
 
 /** La caldera que se sustituye (o con la que se hibrida). */
@@ -272,6 +283,7 @@ function correccion(codigo, consejo) {
         case 'ALCANCE': return 'Lleva algo que no es la bomba de calor (placas solares, un termo u otra cosa) sin su importe aparte: en líneas aparte con su importe, o en otra factura.';
         case 'ALCANCE_SIN_EQUIPO': return 'No aparece la bomba de calor: tiene que estar el suministro e instalación del equipo, con su marca, modelo y nº de serie.';
         case 'SERIE_DISTINTA': return 'El nº de serie no es el del equipo instalado: tiene que ser el de su placa.';
+        case 'SIN_SERIE_FM': return 'Le falta el modelo y el nº de serie del equipo (los de su placa): con este bono la ficha los exige en la factura. Vale una factura nueva o una rectificativa.';
         case 'FECHA': return 'Tiene una fecha posterior a hoy: hay que corregir la fecha de emisión.';
         case 'DUPLICADA': return 'Nos ha llegado repetida: si hay otra factura de la obra, mándanos esa.';
         default: return null;

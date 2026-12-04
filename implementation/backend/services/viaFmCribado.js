@@ -122,8 +122,22 @@ async function cribado({ solo = null } = {}) {
             const { data } = await supabase.from('aerotermia').select('*').eq('id', inst.aerotermia_cal.aerotermia_db_id).maybeSingle();
             modeloFm = data || null;
         }
+        // Una RES093 (hibridación) NO se pide como RES093 FM: se tramita como RES060 FM con
+        // la caldera de RESERVA y su llave de corte (punto 3.b de la ficha), Fran 04/12/2026.
+        // Se calcula ese escenario sin tocar nada: nº y ficha RES060, sin hibridación y con
+        // la caldera quedándose (la cifra prudente descuenta su potencia). El vigente sigue
+        // siendo el de la RES093, que es lo que la obra cobra hoy.
+        const comoRes060 = /RES093/.test(num) && !fichas.esNumeroFm(num);
+        const vfm = e.via_fm || {};
+        const expFm = !comoRes060 ? expediente : {
+            ...expediente,
+            numero_expediente: num.replace('RES093', 'RES060'),
+            instalacion: { ...inst, hibridacion: false },
+            documentacion: { ...doc, via_fm: { ...vfm, caldera_retirada: false, datos: { ...(vfm.datos || {}), caldera_retirada: false } } },
+            oportunidades: op ? { ...op, ficha: 'RES060', datos_calculo: { ...(op.datos_calculo || {}), inputs: { ...opIn, hibridacion: false } } } : op,
+        };
         let fm = null, cEst = null;
-        try { fm = calcularFmExpediente({ expediente, modeloFm }); } catch { fm = null; }
+        try { fm = calcularFmExpediente({ expediente: expFm, modeloFm }); } catch { fm = null; }
         const rateFm = parseFloat(opIn.cae_client_rate_fm) || 0;
         const conRateFm = rateFm > 0 ? { caePriceClient: rateFm } : {};
         const eurFm = fm?.cae > 0 ? calculateFinancials({ ...finArgs, ...conRateFm, savingsKwh: fm.cae }).caeBonus : null;
@@ -133,20 +147,29 @@ async function cribado({ solo = null } = {}) {
         // cifra prudente» en cuanto la potencia dejó de descontar al retirarla.
         const kPru = fm?.prudente ? (fm.prudente.cae > 0 ? fm.prudente.cae : null) : (fm?.cae > 0 ? fm.cae : null);
         const ePru = !kPru ? null : fm?.prudente ? calculateFinancials({ ...finArgs, ...conRateFm, savingsKwh: kPru }).caeBonus : eurFm;
+        // Lo que gana BROKERGY por cada vía (no el cliente): el criterio para pedir el FM en
+        // una obra YA EJECUTADA es que nuestra ganancia suba más de 1.000 € (Fran, 04/12/2026).
+        // Mismos `finArgs` que el bono, con el precio FM al cliente si lo hay. Solo ADMIN
+        // (regla 260): este cribado solo lo sirve `GET /via-fm/susceptibles`, que es adminOnly.
+        const nos = (k, extra = {}) => (k > 0 ? calculateFinancials({ ...finArgs, ...extra, savingsKwh: k }).profitBrokergy : null);
+        const nosVig = nos(kwhVig);
+        const nosPru = kPru ? nos(kPru, conRateFm) : null;
         let estimada = false, kF = fm?.cae || 0, eF = eurFm, kV = kwhVig, eV = eurVig;
         let bloquea = (fm?.avisos || []).filter((a) => a.tono === 'bloquea').map((a) => a.texto);
         const avisos = (fm?.avisos || []).filter((a) => a.tono !== 'bloquea' && a.tono !== 'info').map((a) => a.texto);
         if (!(kF > 0) && !(kV > 0)) {
-            const c = cifrasViaFm(expediente, {}, { rateMwh: rate });
+            const c = cifrasViaFm(expFm, {}, { rateMwh: rate });
             if (c?.estimada) { estimada = true; cEst = c; kF = c.fm.kwh; eF = c.fm.eur; kV = c.general.kwh; eV = c.general.eur; bloquea = c.bloquea || []; }
         }
         const eurPru = ePru ?? cEst?.prudente?.eur ?? null;
         const f = e.formulario && typeof e.formulario === 'object' && e.formulario.token ? e.formulario : null;
         filas.push({
-            id: e.id, num, op: op?.id_oportunidad, cliente, estado: e.estado, ficha: fm?.ficha || (estimada ? 'estimada' : '—'), zona,
+            id: e.id, num, op: op?.id_oportunidad, cliente, estado: e.estado,
+            ficha: comoRes060 ? 'RES060 FM (desde RES093)' : fm?.ficha || (estimada ? 'estimada' : '—'), comoRes060, zona,
             kwhVig: kV, eurVig: eV, kwhFm: kF, eurFm: eF, gana: eF != null && eV != null ? eF - eV : null, estimada,
             kwhPru: kPru ?? cEst?.prudente?.kwh ?? null, eurPru, ganaPru: eurPru != null && eV != null ? eurPru - eV : null,
             motPru: fm?.prudente?.motivos || cEst?.prudente?.motivos || null,
+            nosVig, nosPru, ganaNos: !estimada && nosPru != null && nosVig != null ? nosPru - nosVig : null,
             cee: e.cee?.cee_final?.demandaCalefaccion ? 'final' : e.cee?.cee_inicial?.demandaCalefaccion ? 'inicial' : 'sin CEE',
             bloquea, avisos, bloqueoVia, ya_fm: fichas.esNumeroFm(num),
             formulario: f ? viaFm.estadoFormularioFm(f, { esFm: fichas.esNumeroFm(num), bloqueo: bloqueoVia }) : null,

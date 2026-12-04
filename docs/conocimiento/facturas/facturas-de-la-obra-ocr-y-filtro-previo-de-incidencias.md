@@ -38,8 +38,19 @@ evidencia literal citada, para que cualquiera pueda reproducir por qué saltó.
   03/11/2026 lo separable no es incidencia en una sustitución y es LEVE en un RES080 — ver
   «Lo que computa para el CAE», abajo) ·
   `ALCANCE_SIN_EQUIPO` (única factura sin la bomba de calor) · `DUPLICADA` · `SERIE_DISTINTA` ·
-  `FECHA` (futura) · `SOBREFINANCIACION` **solo si hay OTRA ayuda pública** (ver abajo).
-- **LEVE**: `SOBREFINANCIACION` sin otra ayuda · `SIN_EQUIPO` (falta marca / modelo / nº de serie — lo ideal es que la factura lo cite) ·
+  `FECHA` (futura) · `SOBREFINANCIACION` **solo si hay OTRA ayuda pública** (ver abajo) ·
+  `SIN_SERIE_FM` (04/12/2026: en un `…FM_`, la factura sin el **modelo** o sin el **nº de serie**
+  del equipo; el punto 6 de la ficha FM lo exige y Fran: «si ya hay facturas emitidas, debemos
+  pedirle a los instaladores que nos modifiquen esa factura»; pide rehacerla, regla 210. La línea
+  que es SOLO el depósito de inercia (`esLineaInercia`) no cuenta ni a favor ni en contra, aunque el
+  OCR la etiquete como ACS: la inercia no es equipo principal y basta con nombrarla (Fran, 04/12/2026:
+  «no volverse locos»; en 26RES060FM_328 su serie tapaba la que le falta a la bomba). En una
+  **bibloc** (la unidad lleva `modelo_ud_interior`) también salta si la serie de la INTERIOR que
+  consta en el expediente (`numero_serie_ud_interior`) no está en la factura, ni en su campo ni en el
+  concepto: «Vía FM: la factura no trae el nº de serie de la unidad interior» (26RES060FM_288 y _318,
+  04/12/2026); sin esa serie en el expediente no se coteja, la pide la auditoría. Ver
+  [criterios-y-operativa-para-pedir-el-fm.md](docs/conocimiento/expedientes/criterios-y-operativa-para-pedir-el-fm.md)).
+- **LEVE**: `SOBREFINANCIACION` sin otra ayuda · `SIN_EQUIPO` (falta marca / modelo / nº de serie — lo ideal es que la factura lo cite; en un FM, solo la marca) ·
   `SIN_DESGLOSE` · `DIRECCION` · `SIN_CLIENTE` · `SIN_FECHA`.
 - **El `EMISOR` de un RES080 solo se exige en la factura de la TÉRMICA.** Una rehabilitación la
   ejecutan VARIOS gremios: la bomba de calor la pone el instalador, las ventanas el carpintero, la

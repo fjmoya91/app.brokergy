@@ -840,18 +840,22 @@ async function migrateExpedienteProgram(expedienteId, usuarioName = 'Sistema', t
             updated_at: new Date().toISOString(),
             cee: updatedCee
         };
-        
-        // Historial
-        const docObj = exp.documentacion || {};
-        const hist = docObj.historial || [];
-        hist.push({
-            id: Date.now().toString() + '_migration',
-            tipo: 'sistema',
-            texto: `Migración de expediente: Cambiado de ${exp.numero_expediente} a ${newNumeroExpediente} forzando programa ${newPrograma}.`,
-            fecha: new Date().toISOString(),
-            usuario: usuarioName
-        });
-        expUpdates.documentacion = { ...docObj, historial: hist };
+
+        // La hibridación del EXPEDIENTE sigue a la ficha nueva. El CIFO, el Económico, el
+        // panel FM y el Anexo Fotográfico leen primero `instalacion.hibridacion` (cifoService,
+        // expedienteFinancials, fmExpediente), así que un RES093 pasado a RES060 que la
+        // conservara a `true` seguiría calculándose como hibridación (04/12/2026: las RES093
+        // se tramitan como RES060 FM con la caldera de reserva). Se relee justo antes de
+        // escribir para no pisar lo guardado mientras se renombraba la carpeta.
+        const hibNueva = esHibridacion(newPrograma);
+        const { data: instFresca, error: instErr } = await supabase
+            .from('expedientes').select('instalacion').eq('id', expedienteId).single();
+        if (instErr) throw new Error(`Error en base de datos: ${instErr.message}`);
+        const instActual = instFresca?.instalacion;
+        if (instActual && typeof instActual === 'object' && instActual.hibridacion !== hibNueva
+            && (instActual.hibridacion != null || hibNueva)) {
+            expUpdates.instalacion = { ...instActual, hibridacion: hibNueva };
+        }
 
         const { data: result, error: upErr } = await supabase
             .from('expedientes')
@@ -865,40 +869,53 @@ async function migrateExpedienteProgram(expedienteId, usuarioName = 'Sistema', t
             throw new Error(`Error en base de datos: ${upErr.message}`);
         }
 
-        // 6. SINCRONIZAR OPORTUNIDAD: Importante para habilitar botones y lógica en el front
-        const dc = op.datos_calculo || {};
-        const inputs = dc.inputs || {};
-        
+        // Historial: por su RPC (regla 242), nunca reescribiendo `documentacion` entera.
+        const { error: hErr } = await anadirAlHistorial(supabase, expedienteId, {
+            id: Date.now().toString() + '_migration',
+            tipo: 'sistema',
+            texto: `Migración de expediente: Cambiado de ${exp.numero_expediente} a ${newNumeroExpediente} forzando programa ${newPrograma}.`
+                + (expUpdates.instalacion ? ` Hibridación de la instalación: ${hibNueva ? 'sí' : 'no'}.` : ''),
+            fecha: new Date().toISOString(),
+            usuario: usuarioName
+        });
+        if (hErr) console.warn('[ExpedienteService] La migración no quedó en el historial:', hErr.message);
+
+        // 6. SINCRONIZAR OPORTUNIDAD: Importante para habilitar botones y lógica en el front.
+        // Solo se PARCHEAN los inputs (`oportunidad_merge_inputs`): reescribir
+        // `datos_calculo` entero desde lo leído al principio —antes del renombre de
+        // Drive— borraba lo subido entretanto a `reforma_uploads` (regla 19).
+        const inputs = op.datos_calculo?.inputs || {};
+        const patch = {};
+
         if (esHibridacion(newPrograma)) {
             // RES093 y TER173 son la MISMA actuación (hibridación en paralelo) en
             // sectores distintos: las dos activan el flag, y el sector lo distingue
             // `ficha`. Sin esto, un TER173 se quedaría sin C_b y su ahorro saldría
             // como si la caldera se hubiera retirado.
-            inputs.hibridacion = true;
-            inputs.isReforma = false;
+            patch.hibridacion = true;
+            patch.isReforma = false;
         } else if (newPrograma === 'RES080') {
-            inputs.hibridacion = false;
-            inputs.isReforma = true;
-            if (!inputs.reformaType || inputs.reformaType === 'none') inputs.reformaType = 'onlyReforma';
+            patch.hibridacion = false;
+            patch.isReforma = true;
+            if (!inputs.reformaType || inputs.reformaType === 'none') patch.reformaType = 'onlyReforma';
         } else {
             // RES060 y TER100 comparten la actuación (sustitución de caldera por bomba
             // de calor): ni reforma ni hibridación. Lo que las distingue es el sector
             // (residencial vs terciario), que va en `ficha`, no en los inputs.
-            inputs.hibridacion = false;
-            inputs.isReforma = false;
+            patch.hibridacion = false;
+            patch.isReforma = false;
         }
         // La vía del factor multiplicador la dice ya el NÚMERO; la oportunidad la
         // refleja para que la calculadora enseñe la misma (regla de la vía FM).
-        if (inputs.ruta_fm === true && !sigueFm) inputs.ruta_fm = false;
+        if (inputs.ruta_fm === true && !sigueFm) patch.ruta_fm = false;
 
-        await supabase
+        const { error: inErr } = await supabase.rpc('oportunidad_merge_inputs', { p_id: op.id, p_patch: patch });
+        if (inErr) console.warn('[ExpedienteService] Migración: inputs de la oportunidad:', inErr.message);
+        const { error: opErr } = await supabase
             .from('oportunidades')
-            .update({
-                ficha: newPrograma,
-                referencia_cliente: cleanRef,
-                datos_calculo: { ...dc, inputs }
-            })
+            .update({ ficha: newPrograma, referencia_cliente: cleanRef })
             .eq('id', op.id);
+        if (opErr) console.warn('[ExpedienteService] Migración: ficha de la oportunidad:', opErr.message);
 
         return {
             success: true,

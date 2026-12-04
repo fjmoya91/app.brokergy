@@ -44,6 +44,7 @@ const TIPO_A_SLOT = {
     ALCANCE_SIN_EQUIPO: 'facturas',
     DUPLICADA: 'facturas',
     SERIE_DISTINTA: 'facturas',
+    SIN_SERIE_FM: 'facturas',
     FECHA: 'facturas',
     SOBREFINANCIACION: 'facturas',
     SIN_EQUIPO: 'facturas',

@@ -20,7 +20,7 @@
 | `documentacion-fotos` | Documentación y fotos — DocsManager, alcance, subida en tanda, buzón, ventanas, fotos del WhatsApp, Anexo Fotográfico | `.claude/rules/documentacion-fotos.md` · 22,3 KB | 26 |
 | `documentos` | Documentos oficiales — CIFO, fichas e impresos, Anexo I, Convenio de Cesión, hitos, rechazo y re-firma | `.claude/rules/documentos.md` · 62,0 KB | 14 |
 | `envolvente-ce3x` | Envolvente y CE3X — plano, motor y geometría, cerramientos y transmitancias, croquis, administrativos del .cex, PVGIS | `.claude/rules/envolvente-ce3x.md` · 117,0 KB | 44 |
-| `expedientes` | Expedientes — ciclo de vida, listado y columnas, rechazo, carpetas de Drive por estado | `.claude/rules/expedientes.md` · 24,5 KB | 6 |
+| `expedientes` | Expedientes — ciclo de vida, listado y columnas, rechazo, carpetas de Drive por estado | `.claude/rules/expedientes.md` · 30,1 KB | 7 |
 | `facturacion` | Facturación — presupuestos con partidas, catálogo de artículos y facturas propias | `.claude/rules/facturacion.md` · 19,8 KB | 6 |
 | `facturas` | Facturas — OCR e incidencias de las facturas de obra, PDF único, facturación del certificador | `.claude/rules/facturas.md` · 5,0 KB | 2 |
 | `firma` | Firma — Autofirma, firma a mano con el móvil, QR, integridad de la firma | `.claude/rules/firma.md` · 14,1 KB | 5 |
@@ -28,7 +28,7 @@
 | `informes` | Informes técnicos — `{AAAA}INF_{n}`: memorias, legalizaciones, todo lo que no es CAE ni CEE | `.claude/rules/informes.md` · 4,7 KB | 1 |
 | `infra` | Infraestructura — Gemini (nivel de pago), lectores con IA, Drive, email y servidor | `.claude/rules/infra.md` · 2,8 KB | 3 |
 | `instalador-app` | App del instalador — la app nueva del rol INSTALADOR (beta): obras en 5 pasos, Inicio, Obras y Clientes | `.claude/rules/instalador-app.md` · 39,7 KB | 11 |
-| `instalador-rite` | Instalador y RITE — envío conjunto, re-firma del CIFO, lectura del certificado RITE, memoria y estancias | `.claude/rules/instalador-rite.md` · 22,1 KB | 8 |
+| `instalador-rite` | Instalador y RITE — envío conjunto, re-firma del CIFO, lectura del certificado RITE, memoria y estancias | `.claude/rules/instalador-rite.md` · 22,3 KB | 8 |
 | `lotes` | Lotes y Sujeto Obligado — verificación, OCR de sus PDF, anexos MITECO, paquete ZIP, firmados, peticiones, factura | `.claude/rules/lotes.md` · 58,1 KB | 21 |
 | `oportunidades` | Oportunidades — estados, IDs, funnel, nueva simulación, aceptación y alta desde WhatsApp | `.claude/rules/oportunidades.md` · 43,5 KB | 15 |
 | `placas-catalogos` | Placas y catálogos — lectura de placas, nº de serie, aerotermia (EPREL, conjuntos), ventanas, fichas técnicas | `.claude/rules/placas-catalogos.md` · 33,8 KB | 11 |
@@ -360,6 +360,7 @@
 - **265** → `.claude/rules/clientes.md` — Cada OPORTUNIDAD puede llevar SU COMERCIAL: una persona de la ficha del partner, y lo comercial de esa obra …
 - **266** → `.claude/rules/clientes.md` — La ficha del PARTNER, en crema y con pestañas: sus expedientes con lo que les falta según el RADAR del parte…
 - **267** → `.claude/rules/expedientes.md` — El formulario «¿te interesa el factor multiplicador?» (`/fm/:id?token=`) le ofrece al cliente «hasta» la cif…
+- **268** → `.claude/rules/expedientes.md` — Un expediente FM se comprueba con UNA lista, la misma al terminar la obra (`justificar-expediente`) y antes …
 
 ## Documentos por área
 
@@ -628,6 +629,7 @@
 ### expedientes
 
 - `docs/conocimiento/expedientes/carpetas-de-drive-por-estado.md` — Carpetas de Drive por estado (2026-07-24)
+- `docs/conocimiento/expedientes/criterios-y-operativa-para-pedir-el-fm.md` — Criterios y operativa para pedir el FACTOR MULTIPLICADOR en obras en curso y ya ejecutadas (2026-12-04)
 - `docs/conocimiento/expedientes/el-formulario-fm-te-interesa.md` — El formulario «¿te interesa el factor multiplicador?» (/fm/:id), su seguimiento y el cribado de la cartera (2026-12-03)
 - `docs/conocimiento/expedientes/el-listado-de-expedientes-las-columnas-se-eligen.md` — El listado de expedientes: las columnas se ELIGEN (2026-09-15)
 - `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07)

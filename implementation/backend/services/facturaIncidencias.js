@@ -18,7 +18,7 @@
  * Severidades (las mismas del módulo de incidencias): GRAVE | LEVE.
  */
 
-const { detectPrograma, esSustitucionCaldera } = require('../utils/fichas');
+const { detectPrograma, esSustitucionCaldera, esNumeroFm } = require('../utils/fichas');
 const { fechaFirmaCee, fechaRegistroCee } = require('../utils/ceeFechas');
 const { importeCae, inversionCae } = require('../utils/facturasCae');
 
@@ -26,6 +26,16 @@ const { importeCae, inversionCae } = require('../utils/facturasCae');
 const clean = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
 const sinTildes = (s) => clean(s).toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+// Línea de la factura que es SOLO el depósito de inercia de la calefacción («DEPÓSITO DE
+// INERCIA 50 L», «INCREMENTO DEPÓSITO DE INERCIA 150 LITROS», «… PARA AEROTERMIA»). No
+// es equipo principal (Fran, 04/12/2026): ni identifica la bomba ni el ACS. Si la línea
+// nombra además la bomba, una unidad o el ACS, es la del equipo y sí cuenta.
+const esLineaInercia = (l) => {
+    const d = sinTildes(l?.descripcion);
+    if (!/INERCIA/.test(d)) return false;
+    return !/BOMBA DE CALOR|MONOBLOC|BIBLOC|SPLIT|UNIDAD (EXTERIOR|INTERIOR)|INTERACUMULADOR|SANITARIA|\bACS\b|AEROTERMO\b/.test(d);
+};
 
 /**
  * NIF/CIF comparable: solo alfanuméricos en mayúscula ("B-13.456.789" → "B13456789")
@@ -581,14 +591,48 @@ function detectarIncidenciasFactura({ ocr, exp, op, cliente, instalador, factura
     // Lo ideal es que la factura identifique el equipo. Si no lo hace, no bloquea,
     // pero conviene tenerlo fichado: es lo primero que pide el verificador cuando
     // quiere atar la placa de la foto con lo facturado.
+    // ── GRAVE · SIN_SERIE_FM — en la vía del FACTOR MULTIPLICADOR sí bloquea ──
+    // El punto 6 de la ficha FM pide facturas que identifiquen el equipo; Fran
+    // (04/12/2026): «las facturas deben incluir los números de serie. Si ya hay
+    // facturas emitidas, debemos pedirle a los instaladores que nos modifiquen esa
+    // factura y añadan el modelo y el número de serie». En un `…FM_` el modelo o la
+    // serie que falten son GRAVE y piden rehacerla (consejoFactura, regla 210).
+    // El DEPÓSITO DE INERCIA no es equipo principal de la factura (Fran, 04/12/2026: «si
+    // en las facturas no aparece la marca y el modelo, no volverse locos»): su línea no
+    // cuenta ni a favor ni en contra, aunque el OCR la etiquete como ACS (26RES060FM_328).
     if (esSustitucionCaldera(ficha) || lineas.some(l => l.partida === 'AEROTERMIA')) {
-        const equipoLineas = lineas.filter(l => l.partida === 'AEROTERMIA' || l.partida === 'ACS');
+        const equipoLineas = lineas.filter(l => (l.partida === 'AEROTERMIA' || l.partida === 'ACS') && !esLineaInercia(l));
         if (equipoLineas.length) {
             const falta = [];
             if (!equipoLineas.some(l => l.marca)) falta.push('marca');
             if (!equipoLineas.some(l => l.modelo)) falta.push('modelo');
             if (!equipoLineas.some(l => l.numero_serie)) falta.push('nº de serie');
-            if (falta.length) {
+            const esFm = esNumeroFm(exp?.numero_expediente);
+            const graveFm = esFm && (falta.includes('modelo') || falta.includes('nº de serie'));
+            // En una BIBLOC la unidad INTERIOR también es equipo principal: la serie de su placa
+            // (`numero_serie_ud_interior`) tiene que estar en la factura, en su campo o en el
+            // concepto. Sin esa serie en el expediente aquí no se coteja: la pide la auditoría
+            // (la foto de la placa de la interior). 26RES060FM_288 y _318, 04/12/2026: la factura
+            // solo traía la serie de la exterior.
+            const textoEquipo = normSerie(equipoLineas.map(l => `${clean(l.numero_serie)} ${clean(l.descripcion)}`).join(' '));
+            const interioresSinSerie = esFm && !graveFm
+                ? [].concat(inst.aerotermia_cal || [])
+                    .filter(u => clean(u?.modelo_ud_interior) && normSerie(u?.numero_serie_ud_interior))
+                    .filter(u => !textoEquipo.includes(normSerie(u.numero_serie_ud_interior)))
+                : [];
+            if (graveFm) {
+                add('SIN_SERIE_FM', 'GRAVE',
+                    `Vía FM: la factura no indica ${falta.join(', ')} del equipo`,
+                    `${numExp} va por la vía del factor multiplicador, y su ficha (punto 6) pide que la factura identifique el equipo instalado con su marca, modelo y nº de serie. Aquí falta ${falta.join(', ')}. Hay que pedirle al instalador que la rehaga (o una rectificativa) con esos datos, sacados de la placa del equipo; o, si prefiere, que la pida el cliente.`,
+                    equipoLineas.map(l => clean(l.descripcion)).filter(Boolean).join(' · '));
+            } else if (interioresSinSerie.length) {
+                const unidades = interioresSinSerie.map(u => `${clean(u.modelo_ud_interior)}, nº de serie ${clean(u.numero_serie_ud_interior)}`).join('; ');
+                add('SIN_SERIE_FM', 'GRAVE',
+                    'Vía FM: la factura no trae el nº de serie de la unidad interior',
+                    `${numExp} va por la vía del factor multiplicador y su bomba de calor es bibloc: la unidad interior también es equipo principal, y su ficha (punto 6) pide su nº de serie en la factura. La factura solo identifica la exterior; falta la interior (${unidades}). Hay que pedirle al instalador que la rehaga (o una rectificativa) con la serie de las dos unidades, las de sus placas; o, si prefiere, que la pida el cliente.`,
+                    `Factura: ${equipoLineas.map(l => clean(l.numero_serie)).filter(Boolean).join(', ') || '(sin serie)'} · Unidad interior: ${interioresSinSerie.map(u => clean(u.numero_serie_ud_interior)).join(', ')}`);
+            }
+            if (!graveFm && falta.length) {
                 add('SIN_EQUIPO', 'LEVE',
                     `La factura no indica ${falta.join(', ')} del equipo`,
                     `Lo ideal es que la factura identifique el equipo instalado con marca, modelo y nº de serie: es lo que ata la placa de la foto con lo facturado y con el CIFO. Aquí falta ${falta.join(', ')}. Si el instalador puede reemitirla con ese dato, mejor; si no, hay que justificarlo con la placa y la ficha técnica.`,

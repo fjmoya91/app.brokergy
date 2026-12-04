@@ -193,6 +193,8 @@ const FULL_RES_SLOTS = new Set([
     'FOTO_UNIDAD_EXTERIOR_PLACA',
     'FOTO_UNIDAD_INTERIOR_PLACA',
     'FOTO_ACS_DEPOSITO',
+    // Vía FM (regla 268): la placa del depósito de inercia da sus litros y su serie.
+    'FOTO_INERCIA_PLACA',
 ]);
 
 // Apartados de foto que el ADMIN puede AÑADIR a un expediente cuando el alcance
@@ -220,6 +222,10 @@ const ADDABLE_CONCEPTS = [
     // informe fotográfico "antes y después de la instalación de la bomba de calor",
     // y el circuito de piscina es una actuación aparte de la de calefacción/ACS.
     { id: 'piscina', label: 'Piscina: instalación actual + bomba de calor nueva', slots: ['FOTO_PISCINA_ANTES', 'FOTO_PISCINA_BDC'] },
+    // Vía FM (regla 268): salen solos en un RES060_FM; aquí, para pedirlos a mano
+    // en una obra que aún no es FM o cuando el expediente no lo dice todavía.
+    { id: 'inercia', label: 'Depósito de inercia + su placa (después)', slots: ['FOTO_INERCIA_DEPOSITO', 'FOTO_INERCIA_PLACA'] },
+    { id: 'desconexion_caldera', label: 'Caldera que se queda: su desconexión manual (después)', slots: ['FOTO_CALDERA_DESCONEXION'] },
 ];
 const ADDABLE_SLOT_KEYS = new Set(ADDABLE_CONCEPTS.flatMap(c => c.slots));
 
@@ -469,6 +475,25 @@ function deriveSelectors(datosCalculo = {}) {
     // Anexo Fotográfico describe una obra que no se ha hecho (26RES093_19, 19/11/2026:
     // `misma_aerotermia_acs` sembrado en true con `cambio_acs` en false).
     const acsAparatoPropio = changeAcs ? alc.acs_equipo_propio : null;
+    // Una MONOBLOC no tiene unidad interior en la que meter el depósito: el ACS va
+    // en un interacumulador aparte aunque lo caliente la misma máquina (regla 268),
+    // así que «depósito integrado en la unidad interior» no se le aplica nunca.
+    const monobloc = alc.sin_ud_interior === true;
+    // ¿El ACS lo da OTRA máquina (aerotermo) o la misma (interacumulador)? Solo
+    // para NOMBRAR la foto del depósito en la vía FM, que la pide aunque el
+    // expediente aún no diga que cambia el ACS.
+    const acsOtraMaquina = typeof alc.acs_equipo_propio === 'boolean' ? alc.acs_equipo_propio : null;
+
+    // ── Vía del FACTOR MULTIPLICADOR, sustitución (RES060_FM) ───────────────
+    // Sus fotos propias (regla 268): el depósito de INERCIA (punto 3.c) y, si la
+    // caldera se queda, su DESCONEXIÓN manual (3.b). No en la hibridación (la
+    // RES09x_FM no pide ninguna de las dos) ni en el RES080_FM.
+    const fm = alc.fm || null;
+    const fm060 = !!(fm?.activa && !fm.hibridacion && !fm.rehabilitacion);
+    // 'deposito' | 'sin_deposito' | null. Sin saberlo, la foto se pide.
+    const inerciaModo = alc.inercia_modo || null;
+    // true = se desmonta · false = se queda en preinstalación · null = no consta.
+    const calderaRetirada = fm060 ? (fm.datos?.caldera_retirada ?? null) : null;
 
     // ── El GENERADOR DE CALOR que se sustituye ───────────────────────────────
     // Se documenta SIEMPRE que haya calefacción, sea del tipo que sea. Antes esto
@@ -543,7 +568,8 @@ function deriveSelectors(datosCalculo = {}) {
         ? 'otro'
         : (acsTipo && acsTipo !== 'misma_caldera' ? acsTipo : (acsTipoInputs || ''));
 
-    return { reforma, changeAcs, acsInicial, acsInicialTipo, acsAparatoPropio, hayCaldera, calderaEsCombustion, hibridacion, sueloRadiante, piscina };
+    return { reforma, changeAcs, acsInicial, acsInicialTipo, acsAparatoPropio, hayCaldera, calderaEsCombustion, hibridacion, sueloRadiante, piscina,
+        monobloc, acsOtraMaquina, fm060, inerciaModo, calderaRetirada };
 }
 
 /**
@@ -670,10 +696,37 @@ function buildDocChecklist(datosCalculo = {}) {
            help: sel.changeAcs ? 'La etiqueta de datos de la unidad de dentro o del depósito de agua caliente. Que se lean marca, modelo y número de serie.' : 'La etiqueta de datos de la unidad de dentro. Que se lean marca, modelo y número de serie.' });
     if (want('FOTO_ARMARIO_SUELO_RADIANTE', sel.sueloRadiante)) push({ key: 'FOTO_ARMARIO_SUELO_RADIANTE', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
            label: 'Armario del suelo radiante (colectores)', help: 'El armario de colectores abierto: que se vean los circuitos, las válvulas y la conexión con el equipo nuevo.' });
-    if (want('FOTO_ACS_DEPOSITO', sel.changeAcs)) push({ key: 'FOTO_ACS_DEPOSITO', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
+    // En un RES060_FM el ACS es condición de la ficha (ap. 1): su foto se pide
+    // aunque el expediente aún no diga que cambia el ACS (y la auditoría lo marca).
+    if (want('FOTO_ACS_DEPOSITO', sel.changeAcs || sel.fm060)) {
+        // En la vía FM el depósito de INERCIA tiene su apartado (abajo): este es
+        // solo el del agua caliente, y se nombra por lo que es (regla 268).
+        const acsFm = !sel.fm060 ? null
+            : sel.acsOtraMaquina === true ? 'aerotermo'
+            : sel.acsOtraMaquina === false ? 'interacumulador' : 'cualquiera';
+        push({ key: 'FOTO_ACS_DEPOSITO', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
            // `acsUnico` (abajo) lo retira cuando el depósito va DENTRO de la unidad
            // interior: ahí las dos casillas piden la misma foto.
-           label: 'Depósito de ACS / inercia', help: 'El depósito del agua caliente ya instalado. Incluye una foto donde se vea su etiqueta de datos.' });
+           label: acsFm === 'aerotermo' ? 'Aerotermo de ACS (instalado)'
+                : acsFm === 'interacumulador' ? 'Interacumulador de ACS, con sus tuberías'
+                : acsFm ? 'Depósito de ACS: interacumulador con sus tuberías, o aerotermo'
+                : 'Depósito de ACS / inercia',
+           help: acsFm === 'aerotermo'
+                ? 'El aerotermo (la bomba de calor del agua caliente) ya instalado, entero. Y otra foto de su placa: que se lean marca, modelo y número de serie.'
+                : acsFm
+                    ? 'El depósito del agua caliente conectado a la bomba de calor: que se vean las TUBERÍAS que lo unen a ella. Si es un aerotermo independiente, el aerotermo entero. Y otra foto de su placa (modelo y número de serie).'
+                    : 'El depósito del agua caliente ya instalado. Incluye una foto donde se vea su etiqueta de datos.' });
+    }
+    // DEPÓSITO DE INERCIA (RES060_FM, punto 3.c): su foto y, opcional, su placa.
+    // Ya no comparte apartado con el ACS (regla 268). Se pide salvo que Instalación
+    // diga que no hay depósito; sin saberlo, se pide.
+    const pideInercia = sel.fm060 && sel.inerciaModo !== 'sin_deposito';
+    if (want('FOTO_INERCIA_DEPOSITO', pideInercia)) push({ key: 'FOTO_INERCIA_DEPOSITO', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
+           label: 'Depósito de inercia (instalado)',
+           help: 'El depósito de inercia de la calefacción ya instalado y conectado, entero. No es el del agua caliente: ese va en su apartado. Si la instalación no lleva depósito de inercia, márcalo en Instalación y este apartado desaparece.' });
+    if (want('FOTO_INERCIA_PLACA', pideInercia)) push({ key: 'FOTO_INERCIA_PLACA', fase: PHASE.DESPUES, required: false, optionalAlways: true, multiple: true, accept: ACCEPT_FOTO,
+           label: 'Placa del depósito de inercia (opcional)',
+           help: 'La etiqueta del depósito de inercia: litros, modelo y número de serie. Si no tiene o no se lee, no hace falta.' });
     // HIBRIDACIÓN (RES093 · TER173): lo que hay que acreditar es que las dos
     // máquinas trabajan JUNTAS. No lo cubre ninguna otra foto — la de la unidad
     // exterior enseña la bomba sola y la de "caldera desmontada" describe justo
@@ -688,7 +741,23 @@ function buildDocChecklist(datosCalculo = {}) {
     // previa no hay nada que desmontar. Y si lo que había NO era una caldera
     // (radiadores eléctricos, acumuladores…), no se le puede pedir "la caldera
     // vieja" a quien nunca tuvo una.
-    if (sel.hayCaldera) push({ key: 'FOTO_CALDERA_DESMONTADA', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
+    // RES060_FM con la caldera que SE QUEDA (preinstalación, punto 3.b): no hay
+    // caldera desmontada que fotografiar; lo que vale es su DESCONEXIÓN manual de
+    // emergencia (regla 268). Sin saber si se queda, la desmontada como siempre y
+    // la desconexión, opcional.
+    const calderaSeQueda = sel.hayCaldera && sel.calderaRetirada === false;
+    if (want('FOTO_CALDERA_DESCONEXION', calderaSeQueda || (sel.fm060 && sel.hayCaldera && sel.calderaRetirada === null))) {
+        push({ key: 'FOTO_CALDERA_DESCONEXION', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
+               optionalAlways: !calderaSeQueda,
+               label: calderaSeQueda ? 'Caldera que se queda: su desconexión manual' : 'Caldera que se queda: su desconexión manual (solo si no se retira)',
+               help: 'La caldera se conserva en preinstalación, sin hibridar: una foto de la llave, el interruptor o la válvula que la deja fuera y solo permite ponerla en marcha a mano, en emergencia. Que se vea también la caldera.' });
+    }
+    // Con la caldera que se queda, la desmontada no existe: queda OPCIONAL (no pasa a
+    // obligatoria, el barrido la da por «no procede») y buildDocsView la retira si
+    // está vacía — mismo patrón que la unidad interior de una monobloc.
+    const seQuedaOpc = calderaSeQueda
+        ? { optionalAlways: true, noRequeridoMotivo: 'FM: la caldera se queda de reserva, no se desmonta' } : {};
+    if (sel.hayCaldera) push({ key: 'FOTO_CALDERA_DESMONTADA', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO, ...seQuedaOpc,
            label: sel.hibridacion ? 'Depósito de ACS junto a la caldera antigua'
                  : sel.calderaEsCombustion ? 'Caldera antigua desmontada / hueco'
                  : 'Equipo de calefacción antiguo retirado',
@@ -852,11 +921,21 @@ function buildDocChecklist(datosCalculo = {}) {
             s.helpCliente = 'Tu caldera no se quita: se queda trabajando con la máquina nueva. Haz una foto donde salgan las dos.';
         }
     }
+    // Vía FM: el depósito del agua caliente se pide por lo que es (regla 268).
+    if (sel.fm060) {
+        if (sel.acsOtraMaquina === true) {
+            reetiquetar('FOTO_ACS_DEPOSITO', 'La máquina nueva del agua caliente',
+                'El aparato que calienta el agua de la ducha (el aerotermo), entero. Y otra foto de su pegatina, de cerca: de ahí sale el número de serie.');
+        } else {
+            reetiquetar('FOTO_ACS_DEPOSITO', 'El depósito del agua caliente, con sus tubos',
+                'El depósito del agua de la ducha, conectado a la máquina nueva: que se vean los tubos que lo unen a ella. Y otra foto de su pegatina, de cerca.');
+        }
+    }
     // Conjunto con el depósito DENTRO: la casilla del depósito se retira en
     // `buildDocsView` (solo si está vacía), así que la de la unidad interior pasa
     // a ser la única foto de ese aparato y tiene que decirlo — si no, el cliente
     // busca un depósito aparte que no existe y el admin no sabe si falta algo.
-    if (sel.acsAparatoPropio === false) {
+    if (sel.acsAparatoPropio === false && !sel.monobloc) {
         const s = podados.find(x => x.key === 'FOTO_UNIDAD_INTERIOR');
         if (s) {
             s.label = 'Unidad interior con depósito de ACS integrado';
@@ -917,6 +996,11 @@ const LABEL_CLIENTE = {
     FOTO_UNIDAD_INTERIOR_PLACA:{ label: 'La pegatina de la máquina de dentro', help: 'La etiqueta con letras y números del aparato de dentro o del depósito. Que se lean bien.' },
     FOTO_ARMARIO_SUELO_RADIANTE:{ label: 'El armario del suelo radiante, abierto', help: 'El armario empotrado con los tubos y las llaves. Ábrelo para que se vea por dentro.' },
     FOTO_ACS_DEPOSITO:         { label: 'El depósito del agua caliente', help: 'El depósito nuevo ya instalado. Haz también una foto de su pegatina, de cerca.' },
+    // Vía FM (regla 268). El de inercia es el de la CALEFACCIÓN: hay que decirle
+    // cuál es, o fotografía dos veces el del agua caliente.
+    FOTO_INERCIA_DEPOSITO:     { label: 'El depósito de la calefacción (de inercia)', help: 'Es un depósito por el que pasa el agua de los radiadores o del suelo, no el del agua de la ducha. Una foto donde salga entero, con sus tubos. Si no te han puesto ninguno, díselo a tu instalador o avísanos.' },
+    FOTO_INERCIA_PLACA:        { label: 'La pegatina del depósito de la calefacción', help: 'Si tiene una etiqueta con letras y números, acércate hasta que se lean. Si no tiene, o no se ve, no pasa nada.' },
+    FOTO_CALDERA_DESCONEXION:  { label: 'Cómo queda desconectada tu caldera', help: 'Tu caldera se queda, pero apagada: solo se pondría en marcha a mano si un día hiciera falta. Haz una foto de la llave, el interruptor o la válvula que la deja fuera, y que salga también la caldera.' },
     FOTO_CALDERA_DESMONTADA:   { label: 'La caldera vieja, ya quitada', help: 'Una foto del sitio donde estaba la caldera, desde el mismo sitio que la foto de antes, en la que se vea que ya no está: el hueco que ha dejado o la máquina nueva puesta en su lugar. Si el instalador se la ha llevado, que haga una foto de la caldera ya quitada, con su pegatina.' },
     FOTO_HIBRIDACION:          { label: 'Tu caldera y la máquina nueva, conectadas', help: 'Los tubos que unen la caldera de siempre con el equipo nuevo. Si caben las dos en la misma foto, mejor.' },
     FOTO_PISCINA_BDC:          { label: 'La máquina nueva de la piscina', help: 'El aparato ya montado y conectado. Y otra foto de su pegatina, de cerca.' },
@@ -1522,7 +1606,6 @@ async function buildDocsView(opp, opts = {}) {
     // CEE inicial ya está registrado. Sin esto la vista pedía material que el
     // expediente ya no necesita. Ver services/docsAlcance.js.
     const { datosCalculo: dc, alcance } = await docsAlcance.enriquecer(opp);
-    const checklist = buildDocChecklist(dc);
     const uploads = dc.reforma_uploads || {};
     const overrides = dc.docs_overrides || {}; // { <slot>: { waived: bool } }
 
@@ -1555,6 +1638,8 @@ async function buildDocsView(opp, opts = {}) {
             ]);
         }
     } catch (e) { console.warn('[Docs] reconciliación Drive:', e.message); }
+
+    const checklist = buildDocChecklist(dc);
 
     const rollupEstado = (source) => {
         if (!source.length) return 'pendiente';
@@ -1598,12 +1683,16 @@ async function buildDocsView(opp, opts = {}) {
     // admin le deja el apartado en rojo para siempre. Solo se retira si el
     // expediente lo AFIRMA (`false`, no `null`) y si está VACÍO: lo ya subido no
     // se esconde nunca (mismo criterio que `emisorDesencaja`).
-    const acsDepositoIncluido = alcance.acs_equipo_propio === false;
+    // En una MONOBLOC no hay unidad interior en la que meterlo: el ACS va en un
+    // interacumulador aparte aunque lo caliente la misma máquina (regla 268).
+    const acsDepositoIncluido = alcance.acs_equipo_propio === false && alcance.sin_ud_interior !== true;
 
     const checklistVivo = checklist.filter(s => {
         if (emisorDesencaja(s.key, alcance.emisor)) return tieneMaterial(s.key);
         if (acsDepositoIncluido && s.key === 'FOTO_ACS_DEPOSITO') return tieneMaterial(s.key);
         if (alcance.sin_ud_interior === true && (s.key === 'FOTO_UNIDAD_INTERIOR' || s.key === 'FOTO_UNIDAD_INTERIOR_PLACA')) return tieneMaterial(s.key);
+        // RES060_FM con la caldera de reserva: no hay caldera desmontada (regla 268).
+        if (s.key === 'FOTO_CALDERA_DESMONTADA' && s.noRequeridoMotivo) return tieneMaterial(s.key);
         if (ocultarPrescindibles && s.prescindible && !pedidos.has(s.key)) return tieneMaterial(s.key);
         return true;
     });

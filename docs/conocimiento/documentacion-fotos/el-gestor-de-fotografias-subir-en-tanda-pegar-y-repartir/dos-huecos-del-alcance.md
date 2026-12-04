@@ -30,6 +30,13 @@ un ACS que la obra no incluye. `deriveSelectors` ignora `acs_equipo_propio` cuan
 tampoco nombran el ACS («Unidad interior», «Placa de la unidad interior»). Prueba:
 `test_docs_fotos.js`, bloque 2.
 
+**Y en una MONOBLOC no hay unidad interior** (2026-12-04, regla 268 de expedientes): ni se pide su foto
+ni su placa (lo ya subido se queda), y el depósito de ACS no es nunca «integrado», porque no hay unidad
+interior donde meterlo. En la vía FM, además, la inercia tiene sus apartados (`FOTO_INERCIA_DEPOSITO`,
+`FOTO_INERCIA_PLACA`) y la caldera que se queda, el de su desconexión (`FOTO_CALDERA_DESCONEXION`). El
+detalle y lo medido: [criterios-y-operativa-para-pedir-el-fm.md](docs/conocimiento/expedientes/criterios-y-operativa-para-pedir-el-fm.md).
+Prueba: `test_docs_fotos.js`, bloque 4.
+
 ⚠️ `acsEsOtraMaquina` responde **true con los dos nodos en blanco**, y hace bien
 (dos huecos no son "el mismo equipo"). Pero eso no es una declaración: para afirmar
 que son dos aparatos hay que tener IDENTIFICADO el de ACS, o un expediente sin

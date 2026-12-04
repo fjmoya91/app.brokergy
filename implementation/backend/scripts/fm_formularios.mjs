@@ -81,11 +81,14 @@ async function ordenCribado() {
     const salida = opt('--json');
     if (salida) fs.writeFileSync(salida, JSON.stringify({ hoy: new Date().toISOString().slice(0, 10), filas, fuera }, null, 1));
     console.log(`Candidatos ${filas.length} · descartados ${fuera.length}${salida ? ` · JSON en ${salida}` : ''}`);
-    console.log('nº               cliente                     ficha      CEE      vigente €   FM €   prud. €  gana(prud.)  formulario');
+    // «gana(prud.)» es lo que gana el CLIENTE; «nos(prud.)», lo que gana BROKERGY (el umbral de
+    // 1.000 € para pedir el FM en una obra ya ejecutada se mira en esta).
+    console.log('nº               cliente                     ficha      CEE      vigente €   FM €   prud. €  gana(prud.)  nos(prud.)  formulario');
     for (const f of filas.sort((a, b) => (b.ganaPru ?? -1e9) - (a.ganaPru ?? -1e9))) {
         console.log([f.num.padEnd(16), f.cliente.slice(0, 26).padEnd(27), f.ficha.padEnd(10), f.cee.padEnd(8),
             n0(f.eurVig).padStart(9), n0(f.eurFm).padStart(7), n0(f.eurPru).padStart(8),
             (f.ganaPru == null ? '—' : (f.ganaPru >= 0 ? '+' : '') + n0(f.ganaPru)).padStart(11),
+            (f.ganaNos == null ? '—' : (f.ganaNos >= 0 ? '+' : '') + n0(f.ganaNos)).padStart(10),
             '', f.formulario ? f.formulario.etiqueta : (f.ya_fm ? 'ya es FM' : '—'),
             f.bloquea.length ? ` · BLOQUEA: ${f.bloquea[0].slice(0, 60)}` : ''].join(' '));
     }

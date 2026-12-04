@@ -209,8 +209,17 @@ habituales):
   está justificado (ver filtro previo).
 - `FOTO_UNIDAD_EXTERIOR` = unidad exterior nueva instalada, **sola en la foto** (sin splits al lado).
 - `FOTO_UNIDAD_EXTERIOR_PLACA` = placa/etiqueta de la unidad exterior.
-- `FOTO_UNIDAD_INTERIOR` / `FOTO_UNIDAD_INTERIOR_PLACA` = unidad interior/hidrokit y su placa.
-- `FOTO_ACS_DEPOSITO` = depósito de ACS nuevo. Solo si ACS está justificado.
+- `FOTO_UNIDAD_INTERIOR` / `FOTO_UNIDAD_INTERIOR_PLACA` = unidad interior/hidrokit y su placa. En un
+  **monobloc** no hay unidad interior: la app no pide este apartado y no se rellena con otra cosa.
+- `FOTO_ACS_DEPOSITO` = depósito de ACS nuevo: el **interacumulador** con sus tuberías a la bomba de
+  calor, o el **aerotermo** de ACS si es independiente. Solo si ACS está justificado o la obra es FM
+  (`…FM_`).
+- `FOTO_INERCIA_DEPOSITO` / `FOTO_INERCIA_PLACA` = el **depósito de INERCIA** de la calefacción y su
+  placa (opcional). Se distingue del de ACS por sus tuberías: el de inercia va solo entre la bomba y
+  los emisores, sin agua fría de red ni salida a los grifos. **Nunca** en `FOTO_ACS_DEPOSITO`. Ante la
+  duda, fuera y «revisar».
+- `FOTO_CALDERA_DESCONEXION` = la caldera que **se queda** (FM o hibridación) con la llave o el
+  interruptor que la desconecta a mano. No es `FOTO_CALDERA_DESMONTADA`: esa es la que se retira.
 - `FOTO_CALDERA_DESMONTADA` = hueco/estado tras retirar la caldera antigua: el mismo sitio que en
   `FOTO_CALDERA_ANTES`, reconocible, o el equipo nuevo en su lugar, o la caldera ya desmontada con su
   placa (mismo nº de fabricación). **Siempre con comentario del apartado**
@@ -221,6 +230,11 @@ habituales):
   factura/presupuesto incluye partida de ventanas/carpintería.
 - `FOTO_CUBIERTA_ANTES/DESPUES`, `FOTO_FACHADA_ANTES/DESPUES`, `FOTO_SUELO_ANTES`, `FOTO_PLACAS_SOLARES`
   según lo que devuelva `slots[]` — cada uno solo si su actuación está justificada.
+
+**Vía FM (`…FM_`)**: las fotos son condición de la ficha (punto 7). Qué fotos van con cada
+configuración (monobloc, bibloc, interacumulador, aerotermo aparte, caldera que se queda) y qué
+gravedad tiene que falten: [comun/via-fm.md](comun/via-fm.md) §4 y §7. Lo que falte se registra
+con esa gravedad, no como LEVE por defecto.
 
 **Regla de oro:** ante la duda de fase o de slot, **no adivines**: deja esa foto fuera y anótala como
 "revisar". Etiquetar mal una foto corrompe un documento que se firma y se presenta al ministerio; es

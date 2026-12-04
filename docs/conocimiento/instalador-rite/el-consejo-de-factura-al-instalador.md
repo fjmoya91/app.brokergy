@@ -18,8 +18,9 @@ el texto por su cuenta. Pruebas: `node implementation/backend/scripts/test_conse
 
 **REGLA — se manda si FALTA la factura, o si la que hay tiene una incidencia GRAVE que tumba
 la auditoría. Si no, no.** Las que tumban (`GRAVES_QUE_TUMBAN`): `TITULAR`, `EMISOR`,
-`ALCANCE` (no separable), `ALCANCE_SIN_EQUIPO`, `SERIE_DISTINTA`,
-`FECHA` (futura) y `DUPLICADA`. Con una GRAVE el mensaje dice además **qué corregir** de esa
+`ALCANCE` (no separable), `ALCANCE_SIN_EQUIPO`, `SERIE_DISTINTA`, `SIN_SERIE_FM` (desde el
+04/12/2026: un `…FM_` sin el modelo o el nº de serie en la factura; «vale una factura nueva o una
+rectificativa»), `FECHA` (futura) y `DUPLICADA`. Con una GRAVE el mensaje dice además **qué corregir** de esa
 factura (una frase por código, `correccion`). **20/11/2026: `UNIDADES_TERMINALES` sale de la lista** (la ficha
 ya admite cambiar los emisores desde el 11/11/2026; Fran) y la regla «Nada de radiadores, suelo radiante ni otros
 emisores nuevos» del consejo pasa a «Si se cambian o añaden emisores, en líneas aparte con su marca, modelo e importe».
@@ -68,6 +69,13 @@ nuevos; lo demás en líneas aparte; anticipos con el mismo concepto).
 
 Lo que no se sabe va **entre corchetes** ([MARCA], [MODELO], [Nº DE SERIE], [XX] kW…) y no se
 inventa. Cascada: «N bombas de calor … en cascada»; ACS con otra máquina: una línea más.
+
+**Bibloc: las DOS series** (04/12/2026). Si la unidad lleva `modelo_ud_interior`, la línea del equipo
+dice «nº de serie {exterior} (unidad exterior) y {interior} (unidad interior)», con
+`numero_serie_ud_interior` o, si no consta, «[Nº DE SERIE DE LA UNIDAD INTERIOR]». Las dos unidades son
+equipo principal y la ficha FM pide sus series en la factura (punto 6); con una sola, el instalador
+rehacía la factura del consejo y volvía sin la interior (26RES060FM_288 y _318). Lo mira la GRAVE
+`SIN_SERIE_FM` de la lectura de la factura. Una monobloc sigue con una sola serie. Fuente: `equipoTxt`.
 
 ### Por dónde sale
 

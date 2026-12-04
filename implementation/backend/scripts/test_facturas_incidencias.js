@@ -240,5 +240,61 @@ s = sobre({ solicitada: true, ayuda: { estado: 'DENEGADA', cuantia_eur: '1000' }
 ok(s.length === 1 && s[0].severidad === 'LEVE', 'una ayuda DENEGADA no cuenta', JSON.stringify(s));
 ok(sobre(null, 3000).length === 0, 'CAE por debajo de la inversión: nada');
 
+// ── VÍA FM: la factura sin modelo o sin nº de serie es GRAVE (Fran, 04/12/2026) ──
+console.log('\nVía FM: modelo y nº de serie en la factura (punto 6 de la ficha)');
+const equipo = (numero, linea) => detectarIncidenciasFactura({
+    ocr: { totales: { base_imponible: 9000 }, lineas: [{ partida: 'AEROTERMIA', descripcion: 'Bomba de calor', importe_total: 9000, ...linea }] },
+    exp: { numero_expediente: numero, instalacion: {}, documentacion: {} },
+    op: {}, cliente: null, instalador: null,
+}).filter(i => i.codigo === 'SIN_EQUIPO' || i.codigo === 'SIN_SERIE_FM');
+let q = equipo('26RES060FM_12', { marca: 'DAIKIN', modelo: 'EBLA08E3V3' });
+ok(q.length === 1 && q[0].codigo === 'SIN_SERIE_FM' && q[0].severidad === 'GRAVE', 'FM sin nº de serie: GRAVE SIN_SERIE_FM', JSON.stringify(q));
+q = equipo('26RES093FM_3', { marca: 'DAIKIN', numero_serie: 'X123' });
+ok(q.length === 1 && q[0].codigo === 'SIN_SERIE_FM', 'FM (hibridación) sin modelo: GRAVE', JSON.stringify(q));
+q = equipo('26RES060FM_12', { modelo: 'EBLA08E3V3', numero_serie: 'X123' });
+ok(q.length === 1 && q[0].codigo === 'SIN_EQUIPO' && q[0].severidad === 'LEVE', 'FM con modelo y serie pero sin marca: sigue LEVE', JSON.stringify(q));
+q = equipo('26RES060FM_12', { marca: 'DAIKIN', modelo: 'EBLA08E3V3', numero_serie: 'X123' });
+ok(q.length === 0, 'FM con todo: nada', JSON.stringify(q));
+q = equipo('26RES060_12', { marca: 'DAIKIN', modelo: 'EBLA08E3V3' });
+ok(q.length === 1 && q[0].codigo === 'SIN_EQUIPO' && q[0].severidad === 'LEVE', 'la vigente sin nº de serie: LEVE como siempre', JSON.stringify(q));
+// El DEPÓSITO DE INERCIA no es equipo principal (Fran, 04/12/2026: «no volverse locos»):
+// su línea no cuenta, aunque el OCR la etiquete como ACS (26RES060FM_328).
+const conLineas = (numero, lineas) => detectarIncidenciasFactura({
+    ocr: { totales: { base_imponible: 9000 }, lineas },
+    exp: { numero_expediente: numero, instalacion: {}, documentacion: {} },
+    op: {}, cliente: null, instalador: null,
+}).filter(i => i.codigo === 'SIN_EQUIPO' || i.codigo === 'SIN_SERIE_FM');
+const bombaOk = { partida: 'AEROTERMIA', descripcion: 'Bomba de calor', marca: 'DAIKIN', modelo: 'EBLA08E3V3', numero_serie: 'X123', importe_total: 8500 };
+q = conLineas('26RES060FM_12', [bombaOk, { partida: 'ACS', descripcion: 'Depósito de inercia 50 litros', importe_total: 500 }]);
+ok(q.length === 0, 'FM: la inercia sin marca, modelo ni serie no pide nada', JSON.stringify(q));
+q = conLineas('26RES060FM_12', [{ ...bombaOk, numero_serie: null }, { partida: 'ACS', descripcion: 'INCREMENTO DEPÓSITO DE INERCIA 150 LITROS', modelo: 'DIAT 150', numero_serie: '4120260055', importe_total: 500 }]);
+ok(q.length === 1 && q[0].codigo === 'SIN_SERIE_FM', 'FM: la serie de la inercia no tapa la que le falta a la bomba', JSON.stringify(q));
+q = conLineas('26RES060FM_12', [{ ...bombaOk, descripcion: 'Bomba de calor monobloc con depósito de inercia integrado' }]);
+ok(q.length === 0, 'FM: la línea de la bomba que nombra la inercia sigue siendo la bomba', JSON.stringify(q));
+// BIBLOC: la unidad interior también es equipo principal y su serie va en la factura
+// (26RES060FM_288 y _318, 04/12/2026: la factura solo traía la de la exterior).
+const bibloc = (numero, lineas, ud = {}) => detectarIncidenciasFactura({
+    ocr: { totales: { base_imponible: 9000 }, lineas },
+    exp: { numero_expediente: numero, documentacion: {}, instalacion: { aerotermia_cal: [{ marca: 'DAIKIN', modelo: 'ERGA08EV + EHVX08S23E', numero_serie: 'X123', modelo_ud_interior: 'EHVX08S23E', numero_serie_ud_interior: '6620775', ...ud }] } },
+    op: {}, cliente: null, instalador: null,
+}).filter(i => i.codigo === 'SIN_EQUIPO' || i.codigo === 'SIN_SERIE_FM');
+q = bibloc('26RES060FM_12', [bombaOk]);
+ok(q.length === 1 && q[0].codigo === 'SIN_SERIE_FM' && q[0].severidad === 'GRAVE' && /interior/.test(q[0].titulo), 'FM bibloc sin la serie de la interior: GRAVE', JSON.stringify(q));
+q = bibloc('26RES060FM_12', [{ ...bombaOk, descripcion: 'Bomba de calor bibloc, nº de serie X123 (unidad exterior) y 6620775 (unidad interior)' }]);
+ok(q.length === 0, 'FM bibloc con la serie de la interior en el concepto: nada', JSON.stringify(q));
+q = bibloc('26RES060FM_12', [{ ...bombaOk, numero_serie: 'X123 / 6620775' }]);
+ok(q.length === 0, 'FM bibloc con las dos series en su campo: nada', JSON.stringify(q));
+q = bibloc('26RES060FM_12', [bombaOk], { numero_serie_ud_interior: null });
+ok(q.length === 0, 'FM bibloc sin la serie de la interior en el expediente: aquí no se coteja (la pide la auditoría)', JSON.stringify(q));
+q = bibloc('26RES060FM_12', [bombaOk], { modelo_ud_interior: null });
+ok(q.length === 0, 'FM monobloc: solo la serie de la exterior', JSON.stringify(q));
+q = bibloc('26RES060_12', [bombaOk]);
+ok(q.length === 0, 'la vigente bibloc sin la serie de la interior: nada', JSON.stringify(q));
+q = bibloc('26RES060FM_12', [{ ...bombaOk, numero_serie: null }]);
+ok(q.length === 1 && /no indica nº de serie/.test(q[0].titulo), 'FM bibloc sin ninguna serie: una sola GRAVE, la general', JSON.stringify(q));
+const { decidirConsejoFactura } = require('../utils/consejoFactura');
+const dec = decidirConsejoFactura({ incidencias: [{ tipo: 'SIN_SERIE_FM', severidad: 'GRAVE', estado: 'ABIERTA', slot: 'facturas', ref_label: 'Factura F-1' }] });
+ok(dec.mandar && dec.motivo === 'GRAVE', 'SIN_SERIE_FM abierta pide al instalador rehacer la factura (regla 210)', JSON.stringify(dec));
+
 console.log(fallos ? `\n${fallos} comprobación(es) FALLA(N)\n` : '\nTodo correcto.\n');
 process.exit(fallos ? 1 : 0);

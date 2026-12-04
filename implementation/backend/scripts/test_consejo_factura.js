@@ -63,6 +63,18 @@ prueba('SUSTITUCIÓN con ACS y suelo radiante: «para calefacción y ACS» y el 
     assert.match(c.lineas[0], /conectada al suelo radiante existente de la vivienda\.$/);
 });
 
+prueba('BIBLOC: las dos series, la de la exterior y la de la interior (26RES060FM_288 y _318)', () => {
+    const ud = { marca: 'DAIKIN', modelo: 'ERGA08EV + EHVX08S23E', numero_serie: 'J512345', modelo_ud_interior: 'EHVX08S23E', numero_serie_ud_interior: '6620775', potencia: 8 };
+    let c = cf.construirConsejoFactura({ exp: expSustitucion({ aerotermia_cal: ud }), ...base });
+    assert.match(c.lineas[0], /marca DAIKIN, modelo ERGA08EV \+ EHVX08S23E, nº de serie J512345 \(unidad exterior\) y 6620775 \(unidad interior\), de 8 kW,/);
+    assert.strictEqual(c.conHuecos, false);
+    c = cf.construirConsejoFactura({ exp: expSustitucion({ aerotermia_cal: { ...ud, numero_serie_ud_interior: null } }), ...base });
+    assert.match(c.lineas[0], /nº de serie J512345 \(unidad exterior\) y \[Nº DE SERIE DE LA UNIDAD INTERIOR\] \(unidad interior\)/);
+    assert.strictEqual(c.conHuecos, true);
+    c = cf.construirConsejoFactura({ exp: expSustitucion(), ...base });
+    assert.ok(!/unidad interior/.test(c.lineas[0]), 'una monobloc sigue con una sola serie');
+});
+
 prueba('HIBRIDACIÓN: la caldera se queda, regulación y control, y el aviso', () => {
     const c = cf.construirConsejoFactura({ exp: expHibridacion(), ...base });
     assert.strictEqual(c.hibridacion, true);

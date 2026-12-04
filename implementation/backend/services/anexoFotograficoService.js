@@ -54,9 +54,9 @@ const extToMime = (filename) => {
  * cuenta y el parche legacy de FOTO_UNIDAD_INTERIOR solo estaba en el primero:
  * el estado no listaba un slot que el generador SÍ recogía.
  */
-function anexoConcepts(datosCalculo = {}) {
+function anexoConcepts(datosCalculo = {}, opts = {}) {
     const ANTES_CONTEXTO = new Set(['FOTO_FACHADA_PRINCIPAL', 'FOTO_PATIOS_INTERIORES', 'FOTO_PATIO_LUCES']);
-    const concepts = reformaUploadService.buildDocChecklist(datosCalculo || {})
+    const concepts = reformaUploadService.buildDocChecklist(datosCalculo || {}, opts)
         .filter(s => !/^(VIDEO_|DOC_|OTROS_)/.test(s.key) && (s.fase === 'DESPUES' || !ANTES_CONTEXTO.has(s.key)))
         .map(s => ({ key: s.key, label: s.label, fase: s.fase, multiple: !!s.multiple, fullRes: !!s.fullRes }));
     // (Antes había aquí un parche que inyectaba FOTO_UNIDAD_INTERIOR porque el
@@ -83,7 +83,11 @@ async function collectPhotoGroups(datosCalculo = {}) {
     const IMG_EXT = /\.(jpe?g|png|gif|webp|heic|heif|bmp|tiff?)$/i;
     const isImg = (f) => (f.mimeType || '').startsWith('image/') || IMG_EXT.test(f.name || '');
 
-    const concepts = anexoConcepts(dc);
+    // Con la carpeta ya listada: un apartado que se deja de pedir (la unidad interior
+    // de una MONOBLOC, regla 268) sigue entrando si tiene fotos en Drive.
+    const concepts = anexoConcepts(dc, {
+        enDrive: (key) => driveFiles.some(f => isImg(f) && reformaUploadService.fileBelongsToSlot(f.name, key)),
+    });
 
     const toB64 = async (file) => {
         const buffer = await driveService.getFileContent(file.id);

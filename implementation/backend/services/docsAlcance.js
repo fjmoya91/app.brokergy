@@ -172,7 +172,11 @@ function alcanceFromExpediente(exp, opp) {
         // unidad interior? De ahí depende que se pidan una foto o dos.
         acs_equipo_propio: exp ? acsEquipoPropio(inst) : null,
         // Monobloc sin unidad interior: lo rellena `conUdInterior` (mira el catálogo).
+        // Con `true` no se pide «la máquina de dentro» ni su placa (reglas 268 y 269).
         sin_ud_interior: null,
+        // Depósito de INERCIA declarado en Instalación ('deposito' | 'sin_deposito'):
+        // en la vía FM su foto es obligatoria salvo que conste que no lo hay.
+        inercia_modo: inst.inercia_modo || null,
         emisor: familiaEmisor(inst.tipo_emisor),
         piscina: inst.piscina?.activa === true ? true : (exp ? false : null),
         envolvente: envolventeDeclarada(doc.envolvente || e.envolvente),

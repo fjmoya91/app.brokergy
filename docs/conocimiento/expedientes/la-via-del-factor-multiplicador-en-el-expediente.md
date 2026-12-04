@@ -202,8 +202,8 @@ dice su estado.
 | 3.b | Justificación de la preinstalación de la caldera | sube (instalador) | RES060_FM con la caldera que se queda |
 | 3.c | Certificado de inercia | lo cubre el CIFO (hoja propia; el caso y los litros, en Instalación; el mínimo del fabricante, del catálogo) | RES060_FM |
 | 4 | Vivienda habitual: facturas del 1/11 al 31/3 o curva horaria | sube (cliente) + validación | no en un centralizado |
-| 6 | Facturas con nº de serie | las de la obra | siempre |
-| 7 | Informe fotográfico | lo cubre el Anexo Fotográfico | siempre |
+| 6 | Facturas con nº de serie | las de la obra, con el **modelo y la serie de cada equipo principal** (bomba, interacumulador o aerotermo); si no la traen, factura nueva del instalador (04/12/2026). La inercia NO: basta el concepto «depósito de inercia», sin marca, modelo ni serie (Fran, 04/12/2026) | siempre |
+| 7 | Informe fotográfico | lo cubre el Anexo Fotográfico, con los apartados FM: inercia y su placa, interacumulador con sus tuberías o aerotermo, desconexión de la caldera que se queda; en monobloc, sin unidad interior (04/12/2026) | siempre |
 | 8 | Oferta de mantenimiento de 2 años, aceptada o desistida | **genera** · firma el cliente en su enlace | siempre |
 | 9 | Boletín de BT con el aumento de potencia | sube (instalador) | hibridación siempre; RES060_FM si se marca; sin marcar, opcional y dice cuándo |
 | 10 | Puesta en servicio | lo cubre el certificado RITE | siempre |
@@ -213,6 +213,10 @@ dice su estado.
 | 13 | Fichas de la caldera nueva y de la bomba | sube (instalador) | hibridación con la caldera también nueva |
 | S.3 | Anexo B (justificación de consumidor vulnerable) | **genera** · firma el vulnerable en el enlace del cliente | vulnerable (-S) |
 | S.2, S.4–S.7 | Bono social, nota simple o contrato, empadronamiento, compromiso del inquilino, certificado del presidente | sube (cliente) | vulnerable (-S); los dos últimos según el caso |
+
+Qué se comprueba de cada punto, con qué gravedad y cómo se pide lo que falta, en obras en curso y ya
+ejecutadas: «Criterios y operativa para pedir el FACTOR MULTIPLICADOR en obras en curso y ya
+ejecutadas» (04/12/2026, regla 268).
 
 **REGLA — lo que emite el INSTALADOR no se le reclama al CLIENTE.** Como el certificado RITE:
 `aportaInstalador` + `optionalAlways`. Que la ficha lo pide lo dice el panel de la vía FM.
@@ -742,6 +746,14 @@ y la oferta firmada se siguen pidiendo. Solo la RES060_FM (ni hibridaciones ni R
 no cambia. Medido con `check_anexo_cesion_2pag.mjs`: el caso más justo, «FM · con requerimiento», sigue
 cabiendo (p2: 7 px); la D3 real, ~50 px. Un Convenio FM ya firmado sin esta frase sigue valiendo: lo que
 declara está en sus documentos.
+
+**Y declara también el ACS con acumulación (04/12/2026).** Fran: «tienen que llevar, por supuesto,
+depósito de agua caliente sanitaria». El ap. 1 de la ficha pide que la bomba dé calefacción Y ACS, y la
+Octava solo decía que «cubre todo el servicio de la caldera sustituida». Ahora: «que la bomba da
+calefacción y ACS con acumulación y cubre todo el servicio de la caldera sustituida, …». Con «agua
+caliente sanitaria» escrito entero el caso «FM · con requerimiento» se cortaba 9 px; con «ACS» (la
+abreviatura de la propia ficha) sigue en 7 px y la D3 real pasa a 66 px. Las comprobaciones de la app no
+cambian: sin ACS es un AVISO en el expediente (Fran, 07/11) y un GRAVE en la auditoría.
 
 ### El lote
 

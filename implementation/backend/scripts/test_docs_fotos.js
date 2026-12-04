@@ -200,11 +200,68 @@ function quienFm() {
     ok(r.FOTO_UNIDAD_EXTERIOR === 'CLIENTE_O_INSTALADOR', 'una foto de después sigue siendo de cualquiera');
 }
 
+// ── 4. Vía FM y MONOBLOC (regla 268) ────────────────────────────────────────
+function viaFmYMonobloc() {
+    console.log('\n4. Vía FM y MONOBLOC (regla 268)');
+    const base = { estado: 'ACEPTADA', inputs: { boilerHeatingType: 'Caldera de Gas', fuelType: 'gas' } };
+    const lista = (dc) => svc.buildDocChecklist(dc);
+    const claves = (dc) => lista(dc).map(s => s.key);
+    const { contextoFm } = require('../utils/viaFm');
+    const fm = (datos = {}, numero = '26RES060FM_1') => contextoFm({ numero, datos, zona: 'D3' });
+
+    // Monobloc (`sin_ud_interior`, lo rellena docsAlcance.conUdInterior): el ACS va
+    // en un interacumulador aparte, nunca «integrado en la unidad interior».
+    const mono = lista({ ...base, alcance: { acs: true, sin_ud_interior: true, acs_equipo_propio: false } });
+    ok(mono.some(s => s.key === 'FOTO_ACS_DEPOSITO'), 'monobloc con ACS: el depósito se pide aparte (nunca «integrado»)');
+    const monoInt = mono.find(s => s.key === 'FOTO_UNIDAD_INTERIOR');
+    ok(!/depósito/i.test(monoInt?.label || ''), 'monobloc «conjunto»: la unidad interior no dice «con depósito integrado»', monoInt?.label);
+
+    // Fuera de la vía FM: ni inercia ni desconexión.
+    const sinFm = claves({ ...base, alcance: { acs: true } });
+    ok(!sinFm.includes('FOTO_INERCIA_DEPOSITO') && !sinFm.includes('FOTO_CALDERA_DESCONEXION'),
+        'sin vía FM: ni inercia ni desconexión de la caldera');
+
+    // RES060_FM: el depósito de inercia, con su placa opcional.
+    const conFm = lista({ ...base, alcance: { acs: true, fm: fm({ caldera_retirada: true }) } });
+    const inercia = conFm.find(s => s.key === 'FOTO_INERCIA_DEPOSITO');
+    const placaInercia = conFm.find(s => s.key === 'FOTO_INERCIA_PLACA');
+    ok(!!inercia && inercia.required, 'RES060_FM: el depósito de inercia se pide (obligatorio tras aceptar)');
+    ok(!!placaInercia && placaInercia.optionalAlways, 'y su placa, opcional');
+    ok(!conFm.some(s => s.key === 'FOTO_CALDERA_DESCONEXION'), 'caldera retirada: no se pide la desconexión');
+    ok(conFm.some(s => s.key === 'FOTO_CALDERA_DESMONTADA'), 'caldera retirada: la desmontada, como siempre');
+    ok(!claves({ ...base, alcance: { acs: true, fm: fm(), inercia_modo: 'sin_deposito' } }).includes('FOTO_INERCIA_DEPOSITO'),
+        'si Instalación dice «sin depósito», la inercia no se pide');
+    ok(!claves({ ...base, alcance: { acs: true, fm: fm({}, '26RES093FM_1') } }).includes('FOTO_INERCIA_DEPOSITO'),
+        'RES093_FM: sin inercia');
+    ok(claves({ ...base, alcance: { acs: false, fm: fm() } }).includes('FOTO_ACS_DEPOSITO'),
+        'RES060_FM: el depósito de ACS se pide aunque el expediente aún no cambie el ACS');
+
+    // Caldera que se queda (preinstalación, punto 3.b).
+    const seQueda = lista({ ...base, alcance: { acs: true, fm: fm({ caldera_retirada: false }) } });
+    const descon = seQueda.find(s => s.key === 'FOTO_CALDERA_DESCONEXION');
+    ok(!!descon && descon.required && !descon.optionalAlways, 'caldera que se queda: su desconexión, obligatoria');
+    const desm = seQueda.find(s => s.key === 'FOTO_CALDERA_DESMONTADA');
+    ok(!!desm && desm.optionalAlways && !desm.required && /reserva/i.test(desm.noRequeridoMotivo || ''),
+        'y la caldera desmontada no se pide: opcional, con su motivo (la vista la retira vacía)');
+    const sinSaber = lista({ ...base, alcance: { acs: true, fm: fm() } });
+    const desconOpc = sinSaber.find(s => s.key === 'FOTO_CALDERA_DESCONEXION');
+    ok(!!desconOpc && desconOpc.optionalAlways, 'sin saber si se retira: la desconexión, opcional');
+    ok(sinSaber.some(s => s.key === 'FOTO_CALDERA_DESMONTADA'), 'y la desmontada, como siempre');
+
+    // Rótulo del depósito de ACS según qué máquina da el agua caliente.
+    const rotulo = (alc) => lista({ ...base, alcance: { acs: true, fm: fm(), ...alc } })
+        .find(s => s.key === 'FOTO_ACS_DEPOSITO')?.label || '';
+    ok(/aerotermo/i.test(rotulo({ acs_equipo_propio: true })), 'aerotermo aparte: se pide el aerotermo', rotulo({ acs_equipo_propio: true }));
+    ok(/interacumulador/i.test(rotulo({ acs_equipo_propio: false, sin_ud_interior: true })), 'monobloc: el interacumulador con sus tuberías');
+    ok(!/inercia/i.test(rotulo({})), 'en la vía FM el depósito de ACS ya no se llama «/ inercia»', rotulo({}));
+}
+
 (async () => {
     console.log('── Gestor de fotografías ────────────────────────────────');
     await tanda();
     alcance();
     quienFm();
+    viaFmYMonobloc();
     console.log(`\n${fallos ? `✗ ${fallos} comprobación(es) fallida(s)` : '✓ todo correcto'}\n`);
     process.exit(fallos ? 1 : 0);
 })();

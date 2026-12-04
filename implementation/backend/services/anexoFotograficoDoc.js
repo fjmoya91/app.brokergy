@@ -40,7 +40,9 @@ const ANEXO_ACTUACIONES = [
         bandAntes: 'Antes · Situación inicial',
         bandDespues: 'Después · Actuación ejecutada',
         antes: ['FOTO_CALDERA_ANTES', 'FOTO_PLACA_CALDERA_ANTES', 'FOTO_EMISORES_ANTES', 'FOTO_ACS_ANTES'],
-        despues: ['FOTO_UNIDAD_EXTERIOR', 'FOTO_UNIDAD_EXTERIOR_PLACA', 'FOTO_UNIDAD_INTERIOR', 'FOTO_UNIDAD_INTERIOR_PLACA', 'FOTO_ARMARIO_SUELO_RADIANTE', 'FOTO_ACS_DEPOSITO', 'FOTO_HIBRIDACION', 'FOTO_CALDERA_DESMONTADA'],
+        // Vía FM (regla 268): la inercia y su placa van tras el depósito de ACS, y la
+        // desconexión de la caldera que se queda, tras la caldera desmontada.
+        despues: ['FOTO_UNIDAD_EXTERIOR', 'FOTO_UNIDAD_EXTERIOR_PLACA', 'FOTO_UNIDAD_INTERIOR', 'FOTO_UNIDAD_INTERIOR_PLACA', 'FOTO_ARMARIO_SUELO_RADIANTE', 'FOTO_ACS_DEPOSITO', 'FOTO_INERCIA_DEPOSITO', 'FOTO_INERCIA_PLACA', 'FOTO_HIBRIDACION', 'FOTO_CALDERA_DESMONTADA', 'FOTO_CALDERA_DESCONEXION'],
     },
     {
         id: 'ventanas',
