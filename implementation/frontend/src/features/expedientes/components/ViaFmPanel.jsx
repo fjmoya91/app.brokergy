@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useModal } from '../../../context/ModalContext';
-import { GENERADORES_FM, avisosDocumentoFm, buildOfertaMantenimientoHtml } from '../logic/documentosFm';
+import { GENERADORES_FM, IMPORTE_MANTENIMIENTO_FM, avisosDocumentoFm, buildOfertaMantenimientoHtml } from '../logic/documentosFm';
 import { cifrasViaFm, FM_PRESENTACION } from '../logic/convenioFm';
 import { prudenteViaFm, motivosPrudenteTxt } from '../../calculator/logic/viaFm';
 import { getClientCaeRate } from '../utils/docGenerators';
@@ -624,9 +624,9 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
                     <div className="flex items-start justify-between gap-4 py-2 max-md:flex-col max-md:gap-2">
                         <div className="min-w-0">
                             <span className="text-xs text-white/60 font-bold">Importe de la oferta de mantenimiento</span>
-                            <p className="text-[11px] text-white/30 mt-0.5 leading-snug">Como se escribe en el documento («180 €/año, IVA incluido»). Vacío: una línea para completarlo a mano.</p>
+                            <p className="text-[11px] text-white/30 mt-0.5 leading-snug">Vacío sale el de la casa, {IMPORTE_MANTENIMIENTO_FM}. Solo se escribe si esta obra lleva otro, como saldrá en el documento.</p>
                         </div>
-                        <input className={`${INPUT} md:max-w-[260px]`} placeholder="180 €/año, IVA incluido" value={datos.mantenimiento_importe || ''} onChange={(e) => cambiar({ mantenimiento_importe: e.target.value })} />
+                        <input className={`${INPUT} md:max-w-[260px]`} placeholder={IMPORTE_MANTENIMIENTO_FM} value={datos.mantenimiento_importe || ''} onChange={(e) => cambiar({ mantenimiento_importe: e.target.value })} />
                     </div></>}
                     {!reh && datos.vulnerable && (
                         <>

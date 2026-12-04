@@ -274,15 +274,23 @@ console.log('\n— Los documentos que GENERA la app (Anexo A, declaración, F/G,
         ok(hojas(h) === 1 && h.includes('26RES060FM_9'), `${g}: una hoja, con el nº de expediente`);
     }
     const avis = docFm.avisosDocumentoFm('oferta_mantenimiento', expFm, cxF, {});
-    ok(avis.some((t) => /el cliente elige en su enlace/.test(t)) && avis.some((t) => /Sin importe/.test(t)), 'sin decidir el mantenimiento ni el importe, el panel lo avisa (y que el cliente elige al firmar)');
+    ok(avis.some((t) => /el cliente elige en su enlace/.test(t)), 'sin decidir el mantenimiento, el panel avisa de que el cliente elige al firmar');
+    ok(!avis.some((t) => /importe/i.test(t)), 'sin importe escrito no hay aviso: sale el de la casa (Fran, 04/12/2026)');
     // Las versiones marcadas (las que el cliente elige en su enlace) llevan su casilla y una sola.
     const marca = (d) => docFm.buildOfertaMantenimientoHtml(expFm, cxF, {}, { decision: d });
     const enBlanco = docFm.buildOfertaMantenimientoHtml(expFm, cxF, {});
     ok(hojas(marca('acepta')) === 1 && hojas(marca('desiste')) === 1, 'oferta de mantenimiento marcada: una hoja cada versión');
     ok(marca('acepta') !== enBlanco && marca('desiste') !== enBlanco && marca('acepta') !== marca('desiste'), 'las dos versiones marcadas difieren entre sí y del papel en blanco');
     ok(/voluntario/.test(enBlanco) && /NO ACEPTO/.test(enBlanco) && /revisi[oó]n anual/.test(enBlanco), 'la oferta dice que es voluntaria, trae ACEPTO / NO ACEPTO y la revisión anual');
+    // El importe por defecto: 240 € al año, en el papel y en las dos versiones, sin la línea de puntos.
+    const imp240 = 'Importe: <b>240,00 €/año (IVA incluido)</b>.';
+    ok(docFm.IMPORTE_MANTENIMIENTO_FM === '240,00 €/año (IVA incluido)', 'el importe de la casa: 240,00 €/año (IVA incluido)');
+    ok([enBlanco, marca('acepta'), marca('desiste')].every((h) => h.includes(imp240) && !/Importe: <b>\.{4,}/.test(h)),'sin importe escrito, el papel y las dos versiones salen con 240 €/año, sin línea para rellenar');
+    ok(docFm.buildOfertaMantenimientoHtml(expFm, cxF, { mantenimiento_importe: '  ' }).includes(imp240), 'un importe en blanco (solo espacios) también saca el de la casa');
+    const otro = docFm.buildOfertaMantenimientoHtml(expFm, cxF, { mantenimiento_importe: '180 €/año, IVA incluido' });
+    ok(otro.includes('Importe: <b>180 €/año, IVA incluido</b>.') && !otro.includes('240,00'), 'si el panel lleva otro importe, sale ese y no el de la casa');
     const avis2 = docFm.avisosDocumentoFm('oferta_mantenimiento', expFm, cxF, { mantenimiento: 'desiste', mantenimiento_importe: '150 €' });
-    ok(!avis2.some((t) => /acepta o desiste|Sin importe/.test(t)), 'decidido y con importe, ya no');
+    ok(!avis2.some((t) => /acepta o desiste|importe/i.test(t)), 'decidido y con importe, ya no');
 }
 
 console.log('\n— El consentimiento del IRPF (punto 12) —');

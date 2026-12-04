@@ -151,7 +151,7 @@ enums estrictos). Está en la BLACKLIST de `normalizeData` (sus enums van en min
 `tipologia`, `vulnerable`, `caldera_retirada`, `bt_aplica`, `caldera_nueva`, `vivienda_habitual`
 (`facturas` | `curva`), `inquilino`, `centralizado_mixto`, `facturas_luz[]`, `activada_at` y, para
 los documentos que genera la app, `mantenimiento` (`acepta` | `desiste` | null), `mantenimiento_importe`
-(texto libre, ≤ 60), `anexo_b_casilla` (`renta` | `severo` | `no_fn` | null) y `vulnerable_persona`
+(texto libre, ≤ 60; vacío, la oferta lleva el de la casa, 240,00 €/año), `anexo_b_casilla` (`renta` | `severo` | `no_fn` | null) y `vulnerable_persona`
 (`{ nombre, nif, domicilio, telefono, email }`, solo si el vulnerable no es el titular).
 
 **La única excepción: el ALTA siembra el vulnerable** (2026-11-09). Al aceptar, el cliente dice si tiene
@@ -285,7 +285,18 @@ no se borra. El panel pide confirmación antes de regenerar uno firmado.
 
 Los datos que solo piden estos documentos se rellenan en la sección 2 del panel (`via_fm`, ver «Los
 datos de la vía»):
-- **oferta de mantenimiento**: la casilla acepta / desiste. El importe no es obligatorio: sin él queda una línea para escribirlo a mano. Sin elegir (lo normal), ver la regla de abajo.
+- **oferta de mantenimiento**: la casilla acepta / desiste y, solo si esa obra lleva otro, el importe.
+  Sin elegir la casilla (lo normal), ver la regla de abajo.
+
+**REGLA — la oferta de mantenimiento sale SIEMPRE con 240,00 €/año (IVA incluido) si nadie escribe
+otro** (Fran, 04/12/2026: «En el contrato de mantenimiento de FM pon por defecto 240 € anuales a todos y
+siempre que salga así relleno automático»). `IMPORTE_MANTENIMIENTO_FM` en
+[documentosFm.js](implementation/frontend/src/features/expedientes/logic/documentosFm.js), leído con
+`importeMantenimientoFm(via)`: el `mantenimiento_importe` del panel si trae texto; vacío o solo espacios,
+el de la casa. Vale para el PDF de papel y las dos versiones marcadas. Ya no queda la línea de puntos
+para escribirlo a mano, ni el aviso «Sin importe». No se escribe en `via_fm`: así, cambiar el de la casa
+cambia todas las obras que no llevan uno propio, y las ya generadas no se tocan hasta volver a
+«Generar». El texto es el mismo que se escribía a mano en 26RES060FM_285, el primero que salió así.
 
 **REGLA — la oferta de mantenimiento sin decidir la ELIGE el cliente en su enlace** (Fran, 30/11/2026:
 «un contrato de mantenimiento tipo muy sencillote […] que al cliente le dé la opción de rehusarlo […] con
@@ -314,8 +325,9 @@ Lo que falta no bloquea la generación: `avisosDocumentoFm` lo dice debajo de ca
 - sin firmante o sin su DNI;
 - sin tipología;
 - sin la letra del CEE;
-- sin casilla;
-- sin importe.
+- sin casilla.
+
+El importe ya no se avisa: sin él sale el de la casa (240 €/año, ver arriba).
 
 Medido con `check_documentos_fm.mjs`. La maqueta del Anexo A (hasta el 03/12/2026; desde entonces sale el
 impreso oficial, de tres hojas) cabe en dos hojas por cedente (con tres cedentes, seis)

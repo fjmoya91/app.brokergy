@@ -327,6 +327,18 @@ export function buildInformadoFgHtml(expediente, ctx = {}, datos = null) {
 
 // ── 4 · Oferta del contrato de MANTENIMIENTO (punto 8) ──────────────────────
 /**
+ * El importe de la oferta cuando nadie escribe otro (Fran, 04/12/2026: «pon por
+ * defecto 240 € anuales a todos y siempre que salga así relleno automático»). El
+ * mismo texto que se escribía a mano en el panel, para que el PDF no cambie.
+ */
+export const IMPORTE_MANTENIMIENTO_FM = '240,00 €/año (IVA incluido)';
+
+/** El importe que sale en la oferta: el escrito en el panel o, vacío, el de la casa. */
+export function importeMantenimientoFm(via = {}) {
+    return String(via?.mantenimiento_importe || '').trim() || IMPORTE_MANTENIMIENTO_FM;
+}
+
+/**
  * La ficha pide «copia de la oferta del contrato de mantenimiento de la nueva
  * instalación térmica emitida por la empresa habilitada, con firma de aceptación
  * o el desistimiento por parte del propietario, por un período de al menos 2
@@ -336,14 +348,15 @@ export function buildInformadoFgHtml(expediente, ctx = {}, datos = null) {
  * las dos van en blanco para el papel y el panel genera además las dos versiones
  * marcadas (`opts.decision`), para que el cliente ELIJA en su enlace antes de
  * firmar con certificado o con el dedo (Fran, 30/11/2026: «si es con firma
- * digital, que sea una pregunta más del formulario»). El importe, si se sabe.
+ * digital, que sea una pregunta más del formulario»). El importe: el del panel
+ * si se ha escrito otro; si no, SIEMPRE el de la casa, `IMPORTE_MANTENIMIENTO_FM`.
  */
 export function buildOfertaMantenimientoHtml(expediente, ctx = {}, datos = null, opts = {}) {
     const D = datosDocumentoFm(expediente, ctx, datos);
     const E = D.empresa;
     // 'acepta' | 'desiste' | null — la versión marcada manda sobre la del panel.
     const decision = opts.decision !== undefined ? opts.decision : (D.via.mantenimiento || null);
-    const importe = String(D.via.mantenimiento_importe || '').trim();
+    const importe = importeMantenimientoFm(D.via);
     const cuerpo = `
     <div class="fm-titulo">Oferta de contrato de mantenimiento<br>de la instalación térmica</div>
     <div class="fm-sub">Ficha ${esc(D.ficha.codigo)} · punto 8 · período de al menos 2 años desde la puesta en servicio</div>
@@ -362,7 +375,7 @@ export function buildOfertaMantenimientoHtml(expediente, ctx = {}, datos = null,
     <div class="fm-sec">3. Oferta</div>
     <p class="fm-p">${val(E.nombre)} ofrece al propietario el <b>mantenimiento de la nueva instalación térmica</b>, con las operaciones y la periodicidad del programa de mantenimiento preventivo que establece el Reglamento de Instalaciones Térmicas en los Edificios (RITE, IT 3) para una instalación de sus características, <b>durante un período de al menos 2 años desde la fecha de su puesta en servicio</b>.</p>
     <p class="fm-p">Incluye, como mínimo, <b>una revisión anual</b> de la bomba de calor y de la instalación (circuitos, filtros, purgado, regulación y, en su caso, el depósito de ACS), anotada en su registro de mantenimiento.</p>
-    <p class="fm-p">Importe: <b>${importe ? esc(importe) : '................ €/año'}</b>${importe ? '' : ' (IVA incluido)'}. Aceptarla es <b>voluntario</b>: el propietario puede rehusarla.</p>
+    <p class="fm-p">Importe: <b>${esc(importe)}</b>. Aceptarla es <b>voluntario</b>: el propietario puede rehusarla.</p>
     <div class="fm-sec">4. Decisión del propietario (márquese una)</div>
     <div class="fm-check"><div class="fm-box">${cb(decision === 'acepta')}</div><span><b>ACEPTO</b> la presente oferta de contrato de mantenimiento.</span></div>
     <div class="fm-check"><div class="fm-box">${cb(decision === 'desiste')}</div><span><b>NO ACEPTO</b> la presente oferta: desisto de contratar el mantenimiento ofrecido.</span></div>
@@ -439,7 +452,6 @@ export function avisosDocumentoFm(genera, expediente, ctx = {}, datos = null) {
     if (genera === 'informado_fg' && !ctx.letraFg) a.push('No se conoce la letra del CEE: el documento dirá «F o G».');
     if (genera === 'oferta_mantenimiento') {
         if (!D.via.mantenimiento) a.push('Sin decidir: sale en blanco para el papel y, además, marcada de las dos formas; el cliente elige en su enlace antes de firmar con certificado o con el dedo.');
-        if (!String(D.via.mantenimiento_importe || '').trim()) a.push('Sin importe: queda una línea para completarlo a mano.');
     }
     if (genera === 'anexo_b' && !D.via.anexo_b_casilla) a.push('Sin casilla marcada: solo vale firmado en papel, marcándola a mano.');
     return a;
