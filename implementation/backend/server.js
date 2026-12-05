@@ -104,6 +104,9 @@ app.use('/api/acciones', require('./routes/acciones'));
 // El mismo parte, dentro de la app (con sesión de staff): cola de trabajo por bloque
 // y por destinatario + envío en bloque. Gemelo INTERNO de /api/acciones.
 app.use('/api/seguimiento', require('./routes/seguimiento'));
+// El agente de los LEADS de la web («Calcula tu ayuda»): estado, vuelta en seco y exclusiones.
+// Servicio: services/leadsWeb.js (nace APAGADO, LEADS_WEB_ENABLED).
+app.use('/api/leads-web', require('./routes/leadsWeb'));
 // CEE contratados SUELTOS (fuera del negocio CAE): tabla `cee_directos`, carpetas
 // en "26. CERTIF. EFICIENCIA ENER / 1. PRODUCCION". Rutas propias a propósito —
 // no comparten tabla ni handlers con /api/expedientes.
@@ -354,6 +357,14 @@ if (require.main === module) {
       require('./services/fmAnexosAuto').start();
     } catch (err) {
       console.warn('[fm-anexos] no se pudo iniciar:', err.message);
+    }
+    // A los que piden «Calcula tu ayuda» en la web: UN mensaje con lo que falta, dos
+    // recordatorios y, si dan señales, aviso a Fran. Nace APAGADO (LEADS_WEB_ENABLED) y,
+    // encendido, en modo copia (LEADS_WEB_MODO=real para escribir al lead).
+    try {
+      require('./services/leadsWeb').start();
+    } catch (err) {
+      console.warn('[leads-web] no se pudo iniciar:', err.message);
     }
   });
 }

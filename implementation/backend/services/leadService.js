@@ -350,7 +350,7 @@ async function generateOpportunityId(fichaType) {
  * @param {string|null} params.prescriptorId UUID del prescriptor (resuelto en la ruta).
  * @returns {Promise<{ id_oportunidad: string, oportunidad_uuid: string, cliente_id: string, lead_score: number }>}
  */
-async function createLead({ contacto, catastro, funnel, calculatorInputs, precomputedResult, demandaCalefaccionPorM2, geoContext, partnerSlug, prescriptorId, mode = 'public', creatorUser = null, docsOcr = null, viaFm = null }) {
+async function createLead({ contacto, catastro, funnel, calculatorInputs, precomputedResult, demandaCalefaccionPorM2, geoContext, partnerSlug, prescriptorId, mode = 'public', creatorUser = null, docsOcr = null, viaFm = null, deliveryPreference = null }) {
     // 1. Validaciones mínimas — fail-fast antes de tocar BD
     const isInternal = mode === 'internal';
 
@@ -492,6 +492,11 @@ async function createLead({ contacto, catastro, funnel, calculatorInputs, precom
         // (`resumenViaFm`, logic/viaFm.js). Solo de ADMIN: financialScrub la quita
         // a quien no lo es. La pasan el formulario público y el alta desde WhatsApp.
         ...(viaFm ? { via_fm: viaFm } : {}),
+
+        // Cómo pidió el lead que le contáramos el resultado: ['email'|'whatsapp'|'tecnico'].
+        // El agente de los leads de la web le escribe por ese canal (services/leadsWeb.js).
+        // En minúscula a propósito: `datos_calculo` está en la BLACKLIST de normalizeData.
+        ...(Array.isArray(deliveryPreference) && deliveryPreference.length ? { delivery_preference: deliveryPreference } : {}),
 
         // Respuestas raw del funnel para auditoría / reprocesado futuro
         landing_funnel: funnel || {},

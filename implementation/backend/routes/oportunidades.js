@@ -433,6 +433,8 @@ router.post('/', enforceAuth, async (req, res) => {
             const META_KEYS = ['origen', 'consent_email', 'consent_whatsapp', 'lead_score',
                                'lead_caliente', 'partner_slug', 'timeline', 'motivacion',
                                'warning_biomasa_aplicado', 'landing_funnel', 'solicita_instalador',
+                               // Por dónde pidió el lead el resultado (lo lee services/leadsWeb.js).
+                               'delivery_preference',
                                // Lo que el CLIENTE confirmó de su vivienda al aceptar: lo escribe
                                // /api/public/aceptar y la calculadora no lo manda.
                                'confirmacion_cliente'];

@@ -81,13 +81,14 @@ async function presupuestoNote(partner, { conIrpf = true } = {}) {
     });
 }
 
-// Línea de urgencia opcional según caldera antigua / prisa del cliente
+// Línea de urgencia opcional según caldera antigua / prisa del cliente.
+// Sin emojis (Fran, 05/12/2026): los mensajes al lead van como los escribe una persona.
 function urgencyLine(edadCaldera, timeline) {
     if (edadCaldera === '>20') {
-        return '⏳ Con una caldera de más de 20 años, el cambio se amortiza mucho antes y reduces el riesgo de una avería en pleno invierno.';
+        return 'Con una caldera de más de 20 años, el cambio se amortiza mucho antes y reduces el riesgo de una avería en pleno invierno.';
     }
     if (timeline === 'urgente' || timeline === '1_mes') {
-        return '⏳ Como nos has indicado que tienes algo de prisa, le damos prioridad a tu caso.';
+        return 'Como nos has indicado que tienes algo de prisa, le damos prioridad a tu caso.';
     }
     return null;
 }
@@ -139,9 +140,11 @@ async function buildWhatsAppMessage({
     lines.push(`¡Hola ${fn}!`);
     lines.push('');
 
+    // Sin emojis y sin presentarse («Te escribimos de BROKERGY…»): el lead acaba de
+    // escribirnos él, y la firma ya dice quién somos (Fran, 05/12/2026).
     if (type === 'suave') {
         if (partner && partner.nombre) {
-            lines.push(`Te escribimos de BROKERGY, partner energético de *${partner.nombre}*. Hemos recibido tu solicitud para ${prod} (Ref. *${idOportunidad}*). ¡Gracias!`);
+            lines.push(`Hemos recibido la solicitud que nos has hecho a través de *${partner.nombre}* para ${prod} (Ref. *${idOportunidad}*). ¡Gracias!`);
         } else {
             lines.push(`Hemos recibido tu solicitud para ${prod} (Ref. *${idOportunidad}*). ¡Gracias!`);
         }
@@ -149,7 +152,7 @@ async function buildWhatsAppMessage({
         lines.push('Un técnico especialista revisará tu expediente y te contactará lo antes posible para darte una propuesta de ayudas a tu medida.');
         if (uploadLink) {
             lines.push('');
-            lines.push('📸 Mientras tanto, puedes adelantar el proceso subiendo unas fotos de tu vivienda e instalación actual (2 min desde el móvil):');
+            lines.push('Mientras tanto, puedes adelantar el proceso subiendo unas fotos de tu vivienda e instalación actual (2 min desde el móvil):');
             lines.push(uploadLink);
         }
         lines.push('');
@@ -159,26 +162,25 @@ async function buildWhatsAppMessage({
 
     // ── PROPUESTA COMPLETA ──
     if (partner && partner.nombre) {
-        lines.push(`Te escribimos de BROKERGY, partner energético de *${partner.nombre}*, sobre la simulación que solicitaste a través de ${partner.nombre} para ${prod} (Ref. *${idOportunidad}*).`);
+        lines.push(`Hemos calculado la simulación de ayudas que nos has pedido a través de *${partner.nombre}* para ${prod} (Ref. *${idOportunidad}*).`);
     } else {
-        lines.push(`Te escribimos de BROKERGY. Hemos calculado tu simulación de ayudas para ${prod} (Ref. *${idOportunidad}*).`);
+        lines.push(`Hemos calculado tu simulación de ayudas para ${prod} (Ref. *${idOportunidad}*).`);
     }
     lines.push('');
-    lines.push('🔹 *Resumen de tus ayudas:*');
+    lines.push('*Resumen de tus ayudas:*');
     lines.push('');
-    lines.push(`✅ Bono Energético BROKERGY (CAE): *${fmtEur(cae)}*.`);
+    lines.push(`- Bono Energético BROKERGY (CAE): *${fmtEur(cae)}*.`);
     if (Number(irpf) > 0) {
-        lines.push('');
-        lines.push(`✅ Deducción estimada en tu IRPF: *${fmtEur(irpf)}*, si eres propietario de la vivienda y tienes retenciones (dejamos toda la parte técnica lista para que la solicites).`);
+        lines.push(`- Deducción estimada en tu IRPF: *${fmtEur(irpf)}*, si eres propietario de la vivienda y tienes retenciones (dejamos toda la parte técnica lista para que la solicites).`);
     }
     lines.push('');
-    lines.push(`💡 *Total de ayudas: hasta ${fmtEur(Number(cae) + Number(irpf))}.*`);
-    lines.push(`🏠 *Inversión neta tras ayudas: ${fmtEur(neta)}.*`);
+    lines.push(`*Total de ayudas: hasta ${fmtEur(Number(cae) + Number(irpf))}.*`);
+    lines.push(`*Inversión neta tras ayudas: ${fmtEur(neta)}.*`);
 
     if (Number(ahorro) >= AHORRO_LOW_THRESHOLD) {
-        lines.push(`⚡ *Ahorro estimado en factura: ${fmtEur(ahorro)} al año.*`);
+        lines.push(`*Ahorro estimado en factura: ${fmtEur(ahorro)} al año.*`);
     } else {
-        lines.push(`🌱 Además, ganas en confort estable todo el año y dejas de depender ${fuelDependPhrase(fuelLabel)} y de sus subidas de precio.`);
+        lines.push(`Además, ganas en confort estable todo el año y dejas de depender ${fuelDependPhrase(fuelLabel)} y de sus subidas de precio.`);
     }
 
     const urg = urgencyLine(edadCaldera, timeline);
@@ -189,7 +191,7 @@ async function buildWhatsAppMessage({
 
     if (uploadLink) {
         lines.push('');
-        lines.push('📸 Para cerrar tu propuesta definitiva solo necesitamos unas fotos de tu vivienda e instalación actual. 2 minutos desde el móvil:');
+        lines.push('Para cerrar tu propuesta definitiva solo necesitamos unas fotos de tu vivienda e instalación actual. 2 minutos desde el móvil:');
         lines.push(uploadLink);
     }
 
@@ -198,7 +200,7 @@ async function buildWhatsAppMessage({
 
     if (presupuestoEstimado) {
         lines.push('');
-        lines.push('ℹ️ ' + await presupuestoNote(partner, { conIrpf: Number(irpf) > 0 }));
+        lines.push(await presupuestoNote(partner, { conIrpf: Number(irpf) > 0 }));
     }
 
     return lines.join('\n');

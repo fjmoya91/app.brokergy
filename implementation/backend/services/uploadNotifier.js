@@ -175,6 +175,11 @@ async function trasLaTanda(oportunidadUuid, bucket, total) {
         const subido = [...bucket.slots.values()].map(s => s.label).slice(0, 4).join(', ');
         await require('./esperasWhatsapp').cerrarPorSubida(oportunidadUuid,
             `ha subido ${total} archivo${total === 1 ? '' : 's'} por el enlace (${subido})`);
+
+        // Si era un lead de la web al que el agente había escrito, subir es su respuesta:
+        // deja de recordárselo y avisa a Fran (leadsWeb; apagado por defecto, nunca lanza).
+        await require('./leadsWeb').cerrarPorSubida(oportunidadUuid,
+            `ha subido ${total} archivo${total === 1 ? '' : 's'} por el enlace (${subido})`);
     } catch (e) {
         console.error('[UploadNotify] trasLaTanda:', e.message);
     }

@@ -318,6 +318,14 @@ router.post('/lead', requireAuth, geoGate, async (req, res) => {
         }
     }
 
+    // delivery_preference llega como array desde el frontend. Se GUARDA (solo los tres valores
+    // conocidos): el agente de los leads de la web escribe por el canal que el lead eligió
+    // (services/leadsWeb.js). Sin elegir nada, «que me llame un técnico», como siempre.
+    const CANALES_ENTREGA = ['email', 'whatsapp', 'tecnico'];
+    const deliveryArr = [...new Set((Array.isArray(delivery_preference) ? delivery_preference : [delivery_preference])
+        .map(v => String(v || '').trim().toLowerCase()).filter(v => CANALES_ENTREGA.includes(v)))];
+    if (!deliveryArr.length) deliveryArr.push('tecnico');
+
     // 4. Delegar al servicio
     try {
         const result = await createLead({
@@ -333,12 +341,9 @@ router.post('/lead', requireAuth, geoGate, async (req, res) => {
             mode: isInternalReq ? 'internal' : 'public',
             creatorUser: req.user || null,
             viaFm,
+            deliveryPreference: isInternalReq ? null : deliveryArr,
         });
 
-        // delivery_preference llega como array desde el frontend
-        const deliveryArr = Array.isArray(delivery_preference)
-            ? delivery_preference
-            : (delivery_preference ? [delivery_preference] : ['tecnico']);
         const wantsWA      = deliveryArr.includes('whatsapp');
         const wantsEmail   = deliveryArr.includes('email');
         const wantsTecnico = deliveryArr.includes('tecnico');
