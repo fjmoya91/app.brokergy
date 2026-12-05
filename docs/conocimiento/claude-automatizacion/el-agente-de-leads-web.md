@@ -2,19 +2,24 @@
 
 ## El agente de leads web: email o WhatsApp, «llamar» y relevo al comercial (2026-12-05)
 
-**Estado (05/12/2026): hecho en local, sin commit ni deploy, y sin encender.**
+**Estado (05/12/2026, 16:41 Madrid): desplegado (commit 03bff3ea) y ENCENDIDO EN COPIA en el VPS.
+Al lead no le sale nada; las copias van al grupo de Fran.**
 
 - El código está ([services/leadsWeb.js](implementation/backend/services/leadsWeb.js), ver «Cómo
-  está hecho»), con su prueba (`scripts/test_leads_web.js`) y una vuelta en seco contra
-  PRODUCCIÓN que solo leyó. **No ha salido ningún mensaje.**
-- Nace apagado (`LEADS_WEB_ENABLED`) y, encendido, en modo COPIA: todo le llega a Fran, nada al
-  lead. Para escribir al lead hace falta `LEADS_WEB_MODO=real`.
+  está hecho»), con su prueba (`scripts/test_leads_web.js`).
+- `.env` del VPS («Sí, en copia», Fran, 05/12/2026): `LEADS_WEB_ENABLED=true`,
+  `LEADS_WEB_MODO=copia`, `LEADS_WEB_EXCLUIR=26RES060_OP479`. Respaldo del `.env` anterior:
+  `.env.bak.leadsweb.20261205_154057`. Sin `LEADS_WEB_PRUEBA` ni `LEADS_WEB_AVISOS`: las copias
+  van a `ASISTENTE_WHATSAPP_GRUPO`. Al arrancar, el log dice «[leads-web] activo en modo COPIA».
+- Vuelta en seco dentro del contenedor tras el deploy: 93 leads, 22 pendientes, la OP479 fuera, la
+  tabla sigue con 0 filas. Era sábado: la primera vuelta de verdad es el lunes a las 7:00.
+- [scripts/leads_web_schema.sql](implementation/backend/scripts/leads_web_schema.sql) **ejecutado
+  en Supabase** el 05/12/2026: la tabla `leads_web_contactos` (RLS, solo `service_role`), la RPC
+  del historial (EXECUTE solo para `service_role`; se le quitó también a `anon` y `authenticated`,
+  que en Supabase no caen con `FROM PUBLIC`) y el índice `oportunidades_origen_idx` (CONCURRENTLY).
 - La regla 246 **no tiene la letra (h)**. Fran contestó el 05/12/2026 a las preguntas de diseño
   (ver «Lo que decidió Fran»); esas respuestas **no son un «sí» para enviar nada**. El modo real
   espera a la letra (h) y a la decisión 8 (el buzón y los topes).
-- La tabla `leads_web_contactos`, la RPC del historial y el índice de la lista están en
-  [scripts/leads_web_schema.sql](implementation/backend/scripts/leads_web_schema.sql), **sin
-  ejecutar** en Supabase.
 
 ### El problema
 
@@ -541,17 +546,19 @@ el «no podemos» (M) y la cesión ya firmada (Z), que son borradores para Fran.
 
 Antes del modo real, una semana en modo copia.
 
-### Lo que falta para encenderlo
+### Del encendido al modo real
 
-1. **Ejecutar** [scripts/leads_web_schema.sql](implementation/backend/scripts/leads_web_schema.sql)
-   en Supabase: la tabla, la RPC y el índice. Sin la tabla, cada vuelta acaba en `ok: false` con
-   el error y no envía nada (en seco sí sale, y dice que la tabla no se ha podido leer).
-2. **Commit, push y deploy**, con el «sí» de Fran.
-3. **En el `.env` del VPS**: `LEADS_WEB_ENABLED=true`, `LEADS_WEB_MODO=copia`,
-   `LEADS_WEB_EXCLUIR=26RES060_OP479` y, si se quiere, `LEADS_WEB_PRUEBA` y `LEADS_WEB_IMAP=true`.
-4. **Una semana en copia**, mirando lo que llega a Fran.
+1. ~~Ejecutar el SQL en Supabase~~: hecho el 05/12/2026. Sin la tabla, cada vuelta acabaría en
+   `ok: false` con el error y no enviaría nada.
+2. ~~Commit, push y deploy~~: 03bff3ea, desplegado el 05/12/2026.
+3. ~~`.env` del VPS en copia~~: hecho el 05/12/2026 (ver «Estado»). Sin `LEADS_WEB_PRUEBA` ni
+   `LEADS_WEB_IMAP`.
+4. **Una semana en copia**, desde el lunes 07/12/2026, mirando lo que llega a Fran.
 5. **La letra (h)** en la regla 246 y **la decisión 8** (buzón y topes). Con las dos, y solo
-   entonces, `LEADS_WEB_MODO=real`.
+   entonces, `LEADS_WEB_MODO=real` (con respaldo del `.env` y `--force-recreate backend`).
+
+Apagarlo: `LEADS_WEB_ENABLED=false` (o quitar la línea) y `docker compose up -d --force-recreate
+backend`.
 
 Y aparte, sin parar el arranque:
 
