@@ -11,8 +11,9 @@ import { lienzoAMundo, areaPoligono, simplificarTrazo } from '../logic/geometria
 import { husoDe } from '../logic/ortofoto';
 import { CampoDecimal } from '../../../components/CampoDecimal';
 import { dondeSobra, dondeSigue, nombreDeNivel } from '../logic/cuerposEnvolvente';
-import { claveExtras, claveInstalacion, equipoNuevo, esTerciarioCe3x, etiquetaTipoCe3x,
-         tipoCe3xDe, versionCe3xDe, etiquetaVersionCe3x } from '../logic/fichaCe3x';
+import { avisoCobertura, claveExtras, claveInstalacion, coberturaServicios, equipoNuevo,
+         esTerciarioCe3x, etiquetaTipoCe3x, tipoCe3xDe, versionCe3xDe,
+         etiquetaVersionCe3x } from '../logic/fichaCe3x';
 import { TipoEdificioModal } from '../components/TipoEdificioModal';
 import { useDeshacer } from '../logic/useDeshacer';
 import { MidiendoElEdificio } from '../components/MidiendoElEdificio';
@@ -1854,9 +1855,11 @@ export function EnvolventeView({ expediente, onAviso, onPestanas, notaActualizar
         onComprobar: irAComprobar, conPlano: !!geo,
     } : null), [sencilla, estadoCert, nAvisos, nComprobar, estadoGuardado, generando,
                 verAvisos, alternarAvisos, abrirActualizar, irAComprobar, geo]);
+    //: `guardado`: el chip de la barra de la COMPLETA (PestanasCe3x). La sencilla
+    //: ya lo dice en su barra (`estadoGuardado`).
     const barra = useMemo(() => ({ pestanas, activa, onIr: ir, deshacer: deshacerCex,
-                                   sencilla: datosSencilla }),
-                          [pestanas, activa, ir, deshacerCex, datosSencilla]);
+                                   sencilla: datosSencilla, guardado: estadoGuardado }),
+                          [pestanas, activa, ir, deshacerCex, datosSencilla, estadoGuardado]);
     useEffect(() => { onPestanas?.(barra); }, [barra, onPestanas]);
     //: En la sencilla no hay pestaña «Generar .cex»: es «Actualizar certificado»,
     //: que abre lo mismo en un diálogo. Quien pida ir allí (el popup de «CEE
@@ -2411,6 +2414,9 @@ export function EnvolventeView({ expediente, onAviso, onPestanas, notaActualizar
                             equipo={ficha?.equipos?.principal
                                     ?? ficha?.ficha?.instalaciones?.[0]}
                             conservados={ficha?.equipos?.conservados || []}
+                            // De dónde sale cada dato del principal
+                            // (chapa «Origen» de cada fila).
+                            origenes={ficha?.equipos?.origen || null}
                             aires={ficha?.aires || null}
                             version={versionInfo.version}
                             superficie={superficieDelEdificio}
@@ -2678,7 +2684,9 @@ export function EnvolventeView({ expediente, onAviso, onPestanas, notaActualizar
                 onCerrarAvisos={() => setVerAvisos(false)}
                 actualizar={verActualizar ? contenidoActualizar : null}
                 onCerrarActualizar={() => setVerActualizar(false)}
-                notaActualizar={notaActualizar}
+                notaActualizar={<>{notaActualizar}
+                    <AntesDeActualizar falta={falta}
+                                       onIr={(it) => { setVerActualizar(false); irAPendiente(it); }} /></>}
                 asistente={propsAsistente}
                 modales={<>{modalAsiEs}{modalesPlano}{modalTipo}{modalesGenerar}</>} />
             </VistaSencilla.Provider>
@@ -3858,6 +3866,39 @@ function Leido({ rotulo, v }) {
     );
 }
 
+/**
+ * En la VISTA SENCILLA, arriba de «Actualizar certificado»: lo que PARA el
+ * certificado (el grupo `bloquea` de `faltaParaGenerar`: sin entrada, una
+ * fachada sin rumbo, el ACS que no cubre el 100 %…). Se avisa ANTES de pulsar,
+ * no después de un fichero que CE3X no sabe calcular; cada línea lleva a lo
+ * suyo. No quita el botón: el certificador puede generar igualmente.
+ */
+function AntesDeActualizar({ falta, onIr }) {
+    const bloquean = (falta?.items || []).filter(i => i.grupo === 'bloquea');
+    if (!bloquean.length) return null;
+    return (
+        <div role="alert" data-antes-de-actualizar
+             className="mb-3 rounded-xl border border-amber-400/40 bg-amber-400/[0.06] px-3.5 py-2.5">
+            <p className="text-[13px] font-semibold text-amber-200">
+                {bloquean.length === 1 ? 'Antes de actualizar, arregla esto:'
+                                       : `Antes de actualizar, arregla estas ${bloquean.length} cosas:`}
+            </p>
+            <ul className="mt-1.5 flex flex-col gap-1">
+                {bloquean.map(it => (
+                    <li key={it.clave}>
+                        <button type="button" onClick={() => onIr(it)}
+                                className="text-left text-[13px] text-white/80 underline-offset-2 hover:text-brand
+                                           hover:underline">
+                            {it.texto}
+                            {it.detalle && <span className="text-white/45"> · {it.detalle}</span>}
+                        </button>
+                    </li>
+                ))}
+            </ul>
+        </div>
+    );
+}
+
 /** Medio segundo en blanco se lee como que el apartado está vacío. */
 function Cargando() {
     return (
@@ -3957,9 +3998,15 @@ function construirPestanas({ ficha, resumen, entrada, medidas }) {
     //: calcula: cuenta como lo que falta aunque el generador esté completo.
     const sinIluminacion = !!f && esTerciarioCe3x(f.tipo_edificio_ce3x)
         && !f.iluminacion?.defecto && !Object.keys(f.iluminacion?.por_nivel || {}).length;
+    //: La COBERTURA, con la misma cuenta que el panel «Demanda cubierta en
+    //: total» (`coberturaServicios`): el ACS distinto del 100 % PARA (CE3X no
+    //: calcula así) y llega a «Faltan N para generar»; lo demás solo avisa.
+    const cobertura = f?.instalaciones?.[0]
+        ? avisoCobertura(coberturaServicios(f.instalaciones, ficha?.equipos?.conservados || []))
+        : null;
     const instalaciones = !f ? esperando
         : sinIluminacion ? { estado: '! falta la iluminación', tono: 'aviso' }
-        : f.instalaciones?.[0] ? { estado: '✓ completo', tono: 'ok' }
+        : f.instalaciones?.[0] ? (cobertura || { estado: '✓ completo', tono: 'ok' })
         : { estado: `! ${f.instalaciones_falta || 'falta un dato'}`, tono: 'aviso' };
 
     const mejora = !catalogo.length ? esperando
@@ -3974,8 +4021,9 @@ function construirPestanas({ ficha, resumen, entrada, medidas }) {
           ayuda: 'Año, normativa, zona climática, superficie y transmitancias' },
         { id: 'envolvente', etiqueta: 'Envolvente térmica', ...envolvente,
           ayuda: 'El plano: por dónde se entra, qué es cada pared y sus huecos' },
-        { id: 'instalaciones', etiqueta: 'Instalaciones', ...instalaciones,
-          ayuda: 'El generador que se escribe en esta fase' },
+        // `ayuda` antes: la de la cobertura (qué arreglar) la sustituye.
+        { id: 'instalaciones', etiqueta: 'Instalaciones',
+          ayuda: 'El generador que se escribe en esta fase', ...instalaciones },
         { id: 'medidas', etiqueta: 'Medidas de mejora', ...mejora,
           ayuda: 'Lo que el .cex propone; su ahorro lo calcula CE3X' },
         { id: 'economico', etiqueta: 'Análisis económico', estado: 'lo pone CE3X',

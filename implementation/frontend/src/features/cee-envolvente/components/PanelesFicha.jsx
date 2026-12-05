@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { ConGlifo, Glifo } from './Glifo';
+import { ConGlifo, Glifo, useEnSencilla } from './Glifo';
 import { CampoDecimal } from '../../../components/CampoDecimal';
 import { aerotermiaGenericaLibre, cruceMedidasObra, equiposDeLibre } from '../logic/medidasObra';
 import { ProduccionFotovoltaica } from '../../expedientes/components/ProduccionFotovoltaica';
@@ -9,7 +9,7 @@ import { ACTIVIDADES_ILUMINACION_CE3X, airesAcondicionados, AISLAMIENTOS_CE3X, A
          LAMPARAS_CE3X, MAX_AIRES_CE3X, MODOS_AIRES, PERFILES_USO_CE3X, porCombustion,
          repartoAires, TIPOS_EQUIPO_CE3X, TIPOS_RESIDENCIAL_CE3X, tipoEquipo, usosDeEquipo,
          VERSIONES_CE3X, NORMATIVAS_23, NORMATIVAS_31, TITULACIONES_31, GRADOS_PROTECCION_31,
-         PARTES_PROTEGIDAS_31, usosDePrograma, TIPOS_BDC_31, esCe3xModerna as esModerna }
+         PARTES_PROTEGIDAS_31, usosDePrograma, coberturaServicios, TIPOS_BDC_31, esCe3xModerna as esModerna }
     from '../logic/fichaCe3x';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -843,7 +843,7 @@ export function PanelInstalaciones({ fase = 'inicial', onFase, equipo, superfici
                                      ajustes = {}, onAjuste, extras = [], onExtra,
                                      onAnadir, onBorrar, dosFases = true, iluminacion = null,
                                      conservados = [], aires = null, version = '3.2',
-                                     children }) {
+                                     origenes = null, children }) {
     const esFinal = fase === 'final';
     const [abierta, setAbierta] = useState('principal');
 
@@ -886,7 +886,7 @@ export function PanelInstalaciones({ fase = 'inicial', onFase, equipo, superfici
                         onAbrir={() => setAbierta(abierta === 'principal' ? null : 'principal')}
                         origen="del expediente">
                     <FormularioEquipo eq={principal} superficie={superficie} principal
-                                      version={version}
+                                      version={version} origenes={origenes}
                                       puesto={ajustes} onCampo={onAjuste} />
                 </Equipo>
 
@@ -1133,7 +1133,7 @@ function resumen(eq) {
  * unos radiadores eléctricos no (ver `porCombustion`, medido en el corpus).
  */
 function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = false,
-                           version = '3.2' }) {
+                           version = '3.2', origenes = null }) {
     const t = tipoEquipo(eq?.slot);
     const conocido = eq?.rendimiento === 'conocido' && t.valor !== 'refrigeracion';
     const combustion = !conocido && porCombustion(eq);
@@ -1141,6 +1141,13 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
     const suyo = (k) => puesto[k] !== undefined && puesto[k] !== null && puesto[k] !== '';
     const v = (k, pd) => (eq?.[k] ?? pd ?? '');
     const acumula = puesto.acumulacion === undefined ? !!eq?.acumulacion : !!puesto.acumulacion;
+    //: El ORIGEN de cada dato (la chapa del final de la fila, ver `ORIGEN_CAMPO`):
+    //: tecleado aquí, de dónde lo sacó la ficha (`origenes`, en ESTRUCTURA), lo
+    //: que se pone por su tipo mientras nadie diga otra cosa, o nada.
+    const hay = (x) => x !== undefined && x !== null && x !== '';
+    const origenDe = (k, pd, valor = eq?.[k]) => (suyo(k) ? 'tu'
+        : hay(valor) ? (origenes?.[k] || (principal ? 'expediente' : 'tu'))
+        : hay(pd) ? 'defecto' : 'falta');
 
     //: Cambiar cómo se da el rendimiento puede dejar el uso fuera de lo que el
     //: motor sabe escribir (un `mixto3` solo existe ensayado): entonces el uso
@@ -1154,7 +1161,7 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
 
     const num = (k, rotulo, unidad, pd) => (
         <Editable key={k} rotulo={rotulo} unidad={unidad} suyo={suyo(k)}
-                  onDeshacer={() => onCampo(k, null)}>
+                  origen={origenDe(k, pd)} onDeshacer={() => onCampo(k, null)}>
             <CampoDecimal valor={v(k, pd)} aria-label={rotulo}
                           onCambio={n => onCampo(k, n)}
                           alVaciar={() => onCampo(k, '')}
@@ -1164,7 +1171,7 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
 
     return (
         <dl className="grid gap-x-6 gap-y-1.5 md:grid-cols-2">
-            <Editable rotulo="Nombre" ancho suyo={suyo('nombre')}
+            <Editable rotulo="Nombre" ancho suyo={suyo('nombre')} origen={origenDe('nombre')}
                       onDeshacer={() => onCampo('nombre', null)}>
                 <input value={v('nombre')} aria-label="Nombre del equipo"
                        onChange={e => onCampo('nombre', e.target.value)}
@@ -1174,7 +1181,7 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
             {/* El USO: qué servicios cubre este equipo. Es el «tipo de equipo»
                 de CE3X —mixto, solo calefacción, solo ACS…—. */}
             <Editable rotulo="Uso (qué cubre)" ancho suyo={suyo('slot')}
-                      onDeshacer={() => onCampo('slot', null)}>
+                      origen={origenDe('slot', t.valor)} onDeshacer={() => onCampo('slot', null)}>
                 <select value={t.valor} aria-label="Uso del equipo"
                         onChange={e => onCampo('slot', e.target.value)}
                         className={caja(suyo('slot'), 'w-full')}>
@@ -1187,13 +1194,13 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
                 otra cosa, y es lo que va a escribirse. Un «—» invitaría a creer
                 que sale vacío. */}
             <Editable rotulo="Tipo de generador" suyo={suyo('generador')}
-                      onDeshacer={() => onCampo('generador', null)}>
+                      origen={origenDe('generador', t.generador)} onDeshacer={() => onCampo('generador', null)}>
                 <Desplegable lista={GENERADORES_CE3X} valor={v('generador', t.generador)}
                              propio={suyo('generador')} onCambio={x => onCampo('generador', x)} />
             </Editable>
 
             <Editable rotulo="Tipo de combustible" suyo={suyo('combustible')}
-                      onDeshacer={() => onCampo('combustible', null)}>
+                      origen={origenDe('combustible', t.combustible)} onDeshacer={() => onCampo('combustible', null)}>
                 <Desplegable lista={COMBUSTIBLES_CE3X} valor={v('combustible', t.combustible)}
                              propio={suyo('combustible')}
                              onCambio={x => onCampo('combustible', x)} />
@@ -1205,7 +1212,7 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
                 sabe escribir estimado. */}
             {t.valor !== 'refrigeracion' && (
                 <Editable rotulo="Rendimiento" suyo={suyo('rendimiento')}
-                          onDeshacer={() => onCampo('rendimiento', null)}>
+                          origen={origenDe('rendimiento', 'estimado')} onDeshacer={() => onCampo('rendimiento', null)}>
                     <select value={conocido ? 'conocido' : 'estimado'} aria-label="Rendimiento"
                             onChange={e => cambiaRendimiento(e.target.value)}
                             className={caja(suyo('rendimiento'), '')}>
@@ -1224,7 +1231,7 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
                     {num('potencia', 'Potencia nominal', 'kW')}
                     {num('rend_combustion', 'Rendimiento de combustión', '%')}
                     <Editable rotulo="Aislamiento de la caldera" suyo={suyo('aislamiento')}
-                              onDeshacer={() => onCampo('aislamiento', null)}>
+                              origen={origenDe('aislamiento', 'Sin aislamiento')} onDeshacer={() => onCampo('aislamiento', null)}>
                         <select value={v('aislamiento', 'Sin aislamiento')}
                                 aria-label="Aislamiento de la caldera"
                                 onChange={e => onCampo('aislamiento', e.target.value)}
@@ -1257,7 +1264,7 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
                         `Potencia de ${ROTULO_SERVICIO[s].toLowerCase()}`, 'kW'))}
                     {/bomba de calor/i.test(v('generador', t.generador)) && (
                         <Editable rotulo="Tipo de bomba de calor" suyo={suyo('tipo_bdc')}
-                                  onDeshacer={() => onCampo('tipo_bdc', null)}>
+                                  origen={origenDe('tipo_bdc')} onDeshacer={() => onCampo('tipo_bdc', null)}>
                             <select value={eq?.tipo_bdc ?? ''} aria-label="Tipo de bomba de calor"
                                     onChange={e => onCampo('tipo_bdc', e.target.value === ''
                                         ? null : Number(e.target.value))}
@@ -1281,7 +1288,7 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
             </p>
             {t.servicios.map(serv => (
                 <Servicio key={serv} serv={serv} eq={eq} superficie={superficie}
-                          suyo={suyo} onCampo={onCampo} />
+                          suyo={suyo} onCampo={onCampo} origenDe={origenDe} />
             ))}
 
             {t.servicios.includes('acs') && (
@@ -1295,6 +1302,8 @@ function FormularioEquipo({ eq, superficie, puesto = {}, onCampo, principal = fa
                     {acumula && (
                         <Editable rotulo="Volumen del depósito" unidad="litros"
                                   suyo={suyo('litros_acumulacion')}
+                                  origen={origenDe('litros_acumulacion', null,
+                                      puesto.litros_acumulacion ?? eq?.acumulacion?.volumen)}
                                   onDeshacer={() => onCampo('litros_acumulacion', null)}>
                             <CampoDecimal
                                    valor={puesto.litros_acumulacion
@@ -1315,13 +1324,17 @@ const ROTULO_SERVICIO = { acs: 'ACS', calefaccion: 'Calefacción',
                           refrigeracion: 'Refrigeración' };
 
 /** La superficie y el porcentaje que este equipo cubre de UN servicio. */
-function Servicio({ serv, eq, superficie, suyo, onCampo }) {
+function Servicio({ serv, eq, superficie, suyo, onCampo, origenDe }) {
     const kSup = `superficie_${serv}`;
     const kPct = `pct_${serv}`;
+    //: La superficie, si nadie la teclea, es la de la envolvente (la del plano).
+    const sup = eq?.[kSup] ?? superficie;
+    const origenSup = suyo(kSup) ? 'tu'
+        : (sup !== undefined && sup !== null && sup !== '') ? 'envolvente' : 'falta';
     return (
         <>
             <Editable rotulo={`${ROTULO_SERVICIO[serv]} · superficie`} unidad="m²"
-                      suyo={suyo(kSup)} onDeshacer={() => onCampo(kSup, null)}>
+                      suyo={suyo(kSup)} origen={origenDe ? origenSup : undefined} onDeshacer={() => onCampo(kSup, null)}>
                 <CampoDecimal
                        valor={eq?.[kSup] ?? superficie ?? ''}
                        aria-label={`superficie de ${ROTULO_SERVICIO[serv]}`}
@@ -1330,7 +1343,7 @@ function Servicio({ serv, eq, superficie, suyo, onCampo }) {
                        className={caja(suyo(kSup), 'w-[92px]')} />
             </Editable>
             <Editable rotulo={`${ROTULO_SERVICIO[serv]} · porcentaje`} unidad="%"
-                      suyo={suyo(kPct)} onDeshacer={() => onCampo(kPct, null)}>
+                      suyo={suyo(kPct)} origen={origenDe?.(kPct, 100)} onDeshacer={() => onCampo(kPct, null)}>
                 <CampoDecimal valor={eq?.[kPct] ?? 100}
                        aria-label={`porcentaje de ${ROTULO_SERVICIO[serv]}`}
                        onCambio={n => onCampo(kPct, n)}
@@ -1356,26 +1369,10 @@ function Servicio({ serv, eq, superficie, suyo, onCampo }) {
  * Por eso lleva ahí mismo el botón para añadir el equipo que falta.
  */
 function Reparto({ equipos, conservados = [], onAnadir }) {
-    const suma = { acs: 0 };
-    for (const eq of equipos) {
-        if (!eq?.nombre) continue;
-        for (const serv of tipoEquipo(eq?.slot).servicios) {
-            const p = Number(eq[`pct_${serv}`] ?? 100);
-            suma[serv] = (suma[serv] || 0) + (Number.isFinite(p) ? p : 100);
-        }
-    }
-    // Lo que el CEE final conserva del inicial también cubre su parte.
-    for (const c of conservados) {
-        for (const [serv, p] of Object.entries(c.pct || {})) {
-            suma[serv] = (suma[serv] || 0) + (Number(p) || 0);
-        }
-    }
-    const filas = ['calefaccion', 'acs', 'refrigeracion']
-        .filter(s => suma[s] !== undefined).map(s => [s, suma[s]]);
+    //: La MISMA cuenta que la pestaña (`coberturaServicios`): lo conservado del
+    //: inicial cubre su parte, y el frío corto no se avisa.
+    const { filas, cortos } = coberturaServicios(equipos, conservados);
     const redondo = (x) => Math.round(x * 10) / 10;
-    //: Lo que falta y se puede añadir desde aquí. El frío no: quedarse corto de
-    //: refrigeración es lo normal (no toda la casa tiene aire).
-    const cortos = filas.filter(([s, t]) => t < 100 && s !== 'refrigeracion').map(([s]) => s);
     return (
         <div className="rounded-xl border border-white/[0.07] px-4 py-2.5">
             <p className="mb-1.5 text-[11px] font-bold text-brand">Demanda cubierta en total</p>
@@ -1653,8 +1650,52 @@ function Desplegable({ lista, valor, propio, onCambio }) {
     );
 }
 
-/** Un campo con su rótulo, su unidad y el «deshacer» cuando se ha tocado. */
-function Editable({ rotulo, unidad, suyo, onDeshacer, ancho, children }) {
+/**
+ * La chapa «Origen» de un dato: de dónde sale lo que se va a escribir.
+ *
+ * Idea del alta de CENERTIC (02/12/2026), con nuestros orígenes: lo leído de
+ * una PLACA o del CATÁLOGO (EPREL/Keymark) es firme; lo de SU TIPO, lo SIMULADO
+ * y lo POR DEFECTO es supuesto (borde discontinuo: hay que confirmarlo), y SIN
+ * DATO es lo que falta. Lo tecleado aquí es «Tú».
+ */
+const ORIGEN_CAMPO = {
+    tu:          { rotulo: 'Tú',          tono: 'tu' },
+    placa:       { rotulo: 'Placa',       tono: 'firme' },
+    catalogo:    { rotulo: 'Catálogo',    tono: 'firme' },
+    expediente:  { rotulo: 'Expediente',  tono: 'firme' },
+    oportunidad: { rotulo: 'Oportunidad', tono: 'firme' },
+    envolvente:  { rotulo: 'Envolvente',  tono: 'firme' },
+    tipo:        { rotulo: 'Su tipo',     tono: 'supuesto' },
+    simulado:    { rotulo: 'Simulado',    tono: 'supuesto' },
+    defecto:     { rotulo: 'Por defecto', tono: 'supuesto' },
+    falta:       { rotulo: 'Sin dato',    tono: 'falta' },
+};
+const TONO_ORIGEN = {
+    tu: 'border-brand/50 text-brand',
+    firme: 'border-emerald-400/30 text-emerald-300/80',
+    supuesto: 'border-dashed border-amber-300/40 text-amber-200/75',
+    falta: 'border-red-400/40 text-red-300/85',
+};
+
+function ChapaOrigen({ origen }) {
+    //: En la VISTA SENCILLA (regla 247: para retocar, sin ruido) solo sale la
+    //: chapa que pide algo —lo SUPUESTO y lo que FALTA—; lo firme y lo tecleado
+    //: no dicen nada que haya que hacer (lo tecleado ya lleva su «deshacer»).
+    const enSencilla = useEnSencilla();
+    const o = ORIGEN_CAMPO[origen];
+    if (!o) return null;
+    if (enSencilla && (o.tono === 'firme' || o.tono === 'tu')) return null;
+    return (
+        <span data-origen={origen}
+              className={`ml-auto shrink-0 rounded border px-1.5 py-px text-[9.5px] font-semibold
+                          uppercase tracking-wider ${TONO_ORIGEN[o.tono]}`}>
+            {o.rotulo}
+        </span>
+    );
+}
+
+/** Un campo con su rótulo, su unidad, su ORIGEN y el «deshacer» cuando se ha tocado. */
+function Editable({ rotulo, unidad, suyo, onDeshacer, ancho, origen, children }) {
     return (
         <div className={`flex items-center gap-2 text-[12px] ${ancho ? 'md:col-span-2' : ''}`}>
             <dt className="w-44 shrink-0 text-white/45">{rotulo}</dt>
@@ -1667,6 +1708,7 @@ function Editable({ rotulo, unidad, suyo, onDeshacer, ancho, children }) {
                         deshacer
                     </button>
                 )}
+                <ChapaOrigen origen={origen} />
             </dd>
         </div>
     );

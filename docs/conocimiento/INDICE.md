@@ -19,7 +19,7 @@
 | `cuadro-mando` | Cuadro de mando de dirección — EBITDA, caja, salud, previsión y negocio de toda la empresa | `.claude/rules/cuadro-mando.md` · 6,5 KB | 2 |
 | `documentacion-fotos` | Documentación y fotos — DocsManager, alcance, subida en tanda, buzón, ventanas, fotos del WhatsApp, Anexo Fotográfico | `.claude/rules/documentacion-fotos.md` · 24,0 KB | 27 |
 | `documentos` | Documentos oficiales — CIFO, fichas e impresos, Anexo I, Convenio de Cesión, hitos, rechazo y re-firma | `.claude/rules/documentos.md` · 65,1 KB | 14 |
-| `envolvente-ce3x` | Envolvente y CE3X — plano, motor y geometría, cerramientos y transmitancias, croquis, administrativos del .cex, PVGIS | `.claude/rules/envolvente-ce3x.md` · 117,0 KB | 44 |
+| `envolvente-ce3x` | Envolvente y CE3X — plano, motor y geometría, cerramientos y transmitancias, croquis, administrativos del .cex, PVGIS | `.claude/rules/envolvente-ce3x.md` · 119,1 KB | 45 |
 | `expedientes` | Expedientes — ciclo de vida, listado y columnas, rechazo, carpetas de Drive por estado | `.claude/rules/expedientes.md` · 33,4 KB | 7 |
 | `facturacion` | Facturación — presupuestos con partidas, catálogo de artículos y facturas propias | `.claude/rules/facturacion.md` · 19,8 KB | 6 |
 | `facturas` | Facturas — OCR e incidencias de las facturas de obra, PDF único, facturación del certificador | `.claude/rules/facturas.md` · 5,0 KB | 2 |
@@ -362,6 +362,7 @@
 - **267** → `.claude/rules/expedientes.md` — El formulario «¿te interesa el factor multiplicador?» (`/fm/:id?token=`) le ofrece al cliente «hasta» la cif…
 - **268** → `.claude/rules/expedientes.md` — Un expediente FM se comprueba con UNA lista, la misma al terminar la obra (`justificar-expediente`) y antes …
 - **269** → `.claude/rules/documentacion-fotos.md` — El justificante de titularidad de la cuenta se sube por los DOS enlaces del cliente, y lo que el dossier le …
+- **270** → `.claude/rules/envolvente-ce3x.md` — Instalaciones dice la COBERTURA antes de generar y el ORIGEN de cada dato; la vista sencilla lo cuenta en «p…
 
 ## Documentos por área
 
@@ -597,6 +598,7 @@
 - `docs/conocimiento/envolvente-ce3x/el-croquis-de-la-vivienda/y-se-puede-pintar-desde-el-movil-viendolo-aqui-en-tiempo-real.md` — Y se puede PINTAR DESDE EL MÓVIL, viéndolo aquí en tiempo real (2026-09-29)
 - `docs/conocimiento/envolvente-ce3x/el-croquis-marca-los-huecos-que-se-sustituyen.md` — El CROQUIS marca los huecos que se SUSTITUYEN (2026-10-12)
 - `docs/conocimiento/envolvente-ce3x/el-numero-de-un-cuerpo-de-catastro-no-es-estable.md` — El número de un CUERPO de Catastro («_part3») no es estable: se guarda por DÓNDE está (2026-10-20)
+- `docs/conocimiento/envolvente-ce3x/el-origen-de-cada-dato-y-la-cobertura-de-servicios.md` — El ORIGEN de cada dato, la COBERTURA de los servicios y el acuse de guardado en la barra (2026-12-02)
 - `docs/conocimiento/envolvente-ce3x/el-plano-de-la-envolvente-lo-que-hace-falta-ver-para-decidir/00-el-plano-de-la-envolvente-lo-que-hace-falta-ver-para-decidir.md` — El plano de la envolvente: lo que hace falta VER para decidir (2026-09-13)
 - `docs/conocimiento/envolvente-ce3x/el-plano-de-la-envolvente-lo-que-hace-falta-ver-para-decidir/la-coma-y-el-punto-valen-igual-al-teclear-una-medida.md` — La COMA y el PUNTO valen igual al teclear una medida (2026-09-21)
 - `docs/conocimiento/envolvente-ce3x/el-plano-de-la-envolvente-lo-que-hace-falta-ver-para-decidir/la-geometria-se-puede-corregir-y-eso-se-mide-y-se-declara.md` — La GEOMETRÍA se puede corregir, y eso se mide y se declara (2026-09-14)

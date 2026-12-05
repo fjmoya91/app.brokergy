@@ -26,7 +26,16 @@ const TONO = {
     apagado: 'text-white/30',
 };
 
-export function PestanasCe3x({ pestanas = [], activa = 'envolvente', onIr, deshacer }) {
+//: El chip de guardado de la barra: corto, porque la barra es estrecha. El texto
+//: largo («✓ Guardado en el expediente») sigue en la cabecera del plano.
+const CHIP_GUARDADO = {
+    guardando: { texto: 'Guardando…', clase: 'border-white/10 text-white/45' },
+    guardado: { texto: '✓ Guardado', clase: 'border-emerald-400/30 text-emerald-300' },
+    error: { texto: '⚠ Sin guardar', clase: 'border-red-400/50 text-red-300' },
+};
+
+export function PestanasCe3x({ pestanas = [], activa = 'envolvente', onIr, deshacer,
+                               guardado = null }) {
     if (!pestanas.length) return null;
     return (
         // Se desplaza en horizontal antes que apilarse: en una tablet, seis
@@ -64,6 +73,17 @@ export function PestanasCe3x({ pestanas = [], activa = 'envolvente', onIr, desha
                 de la vista. Son las pestañas las que pasan por debajo. */}
             <div className="sticky right-0 ml-auto flex shrink-0 items-center gap-2 bg-bkg-deep
                             py-1.5 pl-3 shadow-[-12px_0_12px_-8px_rgba(0,0,0,0.6)]">
+                {/* Sin botón de Guardar, el acuse se ve desde CUALQUIER pestaña. */}
+                {CHIP_GUARDADO[guardado] && (
+                    <span data-guardado={guardado} role="status"
+                          title={guardado === 'error'
+                              ? 'No se ha podido guardar: no cierres la pestaña'
+                              : 'Se guarda solo'}
+                          className={`rounded-md border px-2 py-1 text-[10px] font-bold
+                                      ${CHIP_GUARDADO[guardado].clase}`}>
+                        {CHIP_GUARDADO[guardado].texto}
+                    </span>
+                )}
                 {/* DESHACER. Va aquí y no en la cabecera del plano porque el
                     resbalón se comete en cualquiera de las ventanas —apartar una
                     pared, pero también teclear un dato en Instalaciones— y la

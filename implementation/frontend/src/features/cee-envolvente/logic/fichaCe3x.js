@@ -750,6 +750,67 @@ export const tipoEquipo = (slot) =>
     || TIPOS_BOMBA_FRIO_CE3X.find(t => t.valor === slot)
     || TIPOS_EQUIPO_CE3X[3];
 
+/**
+ * Cuánto de cada servicio cubren, SUMADOS, los equipos de una fase (y lo que el
+ * CEE final conserva del inicial). Fuente única del panel «Demanda cubierta en
+ * total» y del estado de la pestaña Instalaciones: CE3X NO calcula si el ACS no
+ * suma exactamente el 100 % (la calefacción distinta de 100 solo la avisa).
+ * Un equipo sin nombre o de un uso que no existe no cuenta (no se escribe).
+ * El frío corto no es una falta: no toda la casa tiene aire.
+ */
+export function coberturaServicios(equipos = [], conservados = []) {
+    const conocido = (slot) => TIPOS_EQUIPO_CE3X.some(t => t.valor === slot)
+        || TIPOS_BOMBA_FRIO_CE3X.some(t => t.valor === slot);
+    const suma = { acs: 0 };
+    for (const eq of equipos || []) {
+        if (!eq?.nombre || !conocido(eq.slot)) continue;
+        for (const serv of tipoEquipo(eq.slot).servicios) {
+            const crudo = eq[`pct_${serv}`];
+            const p = crudo === undefined || crudo === null ? 100 : Number(crudo);
+            suma[serv] = (suma[serv] || 0) + (Number.isFinite(p) ? p : 100);
+        }
+    }
+    for (const c of conservados || []) {
+        for (const [serv, p] of Object.entries(c?.pct || {})) {
+            suma[serv] = (suma[serv] || 0) + (Number(p) || 0);
+        }
+    }
+    const redondo = (x) => Math.round(x * 10) / 10;
+    const filas = ['calefaccion', 'acs', 'refrigeracion']
+        .filter(s => suma[s] !== undefined).map(s => [s, redondo(suma[s])]);
+    return {
+        suma, filas,
+        cortos: filas.filter(([s, t]) => t < 100 && s !== 'refrigeracion').map(([s]) => s),
+        pasados: filas.filter(([, t]) => t > 100).map(([s]) => s),
+    };
+}
+
+/**
+ * Lo que la pestaña Instalaciones dice de la cobertura, o `null` si está bien:
+ * `{ estado, tono, ayuda }`, como las demás pestañas. El ACS va primero porque
+ * es lo único que impide calcular.
+ */
+export function avisoCobertura(cob) {
+    if (!cob) return null;
+    const pct = (s) => `${String(cob.filas.find(([x]) => x === s)?.[1] ?? 0).replace('.', ',')} %`;
+    const acs = cob.filas.find(([s]) => s === 'acs')?.[1] ?? 0;
+    if (acs !== 100) {
+        return { estado: `! el ACS cubre el ${pct('acs')}`, tono: 'aviso',
+                 ayuda: acs > 100 ? 'CE3X pide el ACS justo al 100 %: repasa los porcentajes'
+                     : 'CE3X no calcula sin el ACS al 100 %: añade el equipo que da el agua caliente' };
+    }
+    if (cob.pasados.length) {
+        return { estado: `${cob.pasados.map(s => ROTULO_SERV[s]).join(' y ')} pasa del 100 % `
+                         + `(${cob.pasados.map(pct).join(' · ')})`, tono: 'aviso',
+                 ayuda: 'el certificado declararía más demanda cubierta de la que hay: repasa los porcentajes' };
+    }
+    if (cob.cortos.includes('calefaccion')) {
+        return { estado: `calefacción cubierta al ${pct('calefaccion')}`, tono: 'aviso',
+                 ayuda: 'si hay otro aparato que calienta, añádelo en Instalaciones' };
+    }
+    return null;
+}
+
 //: Quién da el ACS en el edificio mejorado, para la justificación de las
 //: medidas (`justificacionMedidas.js`): 'bomba' si lo da lo que se instala,
 //: 'electrico' si se queda un termo eléctrico que ya estaba y 'combustion' si
@@ -764,7 +825,7 @@ function acsTrasLaMedida(instalaciones, existentes) {
     return /electric/i.test(combustible) ? 'electrico' : 'combustion';
 }
 
-const ROTULO_SERV ={ calefaccion: 'calefacción', acs: 'ACS', refrigeracion: 'refrigeración' };
+const ROTULO_SERV = { calefaccion: 'calefacción', acs: 'ACS', refrigeracion: 'refrigeración' };
 const CON_ARTICULO = { calefaccion: 'la calefacción', acs: 'el ACS',
                        refrigeracion: 'la refrigeración' };
 
@@ -1282,6 +1343,20 @@ export function instalacionExistente({ expediente, superficie, litros = null } =
             de: electrica ? `de la oportunidad: ${fila.label}.`
                 : `de la oportunidad: ${fila.label}. Aislamiento «${cola.aislamiento}» y `
                 + `${rend} % de combustión (${cola.por}) — CONFIRMAR EN VISITA.`,
+            //: De DÓNDE sale cada dato, para la chapa «Origen» de Instalaciones
+            //: (`ORIGEN_CAMPO` en PanelesFicha): la potencia leída de la placa
+            //: es firme; el aislamiento y los rendimientos, de su tipo.
+            origen: {
+                nombre: nombre ? 'expediente' : 'defecto',
+                generador: 'tipo', combustible: 'oportunidad', slot: 'oportunidad',
+                ...(potenciaDeclarada
+                    ? Object.fromEntries(['potencia', 'potencia_calefaccion', 'potencia_acs']
+                        .map(k => [k, positivo(inst.potencia_caldera_kw) ? 'placa' : 'expediente']))
+                    : { potencia: 'defecto' }),
+                rend_combustion: 'tipo', aislamiento: 'tipo', rend_nominal: 'tipo',
+                ...(depositoLitros > 0
+                    ? { acumulacion: 'expediente', litros_acumulacion: 'expediente' } : {}),
+            },
     };
 
     if (electrica) {
@@ -1483,6 +1558,19 @@ export function instalacionNueva({ expediente, superficie, modelos = {},
                          potencia_refrigeracion: conFrio ? d.potenciaFrio : null,
                          tipo_bdc: d.tipoBdc },
                        tipoEquipo(slotBomba).servicios),
+        //: De DÓNDE sale cada dato (chapa «Origen» de Instalaciones): del
+        //: catálogo (EPREL/Keymark) si el expediente declara el modelo; si
+        //: aún es la genérica de la simulación, todo es SIMULADO.
+        origen: (() => {
+            const de = expediente?.instalacion?.aerotermia_cal?.generica ? 'simulado' : null;
+            return {
+                nombre: de || 'expediente', slot: de || 'expediente', generador: de || 'catalogo',
+                combustible: 'tipo', rendimiento: 'tipo',
+                ...Object.fromEntries(['rend_calefaccion', 'rend_acs', 'rend_refrigeracion',
+                    'potencia_calefaccion', 'potencia_acs', 'potencia_refrigeracion', 'tipo_bdc']
+                    .map(k => [k, de || 'catalogo'])),
+            };
+        })(),
         de: expediente?.instalacion?.aerotermia_cal?.generica
             ? 'de lo SIMULADO en la oportunidad: el expediente aún no declara la aerotermia.'
             : 'de la aerotermia declarada en el expediente (la misma que el '
@@ -3144,6 +3232,8 @@ export function fichaCe3x({ expediente, cliente, geo, envolvente, ajustes, image
              equipos: {
                  principal: conMano.equipo || derivada.equipo || derivada.parcial || null,
                  conservados,
+                 // De dónde sale cada dato del principal (chapa «Origen»).
+                 origen: (derivada.equipo || derivada.parcial)?.origen || null,
              },
              // Los aires que el cliente dijo tener, para el bloque de
              // Instalaciones que los crea de un clic. Tampoco viaja al motor.
