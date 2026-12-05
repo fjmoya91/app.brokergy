@@ -344,18 +344,18 @@ export function importeMantenimientoFm(via = {}) {
  * o el desistimiento por parte del propietario, por un período de al menos 2
  * años desde la fecha de puesta en servicio». La EMITE la empresa habilitada (la
  * misma que firma el RITE) y la FIRMA el propietario, marcando una de las dos
- * casillas. La casilla se decide en el panel (`via_fm.mantenimiento`); sin decidir,
- * las dos van en blanco para el papel y el panel genera además las dos versiones
- * marcadas (`opts.decision`), para que el cliente ELIJA en su enlace antes de
- * firmar con certificado o con el dedo (Fran, 30/11/2026: «si es con firma
- * digital, que sea una pregunta más del formulario»). El importe: el del panel
- * si se ha escrito otro; si no, SIEMPRE el de la casa, `IMPORTE_MANTENIMIENTO_FM`.
+ * casillas. La casilla se decide en el panel (`via_fm.mantenimiento`); sin decidir
+ * sale SIEMPRE marcada «NO ACEPTO» (Fran, 05/12/2026: «se firmará siempre con el
+ * rechazo del cliente»). Del 30/11 al 05/12 iba en blanco y el cliente elegía en su
+ * enlace entre dos versiones marcadas: `opts.decision` sigue sirviendo para pedir
+ * una en concreto (`null` = en blanco). El importe: el del panel si se ha escrito
+ * otro; si no, SIEMPRE el de la casa, `IMPORTE_MANTENIMIENTO_FM`.
  */
 export function buildOfertaMantenimientoHtml(expediente, ctx = {}, datos = null, opts = {}) {
     const D = datosDocumentoFm(expediente, ctx, datos);
     const E = D.empresa;
-    // 'acepta' | 'desiste' | null — la versión marcada manda sobre la del panel.
-    const decision = opts.decision !== undefined ? opts.decision : (D.via.mantenimiento || null);
+    // 'acepta' | 'desiste' | null — la versión pedida manda; si no, la del panel; si no, NO ACEPTO.
+    const decision = opts.decision !== undefined ? opts.decision : (D.via.mantenimiento || 'desiste');
     const importe = importeMantenimientoFm(D.via);
     const cuerpo = `
     <div class="fm-titulo">Oferta de contrato de mantenimiento<br>de la instalación térmica</div>
@@ -451,7 +451,7 @@ export function avisosDocumentoFm(genera, expediente, ctx = {}, datos = null) {
     if (genera === 'declaracion_instalador' && !ctx.tipologia?.clase) a.push('No hay tipología: elige la del edificio arriba.');
     if (genera === 'informado_fg' && !ctx.letraFg) a.push('No se conoce la letra del CEE: el documento dirá «F o G».');
     if (genera === 'oferta_mantenimiento') {
-        if (!D.via.mantenimiento) a.push('Sin decidir: sale en blanco para el papel y, además, marcada de las dos formas; el cliente elige en su enlace antes de firmar con certificado o con el dedo.');
+        if (!D.via.mantenimiento) a.push('Sin decidir: sale marcada «NO ACEPTO» (se firma siempre con el desistimiento). Con la firma a mano guardada, `fm_formularios.mjs oferta` la firma sola; si no, el cliente la firma en su enlace.');
     }
     if (genera === 'anexo_b' && !D.via.anexo_b_casilla) a.push('Sin casilla marcada: solo vale firmado en papel, marcándola a mano.');
     return a;

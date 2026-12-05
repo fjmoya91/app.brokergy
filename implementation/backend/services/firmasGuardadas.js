@@ -11,6 +11,10 @@
  *
  * Qué NO hace: reutilizarla sola. Se estampa solo con un gesto explícito del equipo
  * (botón «Firmas guardadas» → confirmar), y cada uso queda en el historial.
+ * ÚNICA excepción: la oferta de mantenimiento FM marcada «NO ACEPTO»
+ * (`fmOfertaMantenimiento.js`, Fran 05/12/2026: «Quien tenga firma manuscrita, con la
+ * firma (nos han autorizado)»), que además la RECORTA del Convenio firmado a mano si no
+ * hay PNG guardado (`recortarFirmaDePdf`). También queda en el historial.
  *
  * En la BD solo va la ficha (enlace, id de Drive, quién, cuándo, en qué documento):
  * nunca la imagen (regla 21). `documentacion.firmas_guardadas` es un OBJETO por
@@ -166,6 +170,66 @@ async function estamparEnPdf(pdfBuffer, pngBuffer, caja) {
     return Buffer.from(await pdf.save());
 }
 
+// mupdf es ESM puro: desde CommonJS, import() dinámico y una sola vez (como pdfDelExpediente.js).
+let _mupdf = null;
+const cargarMupdf = () => { if (!_mupdf) _mupdf = import('mupdf'); return _mupdf; };
+
+/**
+ * Saca el TRAZO de una firma a mano de un PDF ya firmado (el Convenio escaneado o
+ * firmado con el dedo): renderiza la página, recorta la casilla, vuelve transparente
+ * el papel (alfa según lo oscuro del píxel, para conservar el suavizado), y se queda
+ * con la caja de la tinta. `caja` en PUNTOS PDF: {page (1..n), llx, lly, urx, ury}.
+ * Devuelve el PNG, o null si en la casilla no hay tinta suficiente para ser una firma.
+ * Lo usa la oferta de mantenimiento FM (autorización de Fran, 05/12/2026): siempre se
+ * mira el resultado antes de escribirlo.
+ */
+async function recortarFirmaDePdf(pdfBuffer, caja, { escala = 4, umbral = 215, tintaMin = 300 } = {}) {
+    const mupdf = await cargarMupdf();
+    const { PNG } = require('pngjs');
+    const doc = mupdf.Document.openDocument(pdfBuffer, 'application/pdf');
+    const n = doc.countPages();
+    const page = doc.loadPage(Math.min(Math.max(1, Number(caja?.page) || 1), n) - 1);
+    const [bx0, by0, , by1] = page.getBounds();
+    const altoPt = by1 - by0;
+    const pix = page.toPixmap(mupdf.Matrix.scale(escala, escala), mupdf.ColorSpace.DeviceRGB, false, true);
+    const W = pix.getWidth(), H = pix.getHeight(), stride = pix.getStride(), nc = pix.getNumberOfComponents();
+    const px = pix.getPixels();
+    const lim = (v, max) => Math.min(Math.max(0, Math.round(v)), max);
+    const x0 = lim((caja.llx - bx0) * escala, W), x1 = lim((caja.urx - bx0) * escala, W);
+    const y0 = lim((altoPt - caja.ury) * escala, H), y1 = lim((altoPt - caja.lly) * escala, H);
+    const w = x1 - x0, h = y1 - y0;
+    if (w < 10 || h < 10) return null;
+
+    const rgba = Buffer.alloc(w * h * 4);
+    const filas = new Array(h).fill(0), cols = new Array(w).fill(0);
+    let tinta = 0;
+    for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+            const o = (y0 + y) * stride + (x0 + x) * nc;
+            const r = px[o], g = px[o + 1], b = px[o + 2];
+            const L = 0.299 * r + 0.587 * g + 0.114 * b;
+            const a = L >= umbral ? 0 : Math.min(255, Math.round(((umbral - L) / (umbral - 60)) * 255));
+            const d = (y * w + x) * 4;
+            rgba[d] = r; rgba[d + 1] = g; rgba[d + 2] = b; rgba[d + 3] = a;
+            if (a > 90) { tinta++; filas[y]++; cols[x]++; }
+        }
+    }
+    if (tinta < tintaMin) return null;
+    // La caja de la tinta: filas y columnas con al menos 2 píxeles (fuera motas sueltas).
+    const primero = (arr) => arr.findIndex(v => v >= 2);
+    const ultimo = (arr) => arr.length - 1 - [...arr].reverse().findIndex(v => v >= 2);
+    const m = 4 * escala;
+    const tx0 = Math.max(0, primero(cols) - m), tx1 = Math.min(w, ultimo(cols) + 1 + m);
+    const ty0 = Math.max(0, primero(filas) - m), ty1 = Math.min(h, ultimo(filas) + 1 + m);
+    const ow = tx1 - tx0, oh = ty1 - ty0;
+    const out = new PNG({ width: ow, height: oh });
+    for (let y = 0; y < oh; y++) {
+        rgba.copy(out.data, y * ow * 4, ((ty0 + y) * w + tx0) * 4, ((ty0 + y) * w + tx1) * 4);
+    }
+    const buf = PNG.sync.write(out);
+    return buf.length <= MAX_BYTES ? buf : null;
+}
+
 /** El uso queda en el historial: «firma reutilizada de {fecha} en {documento}». */
 async function registrarReuso(expedienteId, { clave, documento, usuario }) {
     const f = await ficha(expedienteId, clave);
@@ -179,4 +243,4 @@ async function registrarReuso(expedienteId, { clave, documento, usuario }) {
     return { accion, ficha: f };
 }
 
-module.exports = { guardar, listar, leerPng, estamparEnPdf, registrarReuso, claveDe, esPng, nombreFichero, CLAVE_RE };
+module.exports = { guardar, listar, leerPng, estamparEnPdf, recortarFirmaDePdf, registrarReuso, claveDe, esPng, nombreFichero, CLAVE_RE };

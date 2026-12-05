@@ -47,6 +47,15 @@ termine el expediente, debe verificar todo este tipo de cosas». Detalle, porqu�
   - Una serie que difiere en uno o dos dígitos de la placa no vale tal cual: se mira la foto de la placa.
     Si la mala es nuestra lectura, se corrige el expediente; si es la factura, rectificativa.
   - Una factura escaneada no tiene texto: se lee la imagen, no se da por buena ni por mala.
+  Y tres más del repaso del 05/12/2026:
+  - Una factura en JPEG no la lee el OCR de la app (la manda como PDF y falla): se mira la imagen.
+  - La serie suele ir DENTRO del concepto: se lee la descripción entera, no un resumen recortado.
+  - `SERIE_DISTINTA` sale de más cuando el ACS del expediente repite la bomba (mismo modelo y serie):
+    la serie del interacumulador o de la inercia se marca «distinta» sin serlo. Antes de pedir nada, se
+    mira si el depósito de ACS de verdad está apuntado en el expediente.
+- **La serie del interacumulador es LEVE** mientras el verificador no la exija como elemento principal:
+  no justifica por sí sola una factura nueva; se pide si la factura se rehace por otra cosa. Las
+  facturas a cuenta no se piden otra vez: las series van en la final.
 - **Si ya está emitida, NO se edita ni se completa nada nuestro**: se le pide al instalador una factura
   nueva o una rectificativa con el modelo y la serie; si no contesta, se le dice al cliente que la pida él.
   Se registra la GRAVE `SIN_SERIE_FM` en la factura (slot `facturas`) y se pide con el popup «Solicitar lo

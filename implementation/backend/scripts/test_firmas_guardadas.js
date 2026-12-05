@@ -125,6 +125,27 @@ const fg = require(path.join(SERV, 'firmasGuardadas'));
         await assert.rejects(fg.estamparEnPdf(salida, PNG, { page: 1, x: 'a', y: 0, width: 10, height: 10 }), e => e.status === 400);
     });
 
+    await t('recortar: saca la tinta de la casilla, con fondo transparente; sin tinta, null', async () => {
+        const { PDFDocument, rgb } = require('pdf-lib');
+        const { PNG: Png } = require('pngjs');
+        const doc = await PDFDocument.create();
+        doc.addPage([595, 842]);
+        const p2 = doc.addPage([595, 842]);
+        // Un «trazo» azul dentro de la casilla del cedente (27,52)-(285,175) y texto negro fuera.
+        p2.drawSvgPath('M 0 0 C 30 -40 60 40 90 0 S 150 -30 180 10', { x: 50, y: 110, borderColor: rgb(0.1, 0.2, 0.7), borderWidth: 3 });
+        p2.drawText('EL CEDENTE', { x: 40, y: 190, size: 12 });
+        const pdf = Buffer.from(await doc.save());
+        const caja = { page: 2, llx: 30, lly: 57, urx: 282, ury: 165 };
+        const png = await fg.recortarFirmaDePdf(pdf, caja);
+        assert.ok(png && fg.esPng(png), 'devuelve un PNG');
+        const img = Png.sync.read(png);
+        assert.ok(img.width < (282 - 30) * 4 && img.height < (165 - 57) * 4, 'recortado a la tinta');
+        let transp = 0, opacos = 0;
+        for (let i = 3; i < img.data.length; i += 4) { if (img.data[i] === 0) transp++; else if (img.data[i] > 200) opacos++; }
+        assert.ok(transp > opacos && opacos > 100, 'papel transparente y trazo opaco');
+        assert.strictEqual(await fg.recortarFirmaDePdf(pdf, { ...caja, page: 1 }), null, 'página en blanco → null');
+    });
+
     await t('mergeDocumentacion protege la clave; normalizeData no la toca', async () => {
         const merge = require(path.join(UTIL, 'mergeDocumentacion'));
         const lista = merge.CLAVES_PROTEGIDAS || merge.default?.CLAVES_PROTEGIDAS;

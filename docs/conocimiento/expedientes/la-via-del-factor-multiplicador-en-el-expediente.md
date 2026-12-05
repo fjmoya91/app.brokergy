@@ -307,7 +307,26 @@ para escribirlo a mano, ni el aviso «Sin importe». No se escribe en `via_fm`: 
 cambia todas las obras que no llevan uno propio, y las ya generadas no se tocan hasta volver a
 «Generar». El texto es el mismo que se escribía a mano en 26RES060FM_285, el primero que salió así.
 
-**REGLA — la oferta de mantenimiento sin decidir la ELIGE el cliente en su enlace** (Fran, 30/11/2026:
+**REGLA — desde el 05/12/2026 la oferta de mantenimiento sale SIEMPRE marcada «NO ACEPTO», y quien firmó
+a mano la recibe ya firmada** (Fran, 05/12/2026: «Se firmará siempre con el rechazo del cliente. Quien
+tenga firma manuscrita con la firma (nos han autorizado). Quien tenga firma electrónica se solicitará»).
+`buildOfertaMantenimientoHtml` marca NO ACEPTO salvo que el panel diga ACEPTO de forma explícita
+(`via_fm.mantenimiento = 'acepta'`, que se respeta), y «Generar» guarda UN solo PDF, sin variantes. Para
+toda la cartera, el CLI `fm_formularios.mjs oferta <nº…> | --todos [--escribir] [--forzar] [--out dir]`
+([services/fmOfertaMantenimiento.js](implementation/backend/services/fmOfertaMantenimiento.js)):
+- con la firma a mano GUARDADA del titular (regla 258) la estampa en la casilla (`cajaFirmaFmPt`), sube el
+  firmado a `FM_OFERTA_MANTENIMIENTO` y apunta el reuso en el historial;
+- sin ella, pero con el Convenio firmado A MANO (`anexo_cesion_firma_tipo`, sin distinguir mayúsculas) y
+  UN solo cedente, RECORTA la firma de la casilla del cedente (`SIGN_BOXES.anexo_cesion`, pág. 2, encogida
+  para dejar fuera la raya y el rótulo; `recortarFirmaDePdf`), la guarda como firma del titular (origen
+  `convenio_firmado`) y la estampa igual (`firma_origen: 'convenio_manuscrito'`). No se usa el nº de
+  páginas del Convenio: el firmado a mano lleva los DNI detrás (26RES060FM_336: 4 páginas, 2 + 2);
+- con firma electrónica, o sin nada firmado, queda el borrador para su enlace de `/firmar-anexos`.
+Es la única excepción a «la firma guardada no se reutiliza sola». En seco deja el PNG recortado junto al
+PDF y se MIRA antes de `--escribir`. Lo ya firmado no se rehace sin `--forzar`. Primera pasada, 05/12/2026:
+20 obras FM: 336 firmada con la de su Convenio, 285 ya firmada por el cliente (NO ACEPTO) y 18 a su enlace.
+
+**REGLA (hasta el 05/12/2026) — la oferta de mantenimiento sin decidir la ELIGE el cliente en su enlace** (Fran, 30/11/2026:
 «un contrato de mantenimiento tipo muy sencillote […] que al cliente le dé la opción de rehusarlo […] con
 el nombre de la empresa que instala y la firma del cliente como un acepto o no acepto, relleno como el
 resto de anexos. Si es manual, con firma manual. Si es con firma digital, que sea una pregunta más del
@@ -669,6 +688,98 @@ a tres sitios:
 **REGLA — un Convenio firmado ANTES de pasar a la vía no lleva la cláusula.** El panel lo marca
 «sin cláusula» (firmado antes de `activada_at`, o cualquiera mientras el expediente siga en la vigente)
 y hay que volver a firmarlo.
+
+**La re-firma (05/12/2026).** Fran: «En el convenio deberá reflejar 060FM. Es decir se debe firmar de
+nuevo un anexo de cesión». La hace `fm_formularios.mjs convenio <nº…> | --todos [--mensajes]
+[--escribir]`, que llama a `prepararAnexosFm(…, {origen:'refirma'})` de
+[fmAnexosAuto.js](implementation/backend/services/fmAnexosAuto.js): el mismo Convenio FM a Drive (el
+anterior a OLD), los sellos y `anexo_cesion_refirma_at`, para que `/firmar-anexos` lo vuelva a pedir. Ni
+formulario ni WhatsApp: el mensaje vuelve en BORRADOR. **Solo se regenera un Convenio que no recoge la
+vía**: firmado antes de pasar a FM, sin la cláusula del punto 13 o un borrador viejo sin firmar. **No**
+cuenta como re-firma:
+- el que nunca se preparó, que saldrá ya con la vía al justificar;
+- el firmado ya en FM pero sin la declaración Octava, que sigue valiendo (ver abajo). Solo con
+  `--con-declaracion`.
+La firma guardada NO se usa aquí: la autorización de Fran es solo para la oferta de mantenimiento
+(regla 258). Contado el 05/12: de las 20 obras FM sin lote, solo se regeneró 26RES060FM_336: lo había
+firmado a mano antes de pasar a FM el 04/12, y en la ficha no consta la fecha de esa firma. 26RES060FM_285 se firmó el 04/12 con la vía pero sin la
+Octava, y no se toca. Las otras 18 no lo tenían preparado.
+
+De paso apareció un fallo de producción. Desde el 03/12, `fuenteAnexoIoA` SIEMPRE pide el formulario
+oficial (regla 260). En `fmAnexosAuto` su callback lanzaba «no es FM», así que el envío automático caía
+en cualquier obra que pudiera generar el Anexo A (136, 203, 258, 301, 308 y 318). Ahora usa
+`anexoIFormulario(exp, results)`.
+
+**Las facturas de la luz, a los clientes (05/12/2026).** Fran: «Las facturas se deben pedir a los
+clientes, con el enlace para subirlas todas». Lo hace `fm_formularios.mjs vivienda <nº…> | --todos
+[--mensajes] [--escribir]`, con el mismo criterio que el panel (`respuestaViaFm().vivienda_habitual`).
+Cada obra FM sin lote sale con una de cuatro marcas:
+
+| Marca | Situación | Qué se hace |
+|---|---|---|
+| ✔ | Completa: cubren el invierno (noviembre a marzo) | Nada |
+| ◐ | Subidas pero sin leer | Apuntar periodos, kWh y CUPS en el panel; no se le piden al cliente |
+| ⚠ | Leídas y con el invierno cubierto, pero algo falla (la dirección no es la del Catastro, dos CUPS, consumo bajo) | Lo decide una persona; no sale borrador, porque subir más facturas no lo arregla |
+| ✉ | Por pedir | Sale un WhatsApp en borrador con el enlace de subida de SU obra (`?need=FM_VIVIENDA_HABITUAL`) y, si ya subió alguna, los meses que faltan |
+
+Los borradores siguen tres reglas:
+- Se agrupan por TELÉFONO: un contacto con varias obras recibe un solo mensaje, con un enlace por obra.
+- Si el contacto no es el titular (`esTercero`), el texto nombra al titular («la obra N de X…»): lo lee
+  su persona de contacto, no el titular.
+- `--escribir` solo crea el enlace de subida que falte. Nada se envía.
+
+Contado el 05/12, de 20 obras:
+- ✔: 1 (336).
+- ⚠: 2 (258 y 301, por la dirección).
+- ✉: 17 obras, en 15 mensajes (211, 328 y 330 comparten contacto).
+
+**Las fotos de la caldera, revisadas (05/12/2026).** `via_fm.caldera_retirada` decide qué foto exige el
+punto 3.b: la caldera desmontada, o la de la desconexión si se queda (ver
+[criterios-y-operativa-para-pedir-el-fm.md](docs/conocimiento/expedientes/criterios-y-operativa-para-pedir-el-fm.md)).
+Hasta ese día ninguna obra lo tenía apuntado. Se miraron las fotos de fin de obra y se apuntó `true`, con
+la foto que lo enseña en el historial, en siete:
+
+| Obra | Lo que enseña la foto |
+|---|---|
+| 136 | Caldera subida al camión, hueco vacío |
+| 301 | Caldera desmontada, en un taller |
+| 308 | Caldera apartada y la unidad interior en su sitio |
+| 318 | Tubos taponados donde estaba la caldera |
+| 322 | Caldera sacada al porche con los tubos cortados |
+| 330 | El cuarto sin la caldera ni el depósito de gasóleo |
+| 335 | Caldera en el suelo con la carretilla, rincón vacío |
+
+La de 322 está en el apartado «caldera antes»: hay que llevarla a `FOTO_CALDERA_DESMONTADA`.
+
+Siguen en `null` (no se sabe), y el panel pide la desmontada como siempre:
+- 133: no hay foto del antes.
+- 296 y 329: no hay fotos de fin de obra.
+
+**Las facturas de obra, revisadas (05/12/2026).** Fran: «Hay que revisarlas para solicitar a aquellos
+instaladores las que falten». Se releyeron con el OCR de la app (`facturaOcrService` +
+`detectarIncidenciasFactura`, en seco) las facturas de las 20 obras FM sin lote. Lo que se aprendió:
+- **El OCR no lee las facturas en JPEG**: `extractWithGemini` las manda siempre como
+  `application/pdf` y Gemini contesta 400. Las de 203, 308 y 322 se leyeron a ojo.
+- **La descripción hay que leerla ENTERA** (texto del PDF con mupdf): la serie suele ir dentro del
+  concepto, y recortada a 140 caracteres daba por malas 258 y 328, que estaban bien.
+- **`SERIE_DISTINTA` sale de más cuando `aerotermia_acs` repite la bomba** (el ACS apuntado con el
+  modelo y la serie de la propia bomba): la serie del interacumulador o de la inercia de la factura se
+  marca como «distinta». Pasó en 211, 285 y 328, y es también por qué el consejo de factura de 136 y 335
+  no trae línea de ACS: en el expediente falta el depósito de verdad.
+- **Criterio aplicado**: la serie del interacumulador es LEVE mientras Marwen no la exija (ver
+  «Lo que falta por decidir» en `criterios-y-operativa-para-pedir-el-fm.md`); las facturas a cuenta no
+  se piden otra vez, las series van en la final; y si no tenemos la serie de una placa, se pide la foto
+  con la factura.
+
+| Resultado | Obras |
+|---|---|
+| Bien | 227, 258, 285, 308, 328, 330 |
+| Factura nueva o rectificativa (GRAVE) | 203 (sin ninguna serie, y falta la interior), 288 (serie de la interior), 317 (serie de la bomba; y el aerotermo, de otro emisor, sin modelo ni serie), 318 (serie de la interior, que no tenemos) |
+| Solo el acumulador sin modelo ni serie (LEVE) | 136, 191 |
+| ACS por mirar: ¿termo al que llega el agua de la bomba? | 211, 336 |
+| Sin factura aún: el aviso, antes de facturar | 301, 322, 335; 133 es de S2E2; 296 y 329 sin instalador |
+
+322 tiene registrada como factura de obra una factura de la luz (Naturgy): es de su vivienda habitual.
 
 ### El Convenio FM vale para las DOS fichas (08/11/2026, Fran)
 

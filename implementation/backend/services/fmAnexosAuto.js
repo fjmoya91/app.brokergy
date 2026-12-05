@@ -20,6 +20,11 @@
 //  - Un Convenio firmado antes (el de la vía vigente) pide otra firma: se sella
 //    `anexo_cesion_refirma_at` y `/firmar-anexos` lo vuelve a pedir.
 //
+// La RE-FIRMA (05/12/2026, `origen: 'refirma'`, CLI `fm_formularios.mjs convenio`): el
+// mismo generador para los FM cuyo Convenio no recoge la vía (firmado antes de pasar,
+// o sin la cláusula del punto 13). Drive, sellos e historial; ni formulario ni WhatsApp:
+// el mensaje vuelve como BORRADOR para enseñárselo a Fran.
+//
 // El WhatsApp sale de 7 a 21 h (Madrid). Fuera de esa franja se programa para la
 // siguiente apertura en `app_settings.fm_anexos_programados`, y la vuelta de cada
 // 5 minutos lo manda. Interruptor: FM_ANEXOS_AUTO_ENABLED (apagado en local).
@@ -34,7 +39,7 @@ const front = (p) => import(pathToFileURL(path.join(__dirname, '../../frontend/s
 
 const CLAVE_COLA = 'fm_anexos_programados';
 const SUBCARPETA = '6. ANEXOS CAE';
-const FACTURAS_LUZ = 'las facturas de la luz del invierno anterior a la obra (o las del gas, si te calientas con gas): '
+const FACTURAS_LUZ = 'las facturas de la luz del invierno anterior a la obra (o las del gas, si la calefacción era de gas): '
     + 'todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna y todas del mismo suministro, '
     + 'con el CUPS (el código que empieza por ES) y la dirección de la casa';
 
@@ -109,6 +114,46 @@ function textoMensajeAnexosFm({ saludo, numero, firmaUrl, facturasUrl, soloConve
     return lineas.join('\n');
 }
 
+// LAS FACTURAS DE LA LUZ, solas (Fran, 05/12/2026: «Las facturas se deben pedir a los
+// clientes, con el enlace para subirlas todas»). Punto 4 de la ficha. `faltan`: los
+// tramos del invierno que no cubren las ya subidas.
+// `titular`: el mensaje lo lee su persona de contacto (`esTercero`), no el titular → «la obra
+// N de X … su vivienda habitual». `obras`: varias obras del MISMO contacto en UN mensaje, cada
+// una con su enlace (un intermediario con tres clientes no recibe tres WhatsApp casi iguales).
+function textoMensajeFacturasLuzFm({ saludo, numero, facturasUrl, faltan = null, inquilino = false, titular = null, obras = null }) {
+    const lista = obras?.length ? obras : [{ numero, facturasUrl, faltan, inquilino, titular }];
+    const lineas = [saludo ? `Hola ${saludo}.` : 'Hola.', ''];
+    if (lista.length === 1) {
+        const o = lista[0];
+        const de = o.titular ? `la obra ${o.numero} de ${o.titular}` : `tu obra ${o.numero}`;
+        const quien = o.inquilino ? `la vivienda habitual de ${o.titular ? 'su' : 'tu'} inquilino` : `${o.titular ? 'su' : 'tu'} vivienda habitual`;
+        lineas.push(`Para ${de} por la vía del factor multiplicador hay que demostrar que la casa es ${quien}, y se hace con ${FACTURAS_LUZ}.`);
+        if (o.faltan) lineas.push('', `De las que ya ${o.titular ? 'se subieron' : 'subiste'} faltan las de ${o.faltan}.`);
+        lineas.push('', `Puedes subirlas todas aquí, desde el móvil: ${o.facturasUrl}`);
+    } else {
+        lineas.push(`Para estas obras por la vía del factor multiplicador hay que demostrar que cada casa es la vivienda habitual de su titular, y se hace con ${FACTURAS_LUZ}.`);
+        lineas.push('', 'Cada obra tiene su enlace para subirlas, desde el móvil:');
+        for (const o of lista) lineas.push('', `${o.numero}${o.titular ? ` (${o.titular})` : ''}${o.faltan ? `, faltan las de ${o.faltan}` : ''}: ${o.facturasUrl}`);
+    }
+    lineas.push('', 'Cualquier duda me dices.');
+    return lineas.join('\n');
+}
+
+// RE-FIRMA (Fran, 05/12/2026: «En el convenio deberá reflejar 060FM. Es decir se debe
+// firmar de nuevo un anexo de cesión»): el Convenio firmado no llevaba la vía FM. Lo
+// enseña el equipo como borrador; este servicio no lo manda.
+function textoMensajeRefirmaFm({ saludo, numero, firmaUrl, facturasUrl, conAnexoA = false, firmado = true }) {
+    const lineas = [saludo ? `Hola ${saludo}.` : 'Hola.', ''];
+    lineas.push(firmado
+        ? `Tu obra ${numero} pasa por la nueva vía del factor multiplicador, y el Convenio de cesión del ahorro que firmaste tiene que recogerla, así que hay que firmarlo otra vez. Es el mismo convenio, ahora con las dos cifras: la del factor multiplicador y la de la vía actual, que es la que se aplicaría si la nueva no se pudiera justificar.`
+        : `Tu obra ${numero} pasa por la nueva vía del factor multiplicador, así que el Convenio de cesión del ahorro que te mandamos hay que cambiarlo para recogerla: el nuevo sustituye al anterior. Lleva las dos cifras: la del factor multiplicador y la de la vía actual, que es la que se aplicaría si la nueva no se pudiera justificar.`);
+    if (conAnexoA) lineas.push('', 'Va con él el Anexo A, con los datos de la actuación.');
+    lineas.push('', `Para firmar${conAnexoA ? 'los' : 'lo'} desde el móvil: ${firmaUrl}`);
+    if (facturasUrl) lineas.push('', `Y aquí puedes subir ${FACTURAS_LUZ}: ${facturasUrl}`);
+    lineas.push('', 'Cualquier duda me dices.');
+    return lineas.join('\n');
+}
+
 async function leerFormulario(expId) {
     const { data, error } = await supabase.from('expedientes')
         .select('id, oportunidad_id, numero_expediente, formulario:documentacion->via_fm_formulario')
@@ -128,13 +173,18 @@ async function anotarFormulario(expId, anexosAuto) {
  * Genera el Anexo A y el Convenio FM, los guarda en Drive y los deja listos para firma.
  * `seco`: no escribe nada (ni Drive ni BD); con `outDir` deja allí los PDF.
  * `numeroSimulado`: para probar en seco un expediente que aún no es FM.
+ * `origen`: 'formulario' (el «sí» del formulario: lo anota en `via_fm_formulario.anexos_auto`
+ * y su WhatsApp sale solo) o 'refirma' (fm_formularios.mjs convenio: el Convenio firmado
+ * no llevaba la vía FM; solo Drive, los sellos y el historial, y el mensaje es un BORRADOR).
  * Devuelve { ok, docs, bloqueos, mensaje, telefono, firmaUrl, facturasUrl, motivo? }.
  */
-async function prepararAnexosFm(expId, { seco = false, numeroSimulado = null, outDir = null, forzar = false } = {}) {
+async function prepararAnexosFm(expId, { seco = false, numeroSimulado = null, outDir = null, forzar = false, origen = 'formulario', usuario = null, sinFacturas = false } = {}) {
+    const refirma = origen === 'refirma';
     const { loadExpedientePayload } = require('./cifoService');
     const { primerNombre, contactoCliente } = require('./cobroService');
     const { documentoAPdf } = require('./pdfService');
     const { usaAnexoA, fuenteAnexoIoA } = await front('expedientes/logic/documentosFm.js');
+    const { anexoIFormulario } = await front('expedientes/logic/anexoIFormulario.js');
     const { buildAnexoCesionHtml } = await front('expedientes/utils/docGenerators.js');
 
     const r = await loadExpedientePayload(expId);
@@ -148,7 +198,7 @@ async function prepararAnexosFm(expId, { seco = false, numeroSimulado = null, ou
 
     const previo = doc.via_fm_formulario?.anexos_auto;
     const activada = doc.via_fm?.activada_at || null;
-    if (!forzar && !seco) {
+    if (!forzar && !seco && !refirma) {
         if (previo?.at) return { ok: false, motivo: 'ya se prepararon', ya: previo };
         if (doc.anexo_cesion_sent_at && activada && String(doc.anexo_cesion_sent_at) >= String(activada)) {
             return { ok: false, motivo: 'el Convenio FM ya se envió desde la app' };
@@ -160,14 +210,16 @@ async function prepararAnexosFm(expId, { seco = false, numeroSimulado = null, ou
     const anexoIFirmado = firmaVigente(doc, 'anexo_i');
     if (bloqueos.anexo_cesion) {
         const res = { ok: false, motivo: `no se envía nada: ${bloqueos.anexo_cesion}`, bloqueos };
-        if (!seco) await anotarFormulario(exp.id, { at: new Date().toISOString(), docs: [], bloqueos, error: res.motivo });
+        if (!seco && !refirma) await anotarFormulario(exp.id, { at: new Date().toISOString(), docs: [], bloqueos, error: res.motivo });
         return res;
     }
 
     const quiere = [];
     if (!anexoIFirmado && !bloqueos.anexo_i) {
         quiere.push({ key: 'anexo_i', etiqueta: 'Anexo A', waName: `${num}_Anexo_A.pdf`, driveName: `${num} - Anexo A.pdf`,
-            fuente: fuenteAnexoIoA(exp, {}, () => { throw new Error('no es FM'); }) });
+            // Desde el 03/12/2026 el Anexo A es el impreso oficial para todos (regla 260):
+            // `fuenteAnexoIoA` SIEMPRE pide el formulario (antes lanzaba «no es FM» aquí).
+            fuente: fuenteAnexoIoA(exp, {}, () => anexoIFormulario(exp, results)) });
     }
     quiere.push({ key: 'anexo_cesion', etiqueta: 'Convenio de cesión', waName: `${num}_Anexo_Cesion.pdf`, driveName: `${num} - Anexo Cesion ahorro.pdf`,
         fuente: { html: buildAnexoCesionHtml(exp, results) } });
@@ -178,7 +230,8 @@ async function prepararAnexosFm(expId, { seco = false, numeroSimulado = null, ou
     const telefono = contactoCliente(exp)?.tlf || null;
     const firmaUrl = `${frontendUrl()}/firmar-anexos/${exp.id}`;
     let facturasUrl = null;
-    if (!seco) {
+    // `sinFacturas`: las de la luz ya cubren el invierno, no se vuelven a pedir.
+    if (sinFacturas) { /* sin enlace de facturas */ } else if (!seco) {
         try {
             const { ensureUploadLink } = require('./reformaUploadService');
             const base = await ensureUploadLink(exp.oportunidad_id);
@@ -194,7 +247,9 @@ async function prepararAnexosFm(expId, { seco = false, numeroSimulado = null, ou
     const soloConvenio = !quiere.some((d) => d.key === 'anexo_i');
     const motivoSinAnexoA = soloConvenio && !anexoIFirmado
         ? 'El Anexo A te lo mando en cuanto tengamos los números de serie del equipo.' : null;
-    const mensaje = textoMensajeAnexosFm({ saludo, numero: num, firmaUrl, facturasUrl, soloConvenio, motivoSinAnexoA });
+    const mensaje = refirma
+        ? textoMensajeRefirmaFm({ saludo, numero: num, firmaUrl, facturasUrl, conAnexoA: !soloConvenio, firmado: !!doc.anexo_cesion_signed_link })
+        : textoMensajeAnexosFm({ saludo, numero: num, firmaUrl, facturasUrl, soloConvenio, motivoSinAnexoA });
 
     if (seco) {
         if (outDir) {
@@ -244,16 +299,21 @@ async function prepararAnexosFm(expId, { seco = false, numeroSimulado = null, ou
     const conConvenio = hechos.some((h) => h.key === 'anexo_cesion');
     const listos = conConvenio ? hechos : [];
     if (listos.length) {
-        const texto = `Formulario FM: ${listos.map((h) => h.etiqueta).join(' y ')} preparado${listos.length > 1 ? 's' : ''} para firma y guardado${listos.length > 1 ? 's' : ''} en Drive (${SUBCARPETA}); el WhatsApp con el enlace sale solo.`;
+        const pl = listos.length > 1 ? 's' : '';
+        const texto = refirma
+            ? `Re-firma por la vía FM: ${listos.map((h) => h.etiqueta).join(' y ')} de ${num} preparado${pl} para firma y guardado${pl} en Drive (${SUBCARPETA}); el Convenio firmado no recogía la vía FM. El cliente lo firma en su enlace de firma. No se ha enviado nada.`
+            : `Formulario FM: ${listos.map((h) => h.etiqueta).join(' y ')} preparado${pl} para firma y guardado${pl} en Drive (${SUBCARPETA}); el WhatsApp con el enlace sale solo.`;
         const { error } = await anadirAlHistorial(supabase, exp.id, {
-            id: `${Date.now()}_fm_anexos_auto`, tipo: 'sistema', fecha: ahora, usuario: 'SISTEMA (formulario FM)', texto,
+            id: `${Date.now()}_fm_anexos_${refirma ? 'refirma' : 'auto'}`, tipo: 'sistema', fecha: ahora,
+            usuario: usuario || (refirma ? 'SISTEMA (re-firma FM)' : 'SISTEMA (formulario FM)'), texto,
         });
         if (error) console.warn('[fm-anexos] historial:', error.message);
     }
     const anexosAuto = { at: ahora, docs: listos, bloqueos, anexo_i_firmado: !!anexoIFirmado, mensaje, telefono_fin: telefono ? String(telefono).slice(-3) : null };
     if (errores.length) anexosAuto.errores = errores;
     if (!conConvenio) anexosAuto.error = errores[0] || 'el Convenio no se pudo preparar';
-    await anotarFormulario(exp.id, anexosAuto);
+    // La re-firma no es el formulario: anotarla ahí haría creer que el WhatsApp sale solo.
+    if (!refirma) await anotarFormulario(exp.id, anexosAuto);
     return { ok: conConvenio, docs: listos, bloqueos, errores, mensaje, telefono, firmaUrl, facturasUrl, anexoIFirmado,
         motivo: conConvenio ? null : anexosAuto.error };
 }
@@ -400,5 +460,5 @@ function start() {
 
 module.exports = {
     activo, prepararAnexosFm, enviarWhatsAppAnexosFm, enviarOProgramar, programarEnvio,
-    textoMensajeAnexosFm, alAceptar, vuelta, start,
+    textoMensajeAnexosFm, textoMensajeRefirmaFm, textoMensajeFacturasLuzFm, alAceptar, vuelta, start,
 };

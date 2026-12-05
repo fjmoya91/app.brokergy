@@ -41,6 +41,16 @@ historial.**
 - El enlace de Drive del PNG solo se le enseña a ADMIN (regla 1); al resto le llega la ficha
   sin `link`. El `drive_id` no sale nunca.
 
+**La única excepción (05/12/2026): la oferta de mantenimiento FM marcada «NO ACEPTO».** Fran: «Se
+firmará siempre con el rechazo del cliente. Quien tenga firma manuscrita con la firma (nos han
+autorizado). Quien tenga firma electrónica se solicitará». `fmOfertaMantenimiento.js` (CLI
+`fm_formularios.mjs oferta`) estampa sola la firma guardada del titular y, si no la hay pero el
+Convenio se firmó A MANO con un solo cedente, la RECORTA de su casilla con `recortarFirmaDePdf`
+(mupdf a 4×, el papel a transparente con el alfa según lo oscuro del píxel, recortada a la tinta) y
+la GUARDA antes como cualquier otra (origen `convenio_firmado`, documento «Convenio de Cesión firmado
+a mano»). Las dos cosas quedan en el historial (`firma_guardada` y `firma_reutilizada`). En seco deja
+el PNG al lado del PDF, y se mira antes de escribir. Primer caso: 26RES060FM_336.
+
 Rutas, todas `staffOnly`, en [routes/expedientes.js](implementation/backend/routes/expedientes.js):
 `GET /:id/firmas-guardadas`, `GET /:id/firmas-guardadas/:clave/png`,
 `POST /:id/firmas-guardadas/:clave/reutilizar` (descarga y anota) y

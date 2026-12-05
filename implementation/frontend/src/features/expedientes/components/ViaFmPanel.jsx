@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useModal } from '../../../context/ModalContext';
-import { GENERADORES_FM, IMPORTE_MANTENIMIENTO_FM, avisosDocumentoFm, buildOfertaMantenimientoHtml } from '../logic/documentosFm';
+import { GENERADORES_FM, IMPORTE_MANTENIMIENTO_FM, avisosDocumentoFm } from '../logic/documentosFm';
 import { cifrasViaFm, FM_PRESENTACION } from '../logic/convenioFm';
 import { prudenteViaFm, motivosPrudenteTxt } from '../../calculator/logic/viaFm';
 import { getClientCaeRate } from '../utils/docGenerators';
@@ -262,17 +262,9 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
             // Lo del panel, guardado antes: el documento y los datos tienen que decir lo mismo.
             clearTimeout(timer.current);
             await guardar(datosRef.current || {});
-            let { data } = await axios.post(`/api/expedientes/${expedienteId}/via-fm/documento/${d.genera}`, { html: maquetar(d) });
-            // Oferta de mantenimiento SIN decidir: además de la de papel (en blanco),
-            // las dos marcadas, para que el cliente elija en su enlace antes de firmar
-            // con certificado o con el dedo (30/11/2026). Van DESPUÉS: la de papel
-            // borra las versiones viejas al guardarse.
-            if (d.genera === 'oferta_mantenimiento' && !datosRef.current?.mantenimiento) {
-                for (const decision of ['acepta', 'desiste']) {
-                    const html = buildOfertaMantenimientoHtml(expediente, via?.contexto || {}, datosRef.current || {}, { decision });
-                    ({ data } = await axios.post(`/api/expedientes/${expedienteId}/via-fm/documento/${d.genera}`, { html, variante: decision }));
-                }
-            }
+            // La oferta de mantenimiento sin decidir sale ya marcada «NO ACEPTO» (Fran,
+            // 05/12/2026): ya no se generan las dos versiones para que elija el cliente.
+            const { data } = await axios.post(`/api/expedientes/${expedienteId}/via-fm/documento/${d.genera}`, { html: maquetar(d) });
             if (data?.via) setVia(data.via);
             const donde = d.firma === 'instalador' ? 'El instalador lo verá en su enlace, junto al CIFO.' : 'El cliente lo verá en su enlace de firma.';
             showAlert(`Guardado en «6. ANEXOS CAE» como «${data.fichero}». ${donde} No se ha enviado nada.`, 'Documento generado', 'success');

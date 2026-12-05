@@ -25,6 +25,22 @@
 //        Con FM_ANEXOS_AUTO_ENABLED (04/12/2026) salen SOLOS al contestar el cliente «sí»
 //        (services/fmAnexosAuto.js), con su WhatsApp: lo hecho queda en
 //        `via_fm_formulario.anexos_auto`.
+//   node scripts/fm_formularios.mjs oferta <nº…> | --todos [--escribir] [--forzar] [--out dir]
+//        La OFERTA DE MANTENIMIENTO marcada «NO ACEPTO» (Fran, 05/12/2026: se firma
+//        siempre con el rechazo). Con la firma a mano GUARDADA del titular, la estampa
+//        y la sube firmada; si no, queda para su enlace de firma. Con `via_fm.mantenimiento
+//        = 'acepta'` no toca nada. services/fmOfertaMantenimiento.js
+//   node scripts/fm_formularios.mjs convenio <nº…> | --todos [--con-declaracion] [--mensajes] [--escribir] [--out dir]
+//        El CONVENIO que no recoge la vía FM (Fran, 05/12/2026: «En el convenio deberá
+//        reflejar 060FM… se debe firmar de nuevo»): firmado antes de pasar a FM, sin la
+//        cláusula del punto 13 o con un borrador viejo. Lo regenera para firma
+//        (`prepararAnexosFm` origen 'refirma') y deja el WhatsApp en borrador (--mensajes).
+//        --con-declaracion incluye los firmados ya en FM pero antes de la declaración octava.
+//   node scripts/fm_formularios.mjs vivienda <nº…> | --todos [--mensajes] [--escribir]
+//        Las FACTURAS DE LA LUZ del punto 4 (Fran, 05/12/2026: «se deben pedir a los
+//        clientes, con el enlace para subirlas todas»): completas, subidas sin leer o por
+//        pedir, con el WhatsApp en borrador y su enlace `?need=FM_VIVIENDA_HABITUAL`.
+//        --escribir solo crea el enlace de subida que falte. NO envía.
 //
 // ⚠️ Local escribe en la Supabase y el Drive de PRODUCCIÓN: todo en seco por defecto.
 // Nada de este script manda un mensaje al cliente.
@@ -46,7 +62,7 @@ const args = process.argv.slice(2);
 const orden = args[0];
 const ESCRIBIR = args.includes('--escribir');
 const opt = (k) => { const i = args.indexOf(k); return i > 0 ? args[i + 1] : null; };
-const CON_VALOR = new Set(['--a', '--canal', '--json', '--front']);
+const CON_VALOR = new Set(['--a', '--canal', '--json', '--front', '--out']);
 const posicionales = args.slice(1).filter((a, i, arr) => !a.startsWith('--') && !(i > 0 && CON_VALOR.has(arr[i - 1])));
 const n0 = (v) => (v == null ? '—' : Math.round(v).toLocaleString('es-ES'));
 const dia = (s) => (s ? String(s).slice(0, 10) : '—');
@@ -220,6 +236,192 @@ async function ordenDocumentos() {
     console.log('\nNo se ha enviado nada.');
 }
 
+// ─── oferta: la oferta de mantenimiento, NO ACEPTO + firma guardada ─────────
+// Fran, 05/12/2026: «Se firmará siempre con el rechazo del cliente. Quien tenga
+// firma manuscrita, con la firma (nos han autorizado). Quien tenga firma
+// electrónica se solicitará». services/fmOfertaMantenimiento.js
+async function ordenOferta() {
+    const { prepararOfertaMantenimiento } = require(path.join(ROOT, 'backend/services/fmOfertaMantenimiento'));
+    const FORZAR = args.includes('--forzar');
+    let ids = [];
+    if (args.includes('--todos')) {
+        // Todos los números FM vivos (sin lote ni rechazados).
+        const { data, error } = await supabase.from('expedientes')
+            .select('id, numero_expediente, estado, lote_id')
+            .like('numero_expediente', '%FM\\_%');
+        if (error) throw new Error(error.message);
+        ids = (data || []).filter((e) => !e.lote_id && e.estado !== 'RECHAZADO').map((e) => e.id);
+    } else {
+        if (!posicionales.length) throw new Error('Uso: oferta <nº…> | --todos [--escribir] [--forzar] [--out carpeta]');
+        for (const n of posicionales) ids.push((await buscarExpediente(n)).id);
+    }
+    const outDir = opt('--out');
+    const filas = [];
+    for (const id of ids) {
+        try {
+            filas.push(await prepararOfertaMantenimiento(id, { escribir: ESCRIBIR, outDir, forzar: FORZAR }));
+        } catch (e) { filas.push({ numero: id, ok: false, firmada: false, motivo: `error: ${e.message}` }); }
+    }
+    for (const f of filas.sort((a, b) => String(a.numero).localeCompare(String(b.numero)))) {
+        const marca = !f.ok ? '·' : f.firmada ? '✔' : '◐';
+        console.log(`  ${marca} ${String(f.numero).padEnd(20)} ${f.motivo}${f.firmante ? ` · firma de ${f.firmante}, guardada en ${f.firma_de}` : ''}`);
+    }
+    const hechas = filas.filter((f) => f.ok);
+    console.log(`\n${hechas.length} oferta(s): ${hechas.filter((f) => f.firmada).length} con la firma guardada, ${hechas.filter((f) => !f.firmada).length} a su enlace de firma.`);
+    if (!ESCRIBIR) console.log(`En seco: no se ha tocado nada${outDir ? ` (PDF en ${outDir})` : ''}. Añade --escribir.`);
+    console.log('No se ha enviado nada.');
+}
+
+// ─── convenio: el Convenio de cesión que no recoge la vía FM, a volver a firmar ─
+// Fran, 05/12/2026: «En el convenio deberá reflejar 060FM. Es decir se debe firmar
+// de nuevo un anexo de cesión». Lo regenera (`prepararAnexosFm`, origen 'refirma':
+// Drive «6. ANEXOS CAE» con el anterior a OLD, y `anexo_cesion_refirma_at` para que
+// /firmar-anexos lo vuelva a pedir) y deja el WhatsApp en borrador. NO envía.
+// La firma guardada NO vale aquí: es un documento con contenido nuevo (regla 258).
+const DECLARACION_DESDE = '2026-12-04T12:11:00Z'; // la declaración octava (15ae5464)
+
+function motivoConvenio(v, d, activada) {
+    const conv = v.documentos.find((x) => x.cubre === 'convenio');
+    const fg = v.documentos.find((x) => x.cubre === 'convenio_fg');
+    const signed = d.anexo_cesion_signed_at || null;
+    const sent = d.anexo_cesion_sent_at || null;
+    const refirma = d.anexo_cesion_refirma_at || null;
+    const desde = [activada, DECLARACION_DESDE].filter(Boolean).sort().at(-1);
+    // Ya regenerado DESPUÉS de lo que pide y a falta de que lo firme: no se repite.
+    const yaPedido = sent && String(sent) >= desde && (!d.anexo_cesion_signed_link || (refirma && (!signed || String(refirma) > String(signed))));
+    if (conv?.estado === 'firmado' && fg?.estado !== 'sin_clausula') {
+        if (signed && String(signed) < DECLARACION_DESDE) return { pide: true, por: `firmado el ${dia(signed)}, sin la declaración octava (residencia habitual, oferta)` , leve: true };
+        return { pide: false, por: `firmado el ${dia(signed)}, ya con la vía FM` };
+    }
+    if (yaPedido) return { pide: false, por: `ya preparado el ${dia(sent)}, a falta de la firma del cliente`, esperaFirma: true };
+    if (conv?.estado === 'sin_clausula') return { pide: true, por: signed ? `firmado el ${dia(signed)}, ANTES de pasar a FM (${dia(activada)})` : d.anexo_cesion_signed_link ? `firmado antes de pasar a FM (${dia(activada)})` : 'sin la cláusula FM' };
+    if (fg?.estado === 'sin_clausula') return { pide: true, por: `firmado el ${dia(signed)}, sin la cláusula del punto 13 (prestaciones de la bomba)` };
+    // Nunca preparado: no es una re-firma. Saldrá ya con la vía FM cuando se justifique.
+    if (!sent) return { pide: false, por: 'sin preparar aún: saldrá ya con la vía FM al justificar', sinPreparar: true };
+    return { pide: true, por: `borrador del ${dia(sent)}, anterior a la vía FM o a la declaración octava` };
+}
+
+async function ordenConvenio() {
+    const { prepararAnexosFm } = require(path.join(ROOT, 'backend/services/fmAnexosAuto'));
+    const LEVES = args.includes('--con-declaracion');
+    let exps = [];
+    if (args.includes('--todos')) {
+        const { data, error } = await supabase.from('expedientes')
+            .select('id, numero_expediente, estado, lote_id')
+            .like('numero_expediente', '%FM\\_%');
+        if (error) throw new Error(error.message);
+        exps = (data || []).filter((e) => !e.lote_id && e.estado !== 'RECHAZADO');
+    } else {
+        if (!posicionales.length) throw new Error('Uso: convenio <nº…> | --todos [--con-declaracion] [--escribir] [--out carpeta]');
+        for (const n of posicionales) exps.push(await buscarExpediente(n));
+    }
+    const outDir = opt('--out');
+    const filas = [];
+    for (const e of exps) {
+        try {
+            const cargado = await viaFmExp.cargarViaFm(e.id);
+            if (!cargado) { filas.push({ numero: e.numero_expediente, marca: '·', texto: 'no encontrado' }); continue; }
+            const v = viaFmExp.respuestaViaFm(cargado);
+            if (!v.activa) { filas.push({ numero: e.numero_expediente, marca: '·', texto: 'la vía FM no está activa' }); continue; }
+            const { data: d, error } = await supabase.from('expedientes')
+                .select('s:documentacion->>anexo_cesion_signed_at, l:documentacion->>anexo_cesion_signed_link, e:documentacion->>anexo_cesion_sent_at, r:documentacion->>anexo_cesion_refirma_at')
+                .eq('id', e.id).maybeSingle();
+            if (error) throw new Error(error.message);
+            const docC = { anexo_cesion_signed_at: d?.s, anexo_cesion_signed_link: d?.l, anexo_cesion_sent_at: d?.e, anexo_cesion_refirma_at: d?.r };
+            const m = motivoConvenio(v, docC, cargado.exp.via_fm?.activada_at);
+            if (!m.pide || (m.leve && !LEVES)) {
+                filas.push({ numero: v.numero_expediente, marca: m.esperaFirma ? '◐' : m.leve ? '?' : m.sinPreparar ? '○' : '✔', texto: m.por + (m.leve ? ' (con --con-declaracion se regenera)' : '') });
+                continue;
+            }
+            const r = await prepararAnexosFm(e.id, { seco: !ESCRIBIR, outDir, origen: 'refirma', usuario: POR, sinFacturas: !!v.vivienda_habitual?.ok });
+            filas.push({ numero: v.numero_expediente, marca: r.ok ? '↻' : '✘', texto: `${m.por} → ${r.ok ? (ESCRIBIR ? 'regenerado' : 'se regeneraría') : `NO: ${r.motivo}`}`, r });
+        } catch (err) { filas.push({ numero: e.numero_expediente, marca: '✘', texto: `error: ${err.message}` }); }
+    }
+    filas.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
+    for (const f of filas) {
+        const c = f.r?.cifras;
+        console.log(`  ${f.marca} ${String(f.numero).padEnd(20)} ${f.texto}${c ? ` · FM ${n0(c.fm?.eur)} € / vigente ${n0(c.vigente?.eur)} €` : ''}${f.r?.docs?.length ? ` · ${f.r.docs.map((x) => x.etiqueta || x.key).join(' + ')}` : ''}`);
+    }
+    const hechos = filas.filter((f) => f.r?.ok);
+    console.log(`\n${hechos.length} Convenio(s) ${ESCRIBIR ? 'regenerados' : 'por regenerar'} · ${filas.filter((f) => f.marca === '◐').length} ya preparados a falta de firma · ${filas.filter((f) => f.marca === '?').length} firmados sin la declaración octava · ${filas.filter((f) => f.marca === '✔').length} firmados con la vía FM · ${filas.filter((f) => f.marca === '○').length} sin preparar aún (saldrán con FM al justificar).`);
+    if (args.includes('--mensajes')) {
+        for (const f of hechos) console.log(`\n──── ${f.numero} · tlf …${String(f.r.telefono || '').slice(-3) || '—'}\n${f.r.mensaje}`);
+    }
+    if (!ESCRIBIR) console.log(`En seco: no se ha tocado nada${outDir ? ` (PDF en ${outDir})` : ''}. Añade --escribir.`);
+    console.log('No se ha enviado nada.');
+}
+
+// Las FACTURAS DE LA LUZ (punto 4, vivienda habitual) de cada FM: quién las ha subido, si
+// cubren el invierno y, a quien le faltan, el WhatsApp con SU enlace de subida
+// (`?need=FM_VIVIENDA_HABITUAL`). Sin --escribir no crea enlaces que no existan.
+async function ordenVivienda() {
+    const { textoMensajeFacturasLuzFm } = require(path.join(ROOT, 'backend/services/fmAnexosAuto'));
+    const { loadExpedientePayload } = require(path.join(ROOT, 'backend/services/cifoService'));
+    const { primerNombre, contactoCliente, esTercero } = require(path.join(ROOT, 'backend/services/cobroService'));
+    const { capitalizar } = require(path.join(ROOT, 'backend/services/recordatorios'));
+    const { ensureUploadLink, uploadLinkSiExiste } = require(path.join(ROOT, 'backend/services/reformaUploadService'));
+    const base = String(process.env.FRONTEND_URL || 'https://app.brokergy.es').replace(/\/+$/, '');
+    const fechaEs = (s) => { const [y, m, d] = String(s).split('-'); return `${+d}/${+m}/${y}`; };
+    let exps = [];
+    if (args.includes('--todos')) {
+        const { data, error } = await supabase.from('expedientes').select('id, numero_expediente, estado, lote_id').like('numero_expediente', '%FM\\_%');
+        if (error) throw new Error(error.message);
+        exps = (data || []).filter((e) => !e.lote_id && e.estado !== 'RECHAZADO');
+    } else {
+        if (!posicionales.length) throw new Error('Uso: vivienda <nº…> | --todos [--escribir]');
+        for (const n of posicionales) exps.push(await buscarExpediente(n));
+    }
+    const filas = [];
+    for (const e of exps) {
+        try {
+            const cargado = await viaFmExp.cargarViaFm(e.id);
+            if (!cargado) { filas.push({ numero: e.numero_expediente, marca: '·', texto: 'no encontrado' }); continue; }
+            const v = viaFmExp.respuestaViaFm(cargado);
+            if (!v.activa) { filas.push({ numero: v.numero_expediente, marca: '·', texto: 'la vía FM no está activa' }); continue; }
+            const d = v.documentos.find((x) => x.key === 'FM_VIVIENDA_HABITUAL');
+            if (!d) { filas.push({ numero: v.numero_expediente, marca: '·', texto: 'no se pide (bloque o centralizado)' }); continue; }
+            const n = (cargado.op.uploads?.FM_VIVIENDA_HABITUAL || []).length;
+            const vh = v.vivienda_habitual;
+            const resp = v.formulario?.respuesta;
+            const dice = resp?.interesa ? ({ si: 'dijo que las tiene', buscar: 'dijo que las buscaría', no: 'dijo que NO las tiene' }[resp.facturas] || '') : '';
+            if (vh?.ok) { filas.push({ numero: v.numero_expediente, marca: '✔', texto: `${n} subidas, cubren el invierno ${fechaEs(vh.periodo.desde)}–${fechaEs(vh.periodo.hasta)}` }); continue; }
+            const leidas = (cargado.exp.via_fm?.facturas_luz || []).length;
+            if (n && !leidas) { filas.push({ numero: v.numero_expediente, marca: '◐', texto: `${n} subidas, SIN LEER (hay que apuntar periodos, kWh y CUPS en el panel)${dice ? ` · ${dice}` : ''}` }); continue; }
+            // Leídas y el invierno cubierto, pero sin «ok»: lo que falla no se arregla subiendo
+            // más facturas (la dirección distinta de la del Catastro, dos CUPS, consumo bajo).
+            // Lo decide una persona: no sale borrador de «súbelas».
+            if (leidas && vh?.cubierto) { filas.push({ numero: v.numero_expediente, marca: '⚠', texto: `${leidas} leídas, cubren el invierno; a decidir: ${(vh.avisos || []).join(' ')}` }); continue; }
+            const faltan = n && vh?.huecos?.length ? vh.huecos.map((h) => `${fechaEs(h.desde)} al ${fechaEs(h.hasta)}`).join(', ') : null;
+            const ademas = leidas ? (vh?.avisos || []).filter((a) => !/periodo|invierno|cubr/i.test(a)) : [];
+            const r = await loadExpedientePayload(e.id);
+            const exp = r.exp; exp.oportunidades = r.op;
+            const link = ESCRIBIR ? await ensureUploadLink(exp.oportunidad_id) : await uploadLinkSiExiste(exp.oportunidad_id);
+            const url = link ? `${link}${link.includes('?') ? '&' : '?'}need=FM_VIVIENDA_HABITUAL` : `${base}/subir-docs/…?need=FM_VIVIENDA_HABITUAL (se crea con --escribir)`;
+            // Lo lee su persona de contacto y no el titular: «la obra N de X … su vivienda».
+            const c = exp.clientes || {};
+            const titular = esTercero(c) ? capitalizar(`${c.nombre_razon_social || ''} ${c.apellidos || ''}`.trim()) || null : null;
+            const obra = { numero: v.numero_expediente, facturasUrl: url, faltan, inquilino: !!cargado.exp.via_fm?.inquilino, titular };
+            filas.push({ numero: v.numero_expediente, marca: '✉', texto: `${n ? `${n} subidas, faltan: ${faltan || (vh?.avisos || []).join(' ')}` : 'ninguna subida'}${ademas.length ? ` · además: ${ademas.join(' ')}` : ''}${titular ? ` · lo lee su contacto` : ''}${dice ? ` · ${dice}` : ''}`,
+                obra, saludo: primerNombre(exp) || '', telefono: contactoCliente(exp)?.tlf || null });
+        } catch (err) { filas.push({ numero: e.numero_expediente, marca: '✘', texto: `error: ${err.message}` }); }
+    }
+    filas.sort((a, b) => String(a.numero).localeCompare(String(b.numero)));
+    for (const f of filas) console.log(`  ${f.marca} ${String(f.numero).padEnd(20)} ${f.texto}`);
+    const piden = filas.filter((f) => f.obra);
+    // Un mensaje por TELÉFONO: el mismo contacto con varias obras recibe uno, con un enlace por obra.
+    const porTlf = new Map();
+    for (const f of piden) { const k = f.telefono || `sin-tlf-${f.numero}`; if (!porTlf.has(k)) porTlf.set(k, []); porTlf.get(k).push(f); }
+    console.log(`\n${piden.length} por pedir (${porTlf.size} mensajes) · ${filas.filter((f) => f.marca === '◐').length} subidas sin leer · ${filas.filter((f) => f.marca === '⚠').length} cubiertas a decidir (dirección, CUPS o consumo) · ${filas.filter((f) => f.marca === '✔').length} completas.`);
+    if (args.includes('--mensajes')) {
+        for (const [tlf, fs] of porTlf) {
+            const mensaje = textoMensajeFacturasLuzFm({ saludo: fs[0].saludo, obras: fs.map((f) => f.obra) });
+            console.log(`\n──── ${fs.map((f) => f.numero).join(' + ')} · tlf …${String(tlf).startsWith('sin-tlf') ? '—' : String(tlf).slice(-3)}\n${mensaje}`);
+        }
+    }
+    if (!ESCRIBIR) console.log('En seco: no se ha creado ningún enlace. Añade --escribir.');
+    console.log('No se ha enviado nada.');
+}
+
 try {
     if (orden === 'cribado') await ordenCribado();
     else if (orden === 'lista') await ordenLista();
@@ -227,7 +429,10 @@ try {
     else if (orden === 'enviado') await ordenEnviado();
     else if (orden === 'prueba') await ordenPrueba();
     else if (orden === 'documentos') await ordenDocumentos();
-    else { console.log('Uso: cribado [--json f] | lista | preparar <nº…>|--candidatos [--escribir] | enviado <nº> --a X [--canal c] [--escribir] | documentos <nº> [--escribir]'); process.exitCode = 2; }
+    else if (orden === 'oferta') await ordenOferta();
+    else if (orden === 'convenio') await ordenConvenio();
+    else if (orden === 'vivienda') await ordenVivienda();
+    else { console.log('Uso: cribado [--json f] | lista | preparar <nº…>|--candidatos [--escribir] | enviado <nº> --a X [--canal c] [--escribir] | documentos <nº> [--escribir] | oferta <nº…>|--todos [--escribir] [--forzar] [--out dir] | convenio <nº…>|--todos [--con-declaracion] [--mensajes] [--escribir] [--out dir]'); process.exitCode = 2; }
 } catch (e) {
     console.error(`✘ ${e.message}`);
     process.exitCode = 1;

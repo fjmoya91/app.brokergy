@@ -44,7 +44,7 @@ paths:
 - `docs/conocimiento/expedientes/criterios-y-operativa-para-pedir-el-fm.md` — Criterios y operativa para pedir el FACTOR MULTIPLICADOR en obras en curso y ya ejecutadas (2026-12-04) · 34,0 KB
 - `docs/conocimiento/expedientes/el-formulario-fm-te-interesa.md` — El formulario «¿te interesa el factor multiplicador?» (/fm/:id), su seguimiento y el cribado de la cartera (2026-12-03) · 24,6 KB
 - `docs/conocimiento/expedientes/el-listado-de-expedientes-las-columnas-se-eligen.md` — El listado de expedientes: las columnas se ELIGEN (2026-09-15) · 13,6 KB
-- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 65,1 KB
+- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 73,0 KB
 - `docs/conocimiento/expedientes/modulo-lifecycle-de-expedientes.md` — Módulo Lifecycle de Expedientes (2026-05-20) · 6,7 KB
 - `docs/conocimiento/expedientes/pasar-a-doc-completa-se-valida-todo.md` — Pasar a DOC. COMPLETA es haberlo VALIDADO TODO (2026-11-05) · 3,4 KB
 
@@ -121,7 +121,9 @@ la BD sigue en DOC. COMPLETA.**
   - **REGLA — volver a generar un documento firmado pide otra firma.**
   - **REGLA — la oferta de mantenimiento sale SIEMPRE con 240,00 €/año (IVA incluido) si nadie escribe
 otro**
-  - **REGLA — la oferta de mantenimiento sin decidir la ELIGE el cliente en su enlace**
+  - **REGLA — desde el 05/12/2026 la oferta de mantenimiento sale SIEMPRE marcada «NO ACEPTO», y quien firmó
+a mano la recibe ya firmada**
+  - **REGLA (hasta el 05/12/2026) — la oferta de mantenimiento sin decidir la ELIGE el cliente en su enlace**
   - **REGLA — en un `26RES060FM_N` el CIFO lleva una hoja propia, «Certificado de inercia hidráulica de la
 instalación», y el 3.c no se pide como papel aparte.**
   - **REGLA — los litros los DECLARA el instalador y se teclean en Instalación; el específico se CALCULA.**
