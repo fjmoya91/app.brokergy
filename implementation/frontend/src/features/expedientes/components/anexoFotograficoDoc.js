@@ -175,9 +175,25 @@ export function groupRowsIntoActuaciones(rows) {
     const ordered = [...ANEXO_ACTUACIONES, OTROS_ACTUACION].filter(a => buckets.has(a.id));
     return ordered.map((a, i) => ({
         ...a,
+        ...descDeCalderaQueSeQueda(a, buckets.get(a.id)),
         num: String(i + 1).padStart(2, '0'),
         fases: buckets.get(a.id),
     }));
+}
+
+/**
+ * RES060_FM con la caldera de reserva (punto 3.b): la actuación no «retira» el
+ * sistema existente; lo deja desconectado. Se ve porque hay foto de la
+ * desconexión y ninguna de la caldera desmontada.
+ */
+function descDeCalderaQueSeQueda(act, fases) {
+    if (act.id !== 'aerotermia') return {};
+    const slotDe = (r) => r.slotKey || slotFromRowId(r.id);
+    const todas = [...(fases.ANTES || []), ...(fases.DESPUES || [])];
+    const desconexion = todas.some(r => slotDe(r) === 'FOTO_CALDERA_DESCONEXION');
+    const desmontada = todas.some(r => slotDe(r) === 'FOTO_CALDERA_DESMONTADA');
+    if (!desconexion || desmontada) return {};
+    return { desc: 'Instalación de un sistema de aerotermia de alta eficiencia energética que cubre toda la demanda de calefacción. La caldera existente se conserva en preinstalación, sin hibridar: desconectada, solo con accionamiento manual de emergencia.' };
 }
 
 // ── Helpers de render ────────────────────────────────────────────────────────
@@ -398,12 +414,27 @@ function buildFigure(row, numero, opts) {
 }
 
 /**
+ * Comentarios que salen SOLOS si nadie escribió uno: lo que el verificador tiene
+ * que leer junto a la foto para que la foto justifique algo. La caldera que se
+ * queda de reserva en un RES060_FM (punto 3.b de la ficha; Fran, 05/12/2026:
+ * «desconexión total o corte manual, por ejemplo una llave de corte cerrada…
+ * se debe justificar en el Anexo Fotográfico»).
+ */
+const COMENTARIO_POR_DEFECTO = {
+    FOTO_CALDERA_DESCONEXION: 'La caldera existente no se desmonta: se conserva en preinstalación, sin hibridar con la bomba de calor y sin funcionamiento automático. Queda fuera de servicio por desconexión total, por desconexión hidráulica o por corte manual (llaves de corte de su circuito cerradas), de modo que solo podría ponerse en marcha a mano, en una emergencia. La bomba de calor cubre por sí sola la demanda de calefacción de la vivienda (ficha RES060, punto 3.b).',
+};
+
+/**
  * Comentarios explicativos de los conceptos presentes en una fase.
  * `ctx.opts.comentarios` es { <SLOT>: 'texto' }. Un concepto sin texto no
- * genera nada — el bloque solo existe si alguien escribió algo.
+ * genera nada — el bloque solo existe si alguien escribió algo, salvo los de
+ * COMENTARIO_POR_DEFECTO.
  */
 function buildComments(rows, ctx) {
-    const comentarios = (ctx.opts && ctx.opts.comentarios) || {};
+    const comentarios = { ...COMENTARIO_POR_DEFECTO, ...((ctx.opts && ctx.opts.comentarios) || {}) };
+    for (const k of Object.keys(COMENTARIO_POR_DEFECTO)) {
+        if (!String(comentarios[k] || '').trim()) comentarios[k] = COMENTARIO_POR_DEFECTO[k];
+    }
     const vistos = [];
     for (const r of rows) {
         const slot = r.slotKey || slotFromRowId(r.id);

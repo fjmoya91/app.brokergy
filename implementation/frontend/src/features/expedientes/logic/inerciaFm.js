@@ -21,18 +21,37 @@
 //     instalación tiene Y ≥ X siempre en circulación, también con todas las
 //     válvulas de zona cerradas;
 //   · `deposito`: lleva un depósito de inercia de Z L; total Y ≥ X.
-// En Instalación se elige el caso (`instalacion.inercia_modo`) y se teclean los
+// En Instalación se puede elegir el caso (`instalacion.inercia_modo`) y teclear los
 // litros de la obra (`inercia_litros`, y `inercia_deposito_litros` si lo hay).
-// Sin el dato acreditado de CADA modelo, sin el caso o con Y < X, el CIFO FM NO se
-// genera: todo eso va a `falta`, que es lo que para la puerta de «Generar».
+//
+// EL VOLUMEN NO ES UN LASTRE (Fran, 05/12/2026)
+// «No quiero que sea un lastre ni un impedimento, ni se maree al instalador con eso.
+// Se justifica y punto y lo firma el instalador. De ese modo sale más rápido.»
+// Ni el caso ni los litros paran ya el CIFO FM: sin litros, el certificado dice que el
+// volumen en circulación es IGUAL O SUPERIOR al mínimo del fabricante (con su cita), y
+// el instalador lo firma; sin caso, se redacta sin decir si lleva depósito (o con él,
+// si el fabricante lo exige o se tecleó su capacidad). Lo que SIGUE parando: el mínimo
+// acreditado de CADA modelo en el catálogo, la potencia, y lo tecleado que contradiga
+// lo que se certifica (menos litros que el mínimo, «sin depósito» con un fabricante que
+// lo exige, un depósito mayor que el total, un total que no cuadra con su desglose).
 //
 // LA CARTA DEL FABRICANTE (Fran, 01/12/2026)
 // Hay marcas que no dan un volumen mínimo, sino una carta: Panasonic declara que en
 // sus Aquarea K, L, M y N no es condición necesaria ningún depósito de inercia. En el
 // catálogo eso es `inercia_min_litros = 0` («no fija mínimo»), con la cita de la carta
-// y la carta en `inercia_carta`. Cuando la obra va SIN depósito, la carta ACOMPAÑA al
-// CIFO FM como anexo (`cifo_extra_annexes` con `origen: 'inercia_fabricante'`; ver
-// `anexoInerciaVigente`): con depósito, o si se cambia de equipo, deja de anexarse.
+// y la carta en `inercia_carta`. La carta ACOMPAÑA SIEMPRE al CIFO FM como anexo
+// (`cifo_extra_annexes` con `origen: 'inercia_fabricante'`; ver `anexoInerciaVigente`),
+// lleve o no depósito la obra: «si tenemos un certificado como el de Panasonic, se
+// aportará siempre» (Fran, 05/12/2026). Solo deja de anexarse si se cambia de equipo.
+//
+// EL DESGLOSE DEL VOLUMEN DE AGUA (Fran, 05/12/2026)
+// «Se debe armar una justificación lo suficientemente buena para que no la rechacen»:
+// un total a secas («400 litros») se lee como un número puesto. El instalador
+// puede desglosarlo —radiadores (y cuántos), suelo radiante (y sus m²), tuberías,
+// unidad interior— en campos NUMÉRICOS de `instalacion` (`DESGLOSE_INERCIA`), y
+// el CIFO imprime la suma componente a componente. Con desglose, el total es la
+// suma; si alguien teclea un total que no cuadra con su desglose, no se genera.
+// Sin desglose se puede generar, pero se avisa (`avisos`).
 //
 // Este módulo es ESM puro: lo importan el frontend y el backend (cifoService). El
 // catálogo NO lo carga él: se le pasa (`catalogo`), como array de filas o como
@@ -88,14 +107,37 @@ export function nombreCartaInercia(numero, fila) {
 
 /**
  * ¿Este anexo extra del CIFO va en el PDF? Todos sí, salvo la carta del fabricante
- * sobre la inercia, que solo acompaña a un CIFO FM SIN depósito y del MISMO equipo
- * (si se pasa a «con depósito» o se cambia de modelo, se queda fuera sin borrarla).
+ * sobre la inercia, que acompaña a un CIFO FM del MISMO equipo, con depósito o sin
+ * él (Fran, 05/12/2026); si se cambia de modelo, se queda fuera sin borrarla.
  */
 export function anexoInerciaVigente(extra, inst = {}, numero = '') {
     if (!extra || extra.origen !== ORIGEN_CARTA_INERCIA) return true;
     if (!aplicaInerciaFm(numero)) return false;
-    if (String(inst?.inercia_modo || '').toLowerCase() !== 'sin_deposito') return false;
     return idsCatalogoInercia(inst).some(id => id != null && String(id) === String(extra.aerotermia_id));
+}
+
+/**
+ * El desglose del volumen de agua de la instalación (Fran, 05/12/2026): campos
+ * NUMÉRICOS planos de `instalacion` (normalizeData pasa a mayúsculas el texto). El
+ * depósito, si lo hay, se suma aparte (`inercia_deposito_litros`).
+ */
+export const DESGLOSE_INERCIA = [
+    { key: 'inercia_radiadores_litros', label: 'Radiadores', cantidadKey: 'inercia_radiadores_ud', unidad: 'ud.' },
+    { key: 'inercia_suelo_litros', label: 'Suelo radiante', cantidadKey: 'inercia_suelo_m2', unidad: 'm²' },
+    { key: 'inercia_tuberias_litros', label: 'Tuberías de distribución' },
+    { key: 'inercia_unidad_litros', label: 'Unidad interior / hidrokit' },
+];
+
+/** Suma del desglose (sin depósito) y sus componentes presentes. */
+export function desgloseInercia(inst = {}) {
+    const partes = [];
+    for (const d of DESGLOSE_INERCIA) {
+        const litros = num(inst?.[d.key]);
+        if (!litros) continue;
+        const cantidad = d.cantidadKey ? num(inst?.[d.cantidadKey]) : null;
+        partes.push({ key: d.key, label: d.label, litros, cantidad, unidad: d.unidad || null });
+    }
+    return partes;
 }
 
 const buscar = (catalogo, id) => {
@@ -109,18 +151,16 @@ const nombreModelo = (fila, u) => fila?.modelo_comercial || fila?.modelo_conjunt
 
 /**
  * Lo que imprime el CIFO y lo que se pide en Instalación.
- * Devuelve { modo, litros, depositoLitros, minTotal, potenciaKw, unidades, especifico,
- *            fuentes[], exigeDeposito, …Str, falta[], avisos[] }.
+ * Devuelve { modo, generico, declarado, litros, depositoLitros, minTotal, potenciaKw,
+ *            unidades, especifico, fuentes[], exigeDeposito, …Str, falta[], avisos[] }.
+ *   · `generico`: no se sabe si lleva depósito → el CIFO no lo dice (05/12/2026).
+ *   · `declarado`: hay litros de la obra; sin ellos, el CIFO certifica «igual o superior
+ *     al mínimo del fabricante» y lo firma el instalador (05/12/2026).
  */
 export function inerciaFm(inst = {}, catalogo = null) {
-    const m = String(inst?.inercia_modo || '').toLowerCase();
-    const modo = m === 'deposito' || m === 'sin_deposito' ? m : null;
-    const litros = num(inst?.inercia_litros);
-    const depositoLitros = modo === 'deposito' ? num(inst?.inercia_deposito_litros) : null;
     const potenciaKw = potenciaTotal(inst?.aerotermia_cal || {}) || num(inst?.potencia_bomba) || null;
     const unidadesArr = getUnidades(inst?.aerotermia_cal || {});
     const unidades = Math.max(1, unidadesArr.length);
-    const especifico = litros && potenciaKw ? Math.round((litros / potenciaKw) * 10) / 10 : null;
 
     const falta = [];
     const avisos = [];
@@ -159,31 +199,83 @@ export function inerciaFm(inst = {}, catalogo = null) {
     if (!acreditado) minTotal = null;
     // Ningún modelo fija un mínimo (todos en 0, p. ej. la carta de Panasonic).
     const sinMinimo = acreditado && minTotal === 0;
-    // Las cartas del fabricante que acompañan al CIFO cuando va SIN depósito.
-    const cartas = modo === 'sin_deposito' ? fuentes.filter(f => f.carta) : [];
+    // Las cartas del fabricante acompañan SIEMPRE al CIFO, con depósito o sin él (05/12/2026).
+    const cartas = fuentes.filter(f => f.carta);
 
-    if (!modo) falta.push('Inercia (vía FM): si la instalación lleva depósito de inercia o no — en Instalación');
-    if (!litros) falta.push('Volumen de agua total de la instalación (inercia, vía FM) — en Instalación');
+    // El caso: el declarado en Instalación y, si no se declaró, se deduce de lo que hay
+    // (una capacidad de depósito tecleada, o un fabricante que lo exige). Si no se puede
+    // deducir, el CIFO se redacta sin decir si lleva depósito (`generico`).
+    const m = String(inst?.inercia_modo || '').toLowerCase();
+    const modoDeclarado = m === 'deposito' || m === 'sin_deposito' ? m : null;
+    const depTecleado = num(inst?.inercia_deposito_litros);
+    const modo = modoDeclarado ?? ((depTecleado || exigeDeposito) ? 'deposito' : null);
+    const depositoLitros = modo === 'deposito' ? depTecleado : null;
+    // El desglose (radiadores, suelo, tuberías, unidad) y, con depósito, el depósito.
+    const partes = desgloseInercia(inst);
+    const desglose = partes.length && depositoLitros
+        ? [...partes, { key: 'inercia_deposito_litros', label: 'Depósito de inercia', litros: depositoLitros, cantidad: null, unidad: null }]
+        : partes;
+    const sumaDesglose = desglose.length ? Math.round(desglose.reduce((s, p) => s + p.litros, 0) * 10) / 10 : null;
+    const litrosTecleados = num(inst?.inercia_litros);
+    // Con desglose, el total es su suma; sin él, lo tecleado; sin nada, null (no para).
+    const litros = litrosTecleados ?? sumaDesglose;
+    const especifico = litros && potenciaKw ? Math.round((litros / potenciaKw) * 10) / 10 : null;
+
     if (!potenciaKw) falta.push('Potencia nominal de la bomba de calor (para el volumen específico de la inercia)');
-    if (modo === 'deposito' && !depositoLitros) falta.push('Capacidad del depósito de inercia (litros) — en Instalación');
     if (modo === 'deposito' && depositoLitros && litros && depositoLitros > litros) {
         falta.push(`El depósito de inercia (${es(depositoLitros)} L) no puede ser mayor que el volumen de agua total (${es(litros)} L) — en Instalación`);
     }
     if (modo === 'sin_deposito' && exigeDeposito) {
         falta.push('El fabricante EXIGE depósito de inercia: la instalación no puede certificarse «sin depósito» — en Instalación');
     }
-    // Lo que el instalador certifica tiene que cumplirse SIEMPRE: si no, no se genera.
+    // Lo que el instalador certifica tiene que cumplirse SIEMPRE: si lo tecleado lo
+    // contradice, no se genera (sin teclear nada, se certifica el mínimo y punto).
     if (litros && minTotal && litros < minTotal) {
-        falta.push(`El volumen de agua de la instalación (${es(litros)} L) es MENOR que el mínimo del fabricante (${es(minTotal)} L): el certificado afirmaría algo que no se cumple`);
+        falta.push(`El volumen de agua de la instalación (${es(litros)} L) es MENOR que el mínimo del fabricante (${es(minTotal)} L): el certificado afirmaría algo que no se cumple. Corrígelo o deja el volumen vacío: el instalador certifica que cumple el mínimo — en Instalación`);
+    }
+    // El total y su desglose tienen que decir lo mismo: el certificado imprime los dos.
+    if (litrosTecleados && sumaDesglose && Math.abs(litrosTecleados - sumaDesglose) > 0.5) {
+        falta.push(`El volumen de agua total (${es(litrosTecleados)} L) no coincide con la suma de su desglose (${es(sumaDesglose, sumaDesglose % 1 ? 1 : 0)} L) — en Instalación`);
+    }
+    // Lo que no para: se dice, para quien quiera afinarlo, sin pedírselo a nadie.
+    if (!litros) {
+        avisos.push(sinMinimo
+            ? 'Volumen de agua sin teclear (opcional): el fabricante no fija mínimo y el CIFO lo certifica así, con su carta; no hace falta pedírselo al instalador'
+            : 'Volumen de agua sin teclear (opcional): el CIFO certifica que la instalación cumple el mínimo del fabricante y lo firma el instalador; no hace falta pedírselo');
+    } else if (!partes.length) {
+        avisos.push('Sin desglose del volumen de agua (radiadores, suelo radiante, tuberías…): el certificado solo dirá el total; con el desglose la justificación es más sólida — en Instalación');
+    }
+    if (modo === 'deposito' && !depositoLitros) {
+        avisos.push(modoDeclarado
+            ? 'Depósito de inercia sin su capacidad (opcional): el CIFO dirá que lo lleva, sin los litros'
+            : 'El fabricante exige depósito de inercia: el CIFO certifica que la instalación lo lleva');
     }
 
+    const litrosFmt = (n) => es(n, n % 1 ? 1 : 0);
+    const desgloseStr = desglose.length
+        ? desglose.map(p => `${p.label.toLowerCase()}${p.cantidad ? ` (${litrosFmt(p.cantidad)} ${p.unidad})` : ''} ${litrosFmt(p.litros)} L`).join(' + ')
+            + (desglose.length > 1 ? ` = ${litrosFmt(sumaDesglose)} L` : '')
+        : null;
+
+    // Sin litros de la obra, lo que se certifica es el mínimo del fabricante.
+    const litrosStr = litros
+        ? `${es(litros)} litros`
+        : (minTotal ? `Igual o superior a ${es(minTotal)} litros (mínimo del fabricante)`
+            : (sinMinimo ? 'Suficiente: el fabricante no fija mínimo' : '—'));
+    const especificoStr = especifico
+        ? `${es(especifico, 1)} l/kW`
+        : (minTotal && potenciaKw ? `≥ ${es(Math.round((minTotal / potenciaKw) * 10) / 10, 1)} l/kW`
+            : (sinMinimo ? 'No aplica: el fabricante no fija mínimo' : '—'));
+
     return {
-        modo, litros, depositoLitros, minTotal, potenciaKw, unidades, especifico, fuentes, exigeDeposito,
+        modo, generico: !modo, declarado: !!litros,
+        litros, depositoLitros, minTotal, potenciaKw, unidades, especifico, fuentes, exigeDeposito,
         acreditado: acreditado && unidadesArr.length > 0, sinMinimo, cartas,
-        litrosStr: litros ? `${es(litros)} litros` : '—',
+        desglose, sumaDesglose, desgloseStr,
+        litrosStr,
         depositoStr: depositoLitros ? `${es(depositoLitros)} litros` : null,
         potenciaStr: potenciaKw ? `${es(potenciaKw, potenciaKw % 1 ? 1 : 0)} kW${unidades > 1 ? ` (${unidades} unidades en cascada)` : ''}` : '—',
-        especificoStr: especifico ? `${es(especifico, 1)} l/kW` : '—',
+        especificoStr,
         minStr: minTotal ? `${es(minTotal)} litros` : null,
         minTexto: minTotal ? `${es(minTotal)} litros` : (sinMinimo ? 'No lo fija: no exige depósito' : null),
         falta,

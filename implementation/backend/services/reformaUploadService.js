@@ -225,7 +225,7 @@ const ADDABLE_CONCEPTS = [
     // Vía FM (regla 268): salen solos en un RES060_FM; aquí, para pedirlos a mano
     // en una obra que aún no es FM o cuando el expediente no lo dice todavía.
     { id: 'inercia', label: 'Depósito de inercia + su placa (después)', slots: ['FOTO_INERCIA_DEPOSITO', 'FOTO_INERCIA_PLACA'] },
-    { id: 'desconexion_caldera', label: 'Caldera que se queda: su desconexión manual (después)', slots: ['FOTO_CALDERA_DESCONEXION'] },
+    { id: 'desconexion_caldera', label: 'Caldera que se queda: desconectada del todo, hidráulicamente o con las llaves de corte cerradas (después)', slots: ['FOTO_CALDERA_DESCONEXION'] },
 ];
 const ADDABLE_SLOT_KEYS = new Set(ADDABLE_CONCEPTS.flatMap(c => c.slots));
 
@@ -709,12 +709,15 @@ function buildDocChecklist(datosCalculo = {}) {
            // interior: ahí las dos casillas piden la misma foto.
            label: acsFm === 'aerotermo' ? 'Aerotermo de ACS (instalado)'
                 : acsFm === 'interacumulador' ? 'Interacumulador de ACS, con sus tuberías'
-                : acsFm ? 'Depósito de ACS: interacumulador con sus tuberías, o aerotermo'
+                : acsFm ? 'Depósito de ACS: interacumulador o acumulador con sus tuberías, o aerotermo'
                 : 'Depósito de ACS / inercia',
            help: acsFm === 'aerotermo'
                 ? 'El aerotermo (la bomba de calor del agua caliente) ya instalado, entero. Y otra foto de su placa: que se lean marca, modelo y número de serie.'
                 : acsFm
-                    ? 'El depósito del agua caliente conectado a la bomba de calor: que se vean las TUBERÍAS que lo unen a ella. Si es un aerotermo independiente, el aerotermo entero. Y otra foto de su placa (modelo y número de serie).'
+                    // Fran, 05/12/2026: «El ACS puede ser: Interacumulador, acumulador,
+                    // aerotermo independiente. Termo eléctrico donde no entre el agua
+                    // caliente de la bomba de calor exterior no vale.»
+                    ? 'El depósito del agua caliente que calienta la bomba de calor (interacumulador o acumulador): que se vean las TUBERÍAS que lo unen a ella. Si es un aerotermo independiente, el aerotermo entero. Un termo eléctrico al que no llega el agua de la bomba NO vale. Y otra foto de su placa (modelo y número de serie).'
                     : 'El depósito del agua caliente ya instalado. Incluye una foto donde se vea su etiqueta de datos.' });
     }
     // DEPÓSITO DE INERCIA (RES060_FM, punto 3.c): su foto y, opcional, su placa.
@@ -742,15 +745,17 @@ function buildDocChecklist(datosCalculo = {}) {
     // (radiadores eléctricos, acumuladores…), no se le puede pedir "la caldera
     // vieja" a quien nunca tuvo una.
     // RES060_FM con la caldera que SE QUEDA (preinstalación, punto 3.b): no hay
-    // caldera desmontada que fotografiar; lo que vale es su DESCONEXIÓN manual de
-    // emergencia (regla 268). Sin saber si se queda, la desmontada como siempre y
-    // la desconexión, opcional.
+    // caldera desmontada que fotografiar; lo que vale es su DESCONEXIÓN: total (sin
+    // alimentación), hidráulica o un corte manual, p. ej. la llave de corte cerrada
+    // (Fran, 05/12/2026; regla 268). Sin saber si se queda, la desmontada como
+    // siempre y la desconexión, opcional.
     const calderaSeQueda = sel.hayCaldera && sel.calderaRetirada === false;
     if (want('FOTO_CALDERA_DESCONEXION', calderaSeQueda || (sel.fm060 && sel.hayCaldera && sel.calderaRetirada === null))) {
+        const etiquetaDescon = 'Caldera que se queda: desconectada (del todo, hidráulicamente o con las llaves de corte cerradas)';
         push({ key: 'FOTO_CALDERA_DESCONEXION', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO,
                optionalAlways: !calderaSeQueda,
-               label: calderaSeQueda ? 'Caldera que se queda: su desconexión manual' : 'Caldera que se queda: su desconexión manual (solo si no se retira)',
-               help: 'La caldera se conserva en preinstalación, sin hibridar: una foto de la llave, el interruptor o la válvula que la deja fuera y solo permite ponerla en marcha a mano, en emergencia. Que se vea también la caldera.' });
+               label: calderaSeQueda ? etiquetaDescon : `${etiquetaDescon} — solo si no se retira`,
+               help: 'La caldera se conserva en preinstalación, sin hibridar y sin funcionar. Vale cualquiera de estas: la caldera DESCONECTADA del todo (sin alimentación eléctrica ni de combustible), DESCONECTADA HIDRÁULICAMENTE del circuito, o un CORTE MANUAL que la deja fuera, por ejemplo las llaves de corte de su circuito CERRADAS, el interruptor o la válvula; solo se pondría en marcha a mano, en emergencia. Que se vea la caldera y, en la misma foto o en otra, la desconexión o el corte. Si la inercia o el depósito de ACS están ahora donde estaba la caldera, no hace falta: cuenta como retirada.' });
     }
     // Con la caldera que se queda, la desmontada no existe: queda OPCIONAL (no pasa a
     // obligatoria, el barrido la da por «no procede») y buildDocsView la retira si
@@ -765,7 +770,9 @@ function buildDocChecklist(datosCalculo = {}) {
                ? 'En una hibridación la caldera antigua se conserva. Haz una foto del nuevo depósito de agua caliente junto a la caldera que se mantiene.'
                : sel.calderaEsCombustion
                    // LOTE-2026-015 (nº1, E1·E5·E9): un hueco que no se reconoce no prueba nada.
-                   ? 'El sitio donde estaba la caldera, desde el mismo ángulo que la foto del antes, en el que se vea que ya no está: el hueco con las tomas taponadas o el equipo nuevo en su lugar. Si la caldera se ha retirado entera, otra foto de ella ya desmontada con su placa legible.'
+                   // Fran, 05/12/2026: «si donde está ahora inercia, ACS etc, se
+                   // evidencia que es donde estaba la caldera antes, se considera como retirada».
+                   ? 'El sitio donde estaba la caldera, desde el mismo ángulo que la foto del antes, en el que se vea que ya no está: el hueco con las tomas taponadas o el equipo nuevo en su lugar (la inercia, el depósito de ACS o la unidad interior en ese mismo sitio valen como caldera retirada). Si la caldera se ha retirado entera, otra foto de ella ya desmontada con su placa legible.'
                    : 'El equipo antiguo ya desmontado, o el hueco que ha dejado en la pared.' });
     if (want('FOTO_VENTANAS_DESPUES', sel.reforma.ventanas)) push({ key: 'FOTO_VENTANAS_DESPUES', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO, label: 'Ventanas nuevas (después)', help: 'Las ventanas nuevas ya instaladas.' });
     if (want('FOTO_CUBIERTA_DESPUES', sel.reforma.cubierta)) push({ key: 'FOTO_CUBIERTA_DESPUES', fase: PHASE.DESPUES, required: false, multiple: true, accept: ACCEPT_FOTO, label: 'Cubierta terminada', help: 'La cubierta o tejado ya terminado tras la obra.' });
@@ -1000,8 +1007,8 @@ const LABEL_CLIENTE = {
     // cuál es, o fotografía dos veces el del agua caliente.
     FOTO_INERCIA_DEPOSITO:     { label: 'El depósito de la calefacción (de inercia)', help: 'Es un depósito por el que pasa el agua de los radiadores o del suelo, no el del agua de la ducha. Una foto donde salga entero, con sus tubos. Si no te han puesto ninguno, díselo a tu instalador o avísanos.' },
     FOTO_INERCIA_PLACA:        { label: 'La pegatina del depósito de la calefacción', help: 'Si tiene una etiqueta con letras y números, acércate hasta que se lean. Si no tiene, o no se ve, no pasa nada.' },
-    FOTO_CALDERA_DESCONEXION:  { label: 'Cómo queda desconectada tu caldera', help: 'Tu caldera se queda, pero apagada: solo se pondría en marcha a mano si un día hiciera falta. Haz una foto de la llave, el interruptor o la válvula que la deja fuera, y que salga también la caldera.' },
-    FOTO_CALDERA_DESMONTADA:   { label: 'La caldera vieja, ya quitada', help: 'Una foto del sitio donde estaba la caldera, desde el mismo sitio que la foto de antes, en la que se vea que ya no está: el hueco que ha dejado o la máquina nueva puesta en su lugar. Si el instalador se la ha llevado, que haga una foto de la caldera ya quitada, con su pegatina.' },
+    FOTO_CALDERA_DESCONEXION:  { label: 'Cómo queda desconectada tu caldera', help: 'Tu caldera se queda, pero apagada: solo se pondría en marcha a mano si un día hiciera falta. Haz una foto de la caldera desenchufada, o con sus tubos soltados, o de las llaves de paso que la cortan, cerradas (también vale el interruptor o la válvula que la deja fuera). Que salga también la caldera.' },
+    FOTO_CALDERA_DESMONTADA:   { label: 'La caldera vieja, ya quitada', help: 'Una foto del sitio donde estaba la caldera, desde el mismo sitio que la foto de antes, en la que se vea que ya no está: el hueco que ha dejado o la máquina o el depósito nuevo puesto en su lugar. Si el instalador se la ha llevado, que haga una foto de la caldera ya quitada, con su pegatina.' },
     FOTO_HIBRIDACION:          { label: 'Tu caldera y la máquina nueva, conectadas', help: 'Los tubos que unen la caldera de siempre con el equipo nuevo. Si caben las dos en la misma foto, mejor.' },
     FOTO_PISCINA_BDC:          { label: 'La máquina nueva de la piscina', help: 'El aparato ya montado y conectado. Y otra foto de su pegatina, de cerca.' },
     FOTO_VENTANAS_DESPUES:     { label: 'Las ventanas nuevas, ya puestas' },

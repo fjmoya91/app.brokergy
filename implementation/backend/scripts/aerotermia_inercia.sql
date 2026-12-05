@@ -36,4 +36,4 @@ COMMENT ON COLUMN public.aerotermia.inercia_exige_deposito IS
 ALTER TABLE public.aerotermia
     ADD COLUMN IF NOT EXISTS inercia_carta               text;
 COMMENT ON COLUMN public.aerotermia.inercia_carta IS
-    'Enlace de Drive (carpeta del catálogo) a la carta del fabricante que se anexa al CIFO FM cuando la instalación va sin depósito de inercia.';
+    'Enlace de Drive (carpeta del catálogo) a la carta del fabricante que se anexa SIEMPRE al CIFO FM de ese modelo, con o sin depósito de inercia.';

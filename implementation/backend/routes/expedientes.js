@@ -8914,8 +8914,8 @@ router.post('/:id/anexos-cifo/upload', enforceAuth, async (req, res) => {
 
 // ─── POST /api/expedientes/:id/anexos-cifo/inercia-fabricante ────────────────
 // La CARTA del fabricante sobre la inercia (Panasonic, Aquarea K, L, M y N; Fran,
-// 01/12/2026): si el CIFO FM va SIN depósito y el modelo del catálogo tiene carta
-// (`aerotermia.inercia_carta`), la copia a la carpeta del expediente y la registra en
+// 01/12/2026; «se aportará siempre», 05/12/2026): si es un CIFO FM, con o sin depósito,
+// y el modelo del catálogo tiene carta (`aerotermia.inercia_carta`), la copia a la carpeta del expediente y la registra en
 // `cifo_extra_annexes` (origen 'inercia_fabricante'). Idempotente. La llama el modal
 // del CIFO al abrirse; `generar_cifo` hace lo mismo por su cuenta (cifoService).
 router.post('/:id/anexos-cifo/inercia-fabricante', enforceAuth, async (req, res) => {

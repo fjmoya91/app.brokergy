@@ -67,7 +67,7 @@ const INERCIA_CAT = {
          inercia_fuente_documento: 'Daikin, manual de instalación EBVH/X11+16S18+23D, 4P643599-1C (2022.08)', inercia_fuente_pagina: '§5.3.1, pág. 15',
          inercia_fuente_cita: 'Compruebe que el volumen de agua total en la instalación, EXCLUYENDO el volumen de agua interno de la unidad interior, sea superior al volumen de agua mínimo: Refrigeración 20 l · Calefacción 20 l',
          inercia_fuente_url: 'https://www.daikin.es/content/dam/document-library/installation-manuals/heat/air-to-water-heat-pump-low-temperature/ebvh-d6v/EBVH-D6V.EBVH-D9W.EBVX-D6V.EBVX-D9W_Installation%20manual_4PES643599-1C_Spanish.pdf' },
-    // Panasonic (01/12/2026): no fija mínimo (0) y su CARTA va anexa sin depósito.
+    // Panasonic (01/12/2026): no fija mínimo (0) y su CARTA va anexa siempre (con o sin depósito).
     3: { id: 3, marca: 'PANASONIC', modelo_comercial: 'Aquarea High Performance Serie M R290', inercia_min_litros: 0, inercia_exige_deposito: false,
          inercia_fuente_documento: 'Panasonic España (sucursal de Panasonic Marketing Europe GmbH), nota informativa «Exención de instalación de depósito de inercia en bombas de calor aire-agua AQUAREA Generaciones K, L, M y N», de 01/12/2026',
          inercia_fuente_pagina: 'pág. 1 (no aplica a los Big Aquarea de la serie M)',
@@ -315,10 +315,95 @@ const casos = [
         e.instalacion.aerotermia_cal.aerotermia_db_id = 3;
         return conDelegacion(e, { largos: true });
     })()],
-    ['RES060_FM · inercia · Panasonic con depósito', (() => {
+    // La caldera que SE QUEDA en preinstalación (doc. 3.b, 05/12/2026): un párrafo
+    // más en la hoja de declaraciones. Encima del peor caso de arriba (zona D, dos
+    // citas, textos largos) y del de la carta de Panasonic.
+    ['RES060_FM · caldera en preinstalación (3.b) · zona D · 2 citas · 2 empresas', (() => {
+        const e = fmCaso(cascada(5), '26RES060FM_1');
+        e.instalacion.aerotermia_cal.equipos_extra[3].aerotermia_db_id = 2;
+        e.documentacion.via_fm.caldera_retirada = false;
+        return conDelegacion(e, { largos: true });
+    })()],
+    ['RES060_FM · caldera en preinstalación (3.b) · Panasonic sin mínimo · carta · zona D', (() => {
+        const e = fmCaso(cascada(1), '26RES060FM_1');
+        e.instalacion.aerotermia_cal.aerotermia_db_id = 3;
+        e.documentacion.via_fm.caldera_retirada = false;
+        return conDelegacion(e, { largos: true });
+    })()],
+    ['RES060_FM · inercia · Panasonic con depósito · carta anexa', (() => {
         const e = fmCaso(cascada(1), '26RES060FM_1');
         e.instalacion.aerotermia_cal.aerotermia_db_id = 3;
         e.instalacion.inercia_modo = 'deposito'; e.instalacion.inercia_deposito_litros = 100;
+        return e;
+    })()],
+    // El DESGLOSE del volumen de agua (05/12/2026): una fila más en la caja, con el
+    // texto más largo posible (los cuatro componentes + el depósito, dos líneas).
+    // Encima del peor caso de la hoja (3.b, zona D, dos citas, textos largos).
+    ['RES060_FM · desglose completo + depósito · 3.b · zona D · 2 citas · 2 empresas', (() => {
+        const e = fmCaso(cascada(5), '26RES060FM_1');
+        e.instalacion.aerotermia_cal.equipos_extra[3].aerotermia_db_id = 2;
+        e.documentacion.via_fm.caldera_retirada = false;
+        Object.assign(e.instalacion, {
+            inercia_modo: 'deposito', inercia_deposito_litros: 1000,
+            inercia_radiadores_litros: 184.5, inercia_radiadores_ud: 112,
+            inercia_suelo_litros: 1120, inercia_suelo_m2: 1095,
+            inercia_tuberias_litros: 115, inercia_unidad_litros: 55,
+            inercia_litros: 2474.5,
+        });
+        return conDelegacion(e, { largos: true });
+    })()],
+    ['RES060_FM · desglose sin total tecleado · Panasonic · carta · 3.b · zona D', (() => {
+        const e = fmCaso(cascada(1), '26RES060FM_1');
+        e.instalacion.aerotermia_cal.aerotermia_db_id = 3;
+        e.documentacion.via_fm.caldera_retirada = false;
+        Object.assign(e.instalacion, {
+            inercia_radiadores_litros: 84, inercia_radiadores_ud: 12,
+            inercia_tuberias_litros: 15, inercia_litros: null,
+        });
+        return conDelegacion(e, { largos: true });
+    })()],
+    // Sin litros ni caso (05/12/2026, Fran: «no quiero que sea un lastre… se justifica y
+    // punto y lo firma el instalador»): el CIFO certifica que el volumen es igual o superior
+    // al mínimo del fabricante. Con 3.b, zona D, dos citas y textos largos.
+    ['RES060_FM · inercia sin litros ni caso · 3.b · zona D · 2 citas · 2 empresas', (() => {
+        const e = fmCaso(cascada(5), '26RES060FM_1');
+        e.instalacion.aerotermia_cal.equipos_extra[3].aerotermia_db_id = 2;
+        e.documentacion.via_fm.caldera_retirada = false;
+        e.instalacion.inercia_modo = null; e.instalacion.inercia_litros = null;
+        return conDelegacion(e, { largos: true });
+    })()],
+    ['RES060_FM · inercia sin litros · Panasonic · carta · 3.b · zona D', (() => {
+        const e = fmCaso(cascada(1), '26RES060FM_1');
+        e.instalacion.aerotermia_cal.aerotermia_db_id = 3;
+        e.documentacion.via_fm.caldera_retirada = false;
+        e.instalacion.inercia_modo = null; e.instalacion.inercia_litros = null;
+        return conDelegacion(e, { largos: true });
+    })()],
+    ['RES060_FM · depósito sin su capacidad · sin litros', (() => {
+        const e = fmCaso(cascada(1), '26RES060FM_1');
+        e.instalacion.inercia_modo = 'deposito'; e.instalacion.inercia_litros = null;
+        return e;
+    })()],
+    // Zona C: sin resistencias, la declaración del boletín de BT va en su PROPIO bloque
+    // (en D y E comparte el de las resistencias). Encima del peor caso de la hoja.
+    ['RES060_FM · zona C · BT en bloque propio · desglose + depósito · 3.b · 2 citas · 2 empresas', (() => {
+        const e = fmCaso(cascada(5), '26RES060FM_1');
+        e.oportunidades.datos_calculo.zona = 'C3';
+        e.instalacion.aerotermia_cal.equipos_extra[3].aerotermia_db_id = 2;
+        e.documentacion.via_fm.caldera_retirada = false;
+        Object.assign(e.instalacion, {
+            inercia_modo: 'deposito', inercia_deposito_litros: 1000,
+            inercia_radiadores_litros: 184.5, inercia_radiadores_ud: 112,
+            inercia_suelo_litros: 1120, inercia_suelo_m2: 1095,
+            inercia_tuberias_litros: 115, inercia_unidad_litros: 55,
+            inercia_litros: 2474.5,
+        });
+        return conDelegacion(e, { largos: true });
+    })()],
+    // Con el boletín de BT pedido (`via_fm.bt_aplica`): el CIFO no declara el doc. 9.
+    ['RES060_FM · con boletín de BT (sin declaración)', (() => {
+        const e = fmCaso(cascada(1), '26RES060FM_1');
+        e.documentacion.via_fm.bt_aplica = true;
         return e;
     })()],
     // ── Vía FM: el CIFO como SU ficha (RES060_FM / RES093_FM, -S) ─────────────
@@ -560,14 +645,32 @@ for (const [nombre, exp, opts = {}] of casos) {
     if (data.fmInercia) {
         const fi = data.fmInercia;
         const textoOk = htmlCifo.includes(fi.minTexto) && fi.fuentes.every((f) => htmlCifo.includes(f.cita) && htmlCifo.includes(f.documento))
+            && htmlCifo.includes(fi.litrosStr)
             && (fi.modo === 'deposito'
-                ? htmlCifo.includes(`depósito de inercia de ${fi.depositoStr}`) && !htmlCifo.includes('no necesita depósito')
-                    && !htmlCifo.includes('Se adjunta en anexo')
-                : htmlCifo.includes('no necesita depósito de inercia') && htmlCifo.includes('también con todas las válvulas de zona cerradas'))
-            // Sin mínimo (Panasonic): lo dice, no imprime «0 litros», y sin depósito la carta va anexa.
-            && (!fi.sinMinimo || (htmlCifo.includes('no fija un volumen mínimo') && !/(^|[^\d.,])0 litros/.test(htmlCifo)
-                && (fi.modo !== 'sin_deposito' || (htmlCifo.includes('su carta se adjunta en anexo') && htmlCifo.includes('Se adjunta en anexo')))));
-        if (!textoOk) { console.log(`❌ ${nombre}: la hoja de inercia no dice el caso (${fi.modo}) con el mínimo y la cita del catálogo`); malos++; }
+                ? htmlCifo.includes(fi.depositoStr ? `depósito de inercia de ${fi.depositoStr}` : 'lleva un <b>depósito de inercia</b>') && !htmlCifo.includes('no necesita depósito')
+                : fi.modo === 'sin_deposito'
+                    ? htmlCifo.includes('no necesita depósito de inercia') && htmlCifo.includes('también con todas las válvulas de zona cerradas')
+                    // Sin caso elegido (05/12/2026: «se justifica y punto»): el texto genérico, sin afirmar ni negar el depósito.
+                    : !htmlCifo.includes('no necesita depósito') && htmlCifo.includes('también con todas las válvulas de zona cerradas'))
+            // Sin los litros de la obra (opcionales desde el 05/12/2026), el instalador certifica que alcanza el mínimo.
+            && (fi.declarado || fi.sinMinimo || htmlCifo.includes('igual o superior'))
+            // La carta del fabricante va anexa SIEMPRE, con depósito o sin él (05/12/2026), y solo si la hay.
+            && (fi.cartas.length
+                ? htmlCifo.includes('Se adjunta en anexo') && (!fi.sinMinimo || htmlCifo.includes('su carta se adjunta en anexo'))
+                : !htmlCifo.includes('Se adjunta en anexo'))
+            // Sin mínimo (Panasonic): lo dice y no imprime «0 litros».
+            && (!fi.sinMinimo || (htmlCifo.includes('no fija un volumen mínimo') && !/(^|[^\d.,])0 litros/.test(htmlCifo)))
+            // El desglose del volumen de agua, si lo hay, se imprime tal cual (05/12/2026).
+            && (!fi.desgloseStr || (htmlCifo.includes('Desglose del volumen de agua') && htmlCifo.includes(fi.desgloseStr)));
+        if (!textoOk) { console.log(`❌ ${nombre}: la hoja de inercia no dice el caso (${fi.modo}) con el mínimo, la cita del catálogo, la carta y el desglose`); malos++; }
+        // Doc. 3.b: la caldera que NO se retira se declara en la misma hoja, y SOLO entonces.
+        const queda = exp.documentacion?.via_fm?.caldera_retirada === false;
+        const dice3b = htmlCifo.includes('documento 3.b') && htmlCifo.includes('preinstalación, sin hibridar');
+        if (queda !== dice3b) { console.log(`❌ ${nombre}: la declaración 3.b (caldera en preinstalación) ${queda ? 'no sale' : 'sale sin que la caldera se quede'}`); malos++; }
+        // Doc. 9 (05/12/2026): sin boletín de BT, el instalador lo DECLARA en el CIFO; con `bt_aplica`, no.
+        const declaraBt = !!data.fm?.btDeclara;
+        const diceBt = htmlCifo.includes('documento 9') && htmlCifo.includes('no es necesario realizar boletín de baja tensión');
+        if (declaraBt !== diceBt) { console.log(`❌ ${nombre}: la declaración del boletín de BT (doc. 9) ${declaraBt ? 'no sale' : 'sale con el boletín pedido'}`); malos++; }
     }
     await page.setContent(htmlCifo, { waitUntil: 'load' });
     await page.evaluate(async () => {

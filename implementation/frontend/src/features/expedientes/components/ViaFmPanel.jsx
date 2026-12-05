@@ -216,8 +216,14 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
         const destino = activar
             ? num.replace(/^(\d{2})(RES060|RES080|RES093)_(\d+)$/, `$1${ficha}FM_$3`)
             : num.replace(/^(\d{2})(RES060|RES080|RES093)FM_(\d+)$/, `$1${ficha}_$3`);
+        // Una HIBRIDACIÓN entra en la vía FM como SUSTITUCIÓN (RES060FM, la caldera de
+        // reserva con su llave de corte): cambia de ficha y el número es NUEVO
+        // (expedienteService.pasarRes093AFm; Fran, 04 y 05/12/2026).
+        const deRes093 = activar && ficha === 'RES093';
         const ok = await showConfirm(
-            activar
+            deRes093
+                ? `El expediente pasa a la vía del FACTOR MULTIPLICADOR como SUSTITUCIÓN (RES060_FM), no como hibridación.\n\n${num} pasa a la ficha RES060 y coge un número NUEVO de la RES060 con «FM» (26RES060FM_…). La bomba da TODA la calefacción y la caldera se queda de RESERVA: en preinstalación, sin hibridar, desconectada (llave de corte cerrada o desconexión total) y solo para una emergencia, a mano. Hará falta la foto de esa desconexión y el CIFO lo justifica.\n\nSe renombra la carpeta de Drive y queda en el historial. Los documentos ya generados con el número antiguo hay que volver a generarlos.`
+                : activar
                 ? `El expediente pasa a la vía del FACTOR MULTIPLICADOR (${via.contexto?.fichaOficial?.codigo}).\n\n${num} pasará a ser ${destino}: conserva su número y se le añade «FM». Se renombra la carpeta de Drive y queda en el historial. Los documentos ya generados con el número antiguo hay que volver a generarlos.`
                 : `El expediente vuelve a la vía VIGENTE.\n\n${num} pasará a ser ${destino}: conserva su número y pierde el «FM». Los datos de la vía FM se conservan por si vuelve.`,
             activar ? 'Pasar a la vía FM' : 'Volver a la vía vigente',
@@ -376,7 +382,9 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
                             {cambiando ? 'Cambiando…' : via.activa ? 'Volver a la vía vigente' : 'Pasar a la vía FM'}
                         </button>
                         {via.bloqueo && <p className="text-[11px] text-amber-300 mt-2 max-w-xs">{via.bloqueo}</p>}
-                        {!via.bloqueo && <p className="text-[10px] text-white/30 mt-2 max-w-xs">Cambiar de vía conserva el número: solo pone o quita el «FM».</p>}
+                        {!via.bloqueo && <p className="text-[10px] text-white/30 mt-2 max-w-xs">{!via.activa && /RES093_/.test(via.numero_expediente || '')
+                            ? 'Una hibridación entra como RES060FM (sustitución, caldera de reserva): número nuevo de la RES060.'
+                            : 'Cambiar de vía conserva el número: solo pone o quita el «FM».'}</p>}
                     </div>
                 </div>
 
@@ -528,7 +536,7 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
                                 {formResp?.interesa === true && (
                                     <div className="space-y-1">
                                         <p className="text-emerald-300 font-bold">Le interesa ({fechaEs(formResp.at)}).{!via.activa ? ' Pasa el expediente a la vía FM.' : ''}</p>
-                                        <p className="text-white/60">Facturas de la luz: <b className="text-white">{FACTURAS_TXT[formResp.facturas] || '—'}</b></p>
+                                        <p className="text-white/60">Facturas de la luz o del gas: <b className="text-white">{FACTURAS_TXT[formResp.facturas] || '—'}</b></p>
                                         <p className="text-white/60">Mantenimiento: <b className="text-white">{MANTENIMIENTO_TXT[formResp.mantenimiento] || '—'}</b></p>
                                         {formResp.comentario && <p className="text-white/60">Comenta: «{formResp.comentario}»</p>}
                                     </div>
@@ -604,15 +612,15 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
                         </>
                     )}
                     {!hib && !reh && (
-                        <Opciones label="¿Se desmonta la caldera?" hint="NO = queda en preinstalación (no hibridada): el instalador justifica que la bomba cubre toda la demanda." value={datos.caldera_retirada ?? null} onChange={(v) => cambiar({ caldera_retirada: v })} opciones={SI_NO_NS} />
+                        <Opciones label="¿Se desmonta la caldera?" hint="SÍ también si la inercia o el ACS están donde estaba la caldera. NO = queda en preinstalación (no hibridada), desconectada: desconexión total, hidráulica o con las llaves de corte cerradas, con su foto en el Anexo Fotográfico. El instalador lo declara en el CIFO FM (3.b), con que la bomba cubre toda la demanda." value={datos.caldera_retirada ?? null} onChange={(v) => cambiar({ caldera_retirada: v })} opciones={SI_NO_NS} />
                     )}
                     {reh ? null : hib ? (
                         <Opciones label="¿Se cambia también la caldera?" hint="Pide las fichas técnicas de la caldera nueva y de la bomba (punto 13 de la hibridación)." value={!!datos.caldera_nueva} onChange={(v) => cambiar({ caldera_nueva: v })} opciones={SI_NO} />
                     ) : (
-                        <Opciones label="¿Aumenta la potencia eléctrica?" hint="SÍ pide el certificado de baja tensión con el aumento (punto 9)." value={datos.bt_aplica ?? null} onChange={(v) => cambiar({ bt_aplica: v })} opciones={SI_NO_NS} />
+                        <Opciones label="¿Modifica la instalación eléctrica?" hint="Lo normal es NO: el instalador declara en el CIFO FM que la vivienda no requiere modificarla para el aumento de potencia (las secciones lo permiten) y no hace falta boletín. SÍ pide el boletín de baja tensión registrado (punto 9)." value={datos.bt_aplica ?? null} onChange={(v) => cambiar({ bt_aplica: v })} opciones={SI_NO_NS} />
                     )}
                     {!bloque && (
-                        <Opciones label={`Vivienda habitual (punto ${reh ? 3 : 4})`} hint="Facturas de la luz del invierno anterior, o la curva de consumo horario firmada por la distribuidora." value={datos.vivienda_habitual || 'facturas'} onChange={(v) => cambiar({ vivienda_habitual: v })} opciones={[{ v: 'facturas', l: 'FACTURAS' }, { v: 'curva', l: 'CURVA HORARIA' }]} />
+                        <Opciones label={`Vivienda habitual (punto ${reh ? 3 : 4})`} hint="Facturas de la luz (o de otro suministro térmico con CUPS, como el gas natural) del invierno anterior, o la curva de consumo horario firmada por la distribuidora." value={datos.vivienda_habitual || 'facturas'} onChange={(v) => cambiar({ vivienda_habitual: v })} opciones={[{ v: 'facturas', l: 'FACTURAS' }, { v: 'curva', l: 'CURVA HORARIA' }]} />
                     )}
                     {!reh && <><Opciones
                         label="Oferta de mantenimiento (punto 8)"
@@ -657,13 +665,13 @@ export function ViaFmPanel({ expedienteId, expediente = null, results = null, on
                 </div>
             </div>
 
-            {/* 2.b · Facturas de la luz */}
+            {/* 2.b · Facturas de la luz o de otro suministro térmico (gas) */}
             {!bloque && (datos.vivienda_habitual || 'facturas') === 'facturas' && vh && (
                 <div>
                     <div className="mb-3 pb-2 border-b border-white/5">
-                        <h4 className="text-sm font-black text-white uppercase tracking-widest">Facturas de la luz · {fechaEs(vh.periodo?.desde)} a {fechaEs(vh.periodo?.hasta)}</h4>
+                        <h4 className="text-sm font-black text-white uppercase tracking-widest">Facturas de la luz o del gas · {fechaEs(vh.periodo?.desde)} a {fechaEs(vh.periodo?.hasta)}</h4>
                         <p className="text-[11px] text-white/30 mt-1">
-                            Del 1 de noviembre al 31 de marzo del invierno anterior a la obra{via.inicio_obra ? ` (empieza el ${fechaEs(via.inicio_obra)}, primera factura)` : ' (sin facturas de obra: se toma el invierno pasado)'}. Sin huecos, un solo CUPS, la dirección del Catastro y más de 75 kWh/mes de media.
+                            Del 1 de noviembre al 31 de marzo del invierno anterior a la obra{via.inicio_obra ? ` (empieza el ${fechaEs(via.inicio_obra)}, primera factura)` : ' (sin facturas de obra: se toma el invierno pasado)'}. Sin huecos, un solo CUPS (todas de la luz o todas del gas natural), la dirección del Catastro y más de 75 kWh/mes de media. El gasóleo o el propano a granel no valen: son entregas, sin periodo ni CUPS.
                         </p>
                     </div>
                     <div className="space-y-2">

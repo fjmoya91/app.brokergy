@@ -196,7 +196,7 @@ async function ordenDocumentos() {
     if (v.facturas_fuera_de_plazo?.length) console.log(`⚠ Facturas fuera de plazo: ${v.facturas_fuera_de_plazo.length}`);
 
     // El CIFO FM: se genera si es FM, falta (o el firmado es de la ficha vieja) y no le falta nada.
-    const cifoDoc = v.documentos.find((d) => d.cubre === 'cifo' || d.cubre === 'cifo_tipologia');
+    const cifoDoc = v.documentos.find((d) => ['cifo', 'cifo_tipologia', 'cifo_preinstalacion', 'cifo_bt'].includes(d.cubre));
     const estadoCifo = cifoDoc ? viaFmExp.estadoDocCubierto('cifo', cargado.exp, {}) : null;
     const ec = await cifoService.getEstadoCifo(id);
     console.log(`\nCIFO: ${estadoCifo || '—'} · ${ec.ok ? (ec.puede_generar ? 'se puede generar' : `NO se puede generar: ${ec.datos_faltan.join(' | ')}`) : ec.message}`);

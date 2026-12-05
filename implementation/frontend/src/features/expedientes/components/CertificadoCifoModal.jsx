@@ -583,10 +583,10 @@ export function CertificadoCifoModal({ isOpen, onClose, expediente, results, rec
     }, [isOpen, expediente?.id]);
 
     // La CARTA del fabricante sobre la inercia (Panasonic, Aquarea K, L, M y N; Fran,
-    // 01/12/2026): un CIFO FM SIN depósito de un modelo que la tiene en el catálogo la
-    // lleva anexa. Al abrirse, el backend la copia a la carpeta del expediente y la
-    // registra (idempotente); aquí se suma a los anexos con su preview. Con depósito o
-    // con otro equipo, `anexoInerciaVigente` la deja fuera (DocumentacionModule).
+    // 01/12/2026; «se aportará siempre», 05/12/2026): un CIFO FM de un modelo que la tiene
+    // en el catálogo la lleva anexa, con o sin depósito. Al abrirse, el backend la copia
+    // a la carpeta del expediente y la registra (idempotente); aquí se suma a los anexos
+    // con su preview. Con otro equipo, `anexoInerciaVigente` la deja fuera (DocumentacionModule).
     const cartaPedida = useRef(null);
     useEffect(() => {
         if (!isOpen || !expediente?.id || !inerciaCatalogo) return;

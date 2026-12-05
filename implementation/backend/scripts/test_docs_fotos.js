@@ -254,6 +254,17 @@ function viaFmYMonobloc() {
     ok(/aerotermo/i.test(rotulo({ acs_equipo_propio: true })), 'aerotermo aparte: se pide el aerotermo', rotulo({ acs_equipo_propio: true }));
     ok(/interacumulador/i.test(rotulo({ acs_equipo_propio: false, sin_ud_interior: true })), 'monobloc: el interacumulador con sus tuberías');
     ok(!/inercia/i.test(rotulo({})), 'en la vía FM el depósito de ACS ya no se llama «/ inercia»', rotulo({}));
+
+    // Fran, 05/12/2026: la desconexión vale total, hidráulica o con las llaves de
+    // corte; la inercia o el ACS en el sitio de la caldera = retirada; y el ACS es
+    // interacumulador, acumulador o aerotermo (un termo eléctrico ajeno a la bomba, no).
+    ok(/hidráulicamente/.test(descon?.label || '') && /llaves de corte/.test(descon?.label || ''),
+        'desconexión: del todo, hidráulica o con las llaves de corte', descon?.label);
+    ok(/cuenta como retirada/.test(descon?.help || ''), 'desconexión: la inercia o el ACS en el sitio de la caldera cuentan como retirada');
+    const desmComb = sinSaber.find(s => s.key === 'FOTO_CALDERA_DESMONTADA');
+    ok(/valen como caldera retirada/.test(desmComb?.help || ''), 'caldera desmontada: la inercia o el ACS en su sitio valen', desmComb?.help);
+    const ayudaAcs = lista({ ...base, alcance: { acs: true, fm: fm() } }).find(s => s.key === 'FOTO_ACS_DEPOSITO')?.help || '';
+    ok(/acumulador/.test(ayudaAcs) && /termo eléctrico/.test(ayudaAcs), 'ACS FM: interacumulador o acumulador; el termo eléctrico ajeno no vale', ayudaAcs);
 }
 
 (async () => {

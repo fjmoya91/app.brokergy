@@ -336,7 +336,7 @@ export function textosHojaFm(fm, { principal = false } = {}) {
             ? 'El certificado del director de la obra y la puesta en servicio de la instalación. Lo coordinamos nosotros.'
             : fm.hibridacion
                 ? 'El certificado de la instalación, la puesta en servicio, el boletín de baja tensión y el certificado energético posterior registrado. Lo coordinamos nosotros.'
-                : 'El certificado de la instalación, la puesta en servicio, el certificado energético posterior registrado y, si sube la potencia eléctrica, el boletín de baja tensión. Lo coordinamos nosotros.',
+                : 'El certificado de la instalación, la puesta en servicio y el certificado energético posterior registrado (el boletín de baja tensión solo si hay que modificar la instalación eléctrica). Lo coordinamos nosotros.',
     });
     if (vul) {
         const inst = requisitos[requisitos.length - 1];

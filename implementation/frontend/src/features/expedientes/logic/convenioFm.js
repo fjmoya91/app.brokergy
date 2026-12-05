@@ -143,7 +143,7 @@ export function mensajeEsperaFm({ saludo = '', numero = '', cifras = null, terce
         '',
         `La condición es el plazo: esa ficha solo se puede presentar a partir del *${FM_PRESENTACION.desdeTxt}*, así que ${su} expediente se presentaría a partir de esa fecha en lugar de ahora, y el cobro llegaría más tarde. Además tiene un cupo limitado: si se agotara, o no se pudiera justificar por cualquier otro motivo, se tramitaría por la ficha de siempre, con el importe de siempre.`,
         '',
-        `Para esta ficha hará falta que ${tercero ? 'el titular firme' : 'firmes'} la nueva versión del convenio (ya recoge los dos casos) y que ${tercero ? 'nos paséis' : 'nos pases'} las facturas de la luz del invierno pasado. Lo demás lo preparamos nosotros.`,
+        `Para esta ficha hará falta que ${tercero ? 'el titular firme' : 'firmes'} la nueva versión del convenio (ya recoge los dos casos) y que ${tercero ? 'nos paséis' : 'nos pases'} las facturas de la luz (o las del gas) del invierno pasado. Lo demás lo preparamos nosotros.`,
         '',
         `¿${tercero ? 'Os parece' : 'Te parece'} bien que esperemos para pedirlo por la ficha nueva? Con que me contestes *sí* es suficiente.`,
     ].join('\n');

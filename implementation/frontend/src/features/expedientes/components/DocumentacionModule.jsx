@@ -1295,8 +1295,8 @@ export function DocumentacionModule({ expediente, onSave, onLiveUpdate, saving, 
     // la descarga). Por eso CONSERVAMOS el slot previo cuando ya existe por driveId
     // (mantiene previewPages); solo creamos slot nuevo para anexos no vistos aún.
     React.useEffect(() => {
-        // La carta del fabricante sobre la inercia solo con el CIFO FM sin depósito y
-        // el mismo equipo (inerciaFm.anexoInerciaVigente); si no, se queda fuera.
+        // La carta del fabricante sobre la inercia va con el CIFO FM (con o sin depósito)
+        // si es del mismo equipo (inerciaFm.anexoInerciaVigente); si no, se queda fuera.
         const extras = (expediente?.documentacion?.cifo_extra_annexes || [])
             .filter(e => anexoInerciaVigente(e, expediente?.instalacion, expediente?.numero_expediente));
         setCifoAttachments(prev => {

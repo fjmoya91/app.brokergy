@@ -1612,7 +1612,7 @@ export function ReformaSubFlow({ catastro, funnel, updateFunnel, partnerBranding
             push(preguntaBono ? 'bono_social' : 'presupuesto');
         };
         return (<><BackBtn /><StepLayout question="¿Vive alguien en la casa todo el año?"
-            subtitle="La ayuda más alta es para la vivienda en la que se vive. Se demuestra con las facturas de la luz del invierno.">
+            subtitle="La ayuda más alta es para la vivienda en la que se vive. Se demuestra con las facturas de la luz (o del gas) del invierno.">
             <IconCard icon={<IconoFunnel n="casa" />} title="Sí, es mi vivienda habitual" subtitle="Vivo en ella todo el año"
                 selected={funnel.vivienda_habitual === 'propia'} onClick={() => elegir('propia')} />
             <IconCard icon={<IconoFunnel n="casaOtra" />} title="Sí, vive otra persona" subtitle="Alquilada o de un familiar, todo el año"

@@ -34,8 +34,9 @@ const front = (p) => import(pathToFileURL(path.join(__dirname, '../../frontend/s
 
 const CLAVE_COLA = 'fm_anexos_programados';
 const SUBCARPETA = '6. ANEXOS CAE';
-const FACTURAS_LUZ = 'las facturas de la luz del invierno anterior a la obra: todas las del 1 de noviembre al 31 de marzo, '
-    + 'sin que falte ninguna, con el CUPS (el código que empieza por ES) y la dirección de la casa';
+const FACTURAS_LUZ = 'las facturas de la luz del invierno anterior a la obra (o las del gas, si te calientas con gas): '
+    + 'todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna y todas del mismo suministro, '
+    + 'con el CUPS (el código que empieza por ES) y la dirección de la casa';
 
 const activo = () => process.env.FM_ANEXOS_AUTO_ENABLED === 'true';
 const enCurso = new Set();
@@ -301,7 +302,7 @@ async function enviarWhatsAppAnexosFm(expId) {
     await anotarFormulario(expId, { ...aa, whatsapp_at: at, whatsapp_error: null });
     const { error } = await anadirAlHistorial(supabase, expId, {
         id: `${Date.now()}_fm_anexos_wa`, tipo: 'whatsapp', fecha: at, usuario: 'SISTEMA (formulario FM)',
-        texto: `WhatsApp al cliente con ${aa.docs.map((d) => d.etiqueta).join(' y ')} y los enlaces de firma y de subida de las facturas de la luz.`,
+        texto: `WhatsApp al cliente con ${aa.docs.map((d) => d.etiqueta).join(' y ')} y los enlaces de firma y de subida de las facturas de la luz o del gas.`,
     });
     if (error) console.warn('[fm-anexos] historial WhatsApp:', error.message);
     return { ok: true, at };

@@ -115,7 +115,7 @@ lo calcula en terciario. Su `via_fm` sigue guardándose con `aplica: false`. Pru
 | Consentimiento del IRPF («aumento patrimonial», punto 12) | sí | sí | no |
 | Oferta de mantenimiento de 2 años (punto 8) | sí | sí | no |
 | Documento F/G, en zona D o E | sí | no | no |
-| Boletín de baja tensión | si sube la potencia | **siempre** (sin «cuando sea de aplicación») | — |
+| Boletín de baja tensión | solo si hay que modificar la instalación eléctrica; si no, lo declara el instalador en el CIFO FM (05/12/2026) | **siempre** (sin «cuando sea de aplicación») | — |
 
 Con la hoja, la nota del IRPF de la portada (`notaFm`) sobra: ya lo dice «Sus firmas».
 

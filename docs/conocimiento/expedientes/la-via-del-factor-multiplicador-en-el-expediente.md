@@ -19,7 +19,7 @@ propuesta que se le envía».
 | Pregunta | Decisión |
 |---|---|
 | Número | `26RES060FM_N` y, en hibridación, `26RES093FM_N` (para las cinco zonas). ~~Serie propia~~: desde el **09/11/2026**, el **contador de su ficha** (ver abajo). |
-| Cambiar de vía | ~~Renumera al siguiente de la otra serie~~. Desde el **09/11/2026**, **conserva el número**: `26RES060_250` ⇄ `26RES060FM_250`. |
+| Cambiar de vía | ~~Renumera al siguiente de la otra serie~~. Desde el **09/11/2026**, **conserva el número**: `26RES060_250` ⇄ `26RES060FM_250`. Desde el **05/12/2026**, una **RES093** que pasa al FM entra como **RES060FM con número nuevo** de la RES060 y la caldera de reserva (ver «Las RES093 se piden como RES060 FM» en `criterios-y-operativa-para-pedir-el-fm.md`). |
 | CEE inicial | La ficha FM no lo pide, pero **se hace igual, como plan B** (por si hay que volver a la vigente). |
 | Anexo I ya firmados | **Se quedan como están**. El Anexo A solo para los documentos nuevos desde el 8/11/2026. |
 | Cláusula del IRPF | **Solo en los FM**: en el Convenio y en la propuesta. |
@@ -42,6 +42,8 @@ Sustituye a la serie propia del 07/11, con la que el primero salió `26RES060FM_
 - Al CAMBIAR de vía, `cambiarViaFm` pone o quita el «FM» y conserva año y correlativo
   (`numeroEnOtraVia`): `26RES060_227` → `26RES060FM_227`. Antes de escribir mira que nadie tenga ese
   número (409 si lo tiene; la columna es UNIQUE). Un número con otra forma (manual) coge el siguiente.
+- EXCEPCIÓN (05/12/2026): una `26RES093_N` no pasa a `26RES093FM_N`, sino a `26RES060FM_M` con el
+  siguiente de la RES060 (`pasarRes093AFm`): cambia de ficha y de contador.
 - El `LIKE '26RES060%'` casa más cosas (`_` es un comodín, y hay `RES060FC`): por eso se filtra con
   una regex exacta antes de tomar el máximo. `correlativoEnSerie` (la serie escrita exacta) sigue
   exportado, pero la numeración ya no lo usa.
@@ -135,7 +137,10 @@ Las dos llamadas del expediente al motor (`calcularFmExpediente` y el `calculate
 
 Si la bomba no llega **y la caldera se queda en preinstalación** (`via_fm.caldera_retirada === false`),
 la pestaña Económico (fila ámbar «FM prudente» en Volumen y Ayuda), el panel «Vía FM» y el CIFO FM
-(aviso que NO bloquea: hace falta la justificación técnica del doc. 3.b) lo dicen. Con la caldera
+(aviso que NO bloquea: hace falta la justificación técnica del doc. 3.b) lo dicen. Desde el 05/12/2026
+esa justificación va en el propio CIFO FM; las cifras de potencia (bomba frente a carga de diseño) solo
+se imprimen cuando la bomba SÍ cubre la carga: si no la cubre, el bloque declara la preinstalación sin
+cifras y la cifra que cuenta es la prudente. Con la caldera
 retirada, o sin contestar aún, la ficha no pide el 3.b y la potencia no rebaja nada (03/12/2026, Fran;
 ver «La cifra PRUDENTE» en `calculo/factor-multiplicador-la-resolucion-publicada-res060-fm.md`): se
 pasa `calderaQueda` desde `calcularFmExpediente` y desde `ExpedienteDetailView`. La cifra del panel y
@@ -199,13 +204,13 @@ dice su estado.
 | 1 | Declaración del instalador de la tipología (unifamiliar ×2 · piso individual ×2,5 · centralizado ×3); en D/E, también el sistema de seguridad (resistencias) del apartado 2 | lo cubre el CIFO (hoja «Declaraciones de la empresa instaladora»; en hibridación, el punto 5 de su Anexo I), desde el 30/11/2026 | siempre |
 | 2 y 5 | Anexo A (ayudas) | **genera**: el «Anexo I» de Documentos sale como Anexo A | siempre |
 | 3 | Certificado con las variables | lo cubre el CIFO | siempre |
-| 3.b | Justificación de la preinstalación de la caldera | sube (instalador) | RES060_FM con la caldera que se queda |
+| 3.b | Justificación de la preinstalación de la caldera | lo cubre el CIFO (hoja «Declaraciones», bloque «Caldera existente en preinstalación», desde el 05/12/2026; `cubre: 'cifo_preinstalacion'`) + la foto de la desconexión (total, hidráulica o con las llaves de corte cerradas) en el Anexo Fotográfico. Una justificación suelta ya subida también vale. Si la inercia o el ACS están donde estaba la caldera, es caldera RETIRADA (05/12/2026) | RES060_FM con la caldera que se queda |
 | 3.c | Certificado de inercia | lo cubre el CIFO (hoja propia; el caso y los litros, en Instalación; el mínimo del fabricante, del catálogo) | RES060_FM |
 | 4 | Vivienda habitual: facturas del 1/11 al 31/3 o curva horaria | sube (cliente) + validación | no en un centralizado |
-| 6 | Facturas con nº de serie | las de la obra, con el **modelo y la serie de cada equipo principal** (bomba, interacumulador o aerotermo); si no la traen, factura nueva del instalador (04/12/2026). La inercia NO: basta el concepto «depósito de inercia», sin marca, modelo ni serie (Fran, 04/12/2026) | siempre |
-| 7 | Informe fotográfico | lo cubre el Anexo Fotográfico, con los apartados FM: inercia y su placa, interacumulador con sus tuberías o aerotermo, desconexión de la caldera que se queda; en monobloc, sin unidad interior (04/12/2026) | siempre |
+| 6 | Facturas con nº de serie | las de la obra, con el **modelo y la serie de cada equipo principal** (bomba, interacumulador, acumulador o aerotermo); si no la traen, factura nueva del instalador (04/12/2026). La inercia NO: basta el concepto «depósito de inercia», sin marca, modelo ni serie (Fran, 04/12/2026) | siempre |
+| 7 | Informe fotográfico | lo cubre el Anexo Fotográfico, con los apartados FM: inercia y su placa, depósito de ACS (interacumulador o acumulador) con sus tuberías o aerotermo, desconexión de la caldera que se queda; en monobloc, sin unidad interior (04/12/2026) | siempre |
 | 8 | Oferta de mantenimiento de 2 años, aceptada o desistida | **genera** · firma el cliente en su enlace | siempre |
-| 9 | Boletín de BT con el aumento de potencia | sube (instalador) | hibridación siempre; RES060_FM si se marca; sin marcar, opcional y dice cuándo |
+| 9 | Boletín de BT con el aumento de potencia | en RES060_FM lo cubre el CIFO (hoja «Declaraciones», bloque «Instalación eléctrica · documento 9», desde el 05/12/2026; `FM_DECL_BT`, `cubre: 'cifo_bt'`): el instalador declara que no se modifica la instalación eléctrica y no hace falta boletín. El boletín (`FM_BOLETIN_BT`, lo sube el instalador) solo en hibridación o con `bt_aplica === true`; uno ya subido también vale | RES060_FM (declaración) · hibridación o `bt_aplica` (boletín) |
 | 10 | Puesta en servicio | lo cubre el certificado RITE | siempre |
 | 11 | CEE posterior registrado | lo cubre el CEE final | siempre |
 | 12 | Consentimiento del IRPF | lo cubre el Convenio de la vía FM | siempre |
@@ -457,31 +462,86 @@ inercia en bombas de calor aire-agua AQUAREA Generaciones K, L, M y N». Dice qu
 necesaria del fabricante ningún depósito de inercia, separador hidráulico ni bomba de circuito
 secundario. **No vale** para los Big Aquarea de la serie M (20-30 kW) ni para generaciones anteriores
 (F, H, J), y deja a quien diseña la instalación asegurar el caudal mínimo de trabajo. Fran: «la
-aportaremos siempre que no se instale inercia».
+aportaremos siempre que no se instale inercia» (01/12/2026), y el 05/12/2026: «Si tenemos un
+certificado como el de Panasonic, se aportará siempre».
 
-**REGLA — la carta acompaña al CIFO FM de esa marca cuando va SIN depósito.**
+**REGLA — la carta acompaña SIEMPRE al CIFO FM de ese modelo, con o sin depósito (05/12/2026).** Antes
+(01/12) solo iba sin depósito; con depósito el auditor no tenía delante el papel del fabricante que dice
+que el depósito no es condición suya, y la carta no estorba.
 - **Catálogo**: `inercia_min_litros = 0` («no lo fija»; con documento y cita sigue acreditado), la cita
   literal de la nota y `inercia_carta` = el PDF en la carpeta del catálogo (Drive, «06. CALIDAD / 01.
   FICHAS TECNICAS AEROTERMIA», `PANASONIC AQUAREA K-L-M-N - NOTA SIN DEPOSITO DE INERCIA
   (01-12-2026).pdf`), nunca en la carpeta de un expediente (`catalogoFichas.js`). 32 modelos: los K, L y
   M del catálogo. Fuera: 1, 3, 47 (H), 69, 107 (F), 434, 584, 585 (J), los PACi aire-aire y el **74**
   («Aquarea HT 7 KW»: mezcla un conjunto F con unidades L; se aclara antes de dársela).
-- **El anexo**: con `inercia_modo = 'sin_deposito'`, `ensureCartaInercia` (cifoService) la COPIA a «3.
+- **El anexo**: en todo CIFO FM de un modelo con carta (con o sin depósito), `ensureCartaInercia` (cifoService) la COPIA a «3.
   FICHAS TÉCNICAS Y CERTIFICACIONES» del expediente (`{nº} - CARTA PANASONIC INERCIA (catálogo
   {id}).pdf`) y la registra en `cifo_extra_annexes` con `origen: 'inercia_fabricante'` y
   `aerotermia_id`. Lo hace `generar_cifo` y, en la app, el modal del CIFO al abrirse
   (`POST /api/expedientes/:id/anexos-cifo/inercia-fabricante`, RPC atómica). Idempotente por modelo.
-- **Solo cuando toca**: `anexoInerciaVigente` (inerciaFm.js) la deja fuera del PDF si la obra pasa a
-  «con depósito», si se cambia de equipo o si no es un `26RES060FM_N`; no se borra.
+- **Solo cuando toca**: `anexoInerciaVigente` (inerciaFm.js) la deja fuera del PDF si se cambia de
+  equipo o si no es un `26RES060FM_N`; el depósito ya no cuenta (05/12/2026). No se borra.
 - **El texto del CIFO** sin mínimo: «…no necesita depósito de inercia: el fabricante declara que no es
   condición necesaria instalar un depósito de inercia (su carta se adjunta en anexo) y no fija un
   volumen mínimo de agua; la instalación dispone de Y litros de agua siempre en circulación, también
   con todas las válvulas de zona cerradas, y garantiza el caudal mínimo de trabajo del equipo». La
   tabla dice «No lo fija: no exige depósito» y la cita, «Se adjunta en anexo». Con depósito: «…el
   volumen de agua total de la instalación es de Y litros (el fabricante no fija un volumen mínimo)», y
-  la carta no va. En cascada con otro modelo, manda el mínimo del otro.
+  la carta también va. En cascada con otro modelo, manda el mínimo del otro.
 
 Medido: la hoja con la cita de Panasonic (la más larga) en zona D cabe con +174 px.
+
+### Cuando no hay carta: el mínimo sale del manual y se guarda (05/12/2026, Fran)
+
+Fran: «Si no tenemos un certificado, el agente tendrá que buscar el manual donde hable del volumen
+mínimo, extraer ese dato y guardarlo para futuros expedientes similares, y justificar en el CIFO que la
+instalación cumple, o bien porque lleva ya un inercia o bien porque con el volumen de radiadores y suelo
+radiante tiene suficiente. […] Dicho por los instaladores, siempre cumple».
+
+- El dato es del MODELO: se busca el manual de instalación oficial (en castellano si lo hay), se copia
+  la frase LITERAL con documento, página y URL, y se guarda en el catálogo con
+  [seed_inercia_catalogo.js](implementation/backend/scripts/seed_inercia_catalogo.js) (en seco y luego
+  `--escribir`) o con la skill `alta-aerotermia`. El siguiente expediente con ese modelo ya lo tiene.
+- Lo que nunca se hace: poner un mínimo que no esté escrito en un documento del fabricante. (Hasta el
+  05/12/2026 tampoco se daba por bueno «siempre cumple» sin las cifras; desde entonces el instalador
+  declara y firma que el volumen es igual o superior al mínimo, y los litros son opcionales: ver abajo.)
+
+### El volumen de la instalación no frena nada (05/12/2026, Fran)
+
+Fran: «Lo del Volumen de la instalación no quiero que sea un lastre ni un impedimento, ni se maree al
+instalador con eso. Se justifica y punto y lo firma el instalador. De ese modo sale más rápido.»
+
+**REGLA — los litros de la obra y su desglose son OPCIONALES: sin ellos, el CIFO FM sale y declara
+que el volumen es igual o superior al mínimo del fabricante.** `inerciaFm()` (inerciaFm.js) devuelve
+`declarado: false` y el CIFO imprime «es igual o superior al mínimo de X litros que exige el fabricante»
+(o «un volumen igual o superior», o, sin mínimo del fabricante, «dispone de agua siempre en
+circulación»); la tabla dice «Igual o superior a X litros (mínimo del fabricante)», «≥ X l/kW» o
+«Suficiente: el fabricante no fija mínimo». Bloquea (`falta`) solo: sin mínimo en el catálogo, sin
+modelo, sin potencia, un depósito mayor que el total, «sin depósito» cuando el fabricante lo exige, unos
+litros declarados por debajo del mínimo o un total que no cuadra con su desglose. Sin litros, sin desglose
+o un depósito sin capacidad son AVISOS. Lo firma el instalador; no se le piden los litros.
+
+### El desglose del volumen de agua (05/12/2026)
+
+Para que el auditor vea DE DÓNDE salen los litros, la ficha guarda cuatro partidas (numéricas, porque
+`normalizeData` pasa los textos a mayúsculas): `inercia_radiadores_litros` y `inercia_radiadores_ud`,
+`inercia_suelo_litros` e `inercia_suelo_m2`, `inercia_tuberias_litros` e `inercia_unidad_litros`. Las
+pide la ficha de la instalación (`InstalacionModule`) bajo «Agua de la instalación».
+
+- **La suma manda**: sin un total tecleado, `inerciaFm` usa la suma de las partidas (más el depósito si
+  lo hay). Con un total tecleado y un desglose que no cuadra (diferencia > 0,5 L), `falta`: «no coincide
+  con la suma de su desglose» y el CIFO no se genera.
+- **Sin desglose**: no para, pero avisa («Sin desglose del volumen…»). Desde el 05/12/2026 todo el
+  desglose es OPCIONAL y no se le pide al instalador (ver arriba).
+- **En el CIFO**: una fila más en la tabla de la hoja 3.c, «Desglose del volumen de agua»:
+  `radiadores (8 ud.) 48 L + tuberías de distribución 12 L = 60 L`; con depósito, al final
+  `+ depósito de inercia 100 L`.
+
+Medido con `check_cifo_paginas.mjs` (05/12/2026, segunda tanda): el peor caso de la hoja de
+declaraciones (bloque 3.b de la caldera que se queda + declaración de BT del punto 9 + desglose +
+cascada de dos modelos con sus citas, zona D, dos empresas) deja **40 px**; en zona C, con la BT en
+bloque propio, **60 px**. Antes de la segunda tanda dejaba 4 px: los textos de la inercia se acortaron.
+Cabe poco más (regla 249).
 
 Medido con `check_cifo_paginas.mjs`, que además comprueba que la hoja dice el caso con el mínimo y la
 cita del catálogo: el peor caso (zona D con el sistema de seguridad, cascada de dos modelos, dos citas
@@ -572,8 +632,13 @@ la dirección **igual que la catastral** y **más de 75 kWh/mes** de media, pror
 factura que caen dentro. Lo que no se puede saber (una factura sin kWh) se DICE: no se da por bueno.
 Se piden ya en la primera petición de documentación (fase ANTES del gestor, 30/11/2026), al CLIENTE
 (fase ANTES → `ownerDefault` CLIENTE; en DESPUÉS, con instalador, se le habría asignado a él), con el
-rótulo de casa «Las facturas de la luz del invierno pasado» («todas las del 1 de noviembre al 31 de
-marzo»). No frenan el encargo del CEE: el material del CEE lo decide `materialCee`, que no las mira.
+rótulo de casa «Las facturas de la luz (o del gas) del invierno pasado» («todas las del 1 de noviembre
+al 31 de marzo, sin que falte ninguna y todas del mismo suministro»). No frenan el encargo del CEE: el
+material del CEE lo decide `materialCee`, que no las mira. **Desde el 05/12/2026 valen también las del
+GAS** (o de otro suministro térmico con CUPS y consumo por periodo; Fran: «Facturas de luz u otros
+suministros térmicos»), siempre TODAS de UN suministro; el gasóleo o el propano a granel no (son
+entregas). El detalle, en «La vivienda habitual: facturas de la luz o del gas, de UN suministro» de
+`criterios-y-operativa-para-pedir-el-fm.md`.
 
 ### Las facturas (punto 6)
 

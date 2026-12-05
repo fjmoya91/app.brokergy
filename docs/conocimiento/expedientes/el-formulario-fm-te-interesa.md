@@ -292,7 +292,11 @@ susceptibles, 11 ya FM, 14 bloqueados, 14 no ganan, 5 ACS sin alta, 90 sin ACS, 
 `alcance.fm_facturas_luz` ([docsAlcance.js](implementation/backend/services/docsAlcance.js))
 abre en su checklist `slotFacturasLuzPrevioFm()`: el mismo slot `FM_VIVIENDA_HABITUAL` que pide la
 vía, pero **opcional** y `optionalAlways` (por si el paso a FM falló: no se le reclama nada a quien
-sigue en la vigente). Si el expediente ya pasó, el slot lo pide la propia vía.
+sigue en la vigente). Si el expediente ya pasó, el slot lo pide la propia vía. Desde el 05/12/2026 el
+formulario, el WhatsApp de los anexos y el slot dicen «las facturas de la luz (o las del gas, si te
+calientas con gas)… todas del mismo suministro»: valen las de un suministro térmico con CUPS, nunca
+mezcladas, y no las de gasóleo o propano a granel (ver «La vivienda habitual» en
+`criterios-y-operativa-para-pedir-el-fm.md`).
 
 ### El CLI `scripts/fm_formularios.mjs` (desde `implementation/backend`)
 

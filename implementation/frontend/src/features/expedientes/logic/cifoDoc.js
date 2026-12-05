@@ -652,6 +652,17 @@ function derivaFm({ exp, fmRes, tieneAcs, temporadaCal, zoneStr, climaScopCal, e
         ordenEta: esHibNum ? '3.º' : '2.º',
         ordenCop: esHibNum ? '2.º' : '3.º',
         vulnerable: /-S$/.test(oficial.codigo),
+        // La caldera NO se retira (`via_fm.caldera_retirada === false`): queda en
+        // preinstalación y la ficha pide el doc. 3.b, que el instalador declara en la
+        // hoja «Declaraciones de la empresa instaladora» (Fran, 05/12/2026). Sin decir
+        // (null) no se declara nada: el panel «Vía FM» lo pregunta.
+        calderaQueda: !esHibNum && exp.documentacion?.via_fm?.caldera_retirada === false,
+        // Doc. 9 (boletín de BT): sin aumento de potencia declarado (`bt_aplica !== true`),
+        // el instalador declara en el CIFO que la vivienda no requiere modificar la
+        // instalación eléctrica y que no hace falta boletín (Fran, 05/12/2026: «en la
+        // mayoría de viviendas unifamiliares las secciones lo permiten»). Con `true`, el
+        // boletín se pide como documento (utils/viaFm.js).
+        btDeclara: !esHibNum && exp.documentacion?.via_fm?.bt_aplica !== true,
         res: r,
         bloqueos,
         avisos,
@@ -673,6 +684,12 @@ function derivaFm({ exp, fmRes, tieneAcs, temporadaCal, zoneStr, climaScopCal, e
         // Clima del SCOP de calefacción: por la FM, el de la ZONA cuando se ha pasado a él.
         climaScopCal: climaAjustado ? 'Cálido' : climaScopCal,
         scopDeStr: climaAjustado ? nEs(r.climaFm.de) : null,
+        // La potencia frente a la carga de diseño (la misma cuenta que el aviso de
+        // abajo): solo se IMPRIME en el 3.b cuando la bomba llega.
+        potenciaCubre: !!r.potencia && !r.potencia.noCubre,
+        bombaKwStr: r.potencia ? nEsMax(r.potencia.bombaKw, 1) : null,
+        disenoKwStr: r.potencia ? nEsMax(r.potencia.disenoKw, 1) : null,
+        horasStr: r.potencia ? Number(r.potencia.horas || 0).toLocaleString('es-ES') : null,
     });
 
     // ── Lo que impide generarlo ──
@@ -1514,7 +1531,10 @@ export function buildCifoHtml({ data, appUrl, attachments = [], withAnnexPreview
     // (documento 3), así que va aquí y no como otro papel que firmar. Hoja propia
     // porque las de arriba no tienen holgura (regla «una hoja por bloque») y porque
     // va DESPUÉS de la página 2, la del recuadro de firma (`SIGN_BOXES.cifo_res060`):
-    // no lo mueve. Sin los litros la puerta de «Generar» lo pide (`inerciaFm().falta`).
+    // no lo mueve. Los litros son OPCIONALES (Fran, 05/12/2026: «no quiero que sea un
+    // lastre… se justifica y punto y lo firma el instalador»): sin ellos el CIFO
+    // certifica que el volumen es igual o superior al mínimo del fabricante. Solo
+    // bloquea lo que haría falso el texto (`inerciaFm().falta`).
     // Fran, 30/11/2026: «todo lo técnico que se pueda meter en el CIFO, que vaya en
     // el certificado del instalador». En la misma hoja van también la TIPOLOGÍA del
     // edificio (documento 1, antes una declaración aparte que firmar) y, en las zonas
@@ -1528,40 +1548,72 @@ export function buildCifoHtml({ data, appUrl, attachments = [], withAnnexPreview
         const pDecl = (html, mb = '10px') => `<p style="margin:0 0 ${mb};font-size:12.5px;line-height:1.6;color:#1A1A1A;">${html}</p>`;
         const casilla = (on, t) => `<div style="display:flex;gap:10px;align-items:center;margin:0 0 6px 4px;font-size:12.5px;color:#1A1A1A;"><span style="display:inline-flex;width:14px;height:14px;border:1.5px solid #1A1A1A;align-items:center;justify-content:center;font-size:11px;font-weight:800;line-height:1;">${on ? 'X' : ''}</span><span${on ? ' style="font-weight:700;"' : ''}>${t}</span></div>`;
         let n = 0;
+        const docsFm = ['1', fm?.calderaQueda && '3.b', '3.c', fm?.btDeclara && '9'].filter(Boolean);
+        const cascada = fi.unidades > 1 ? ` para las ${fi.unidades} unidades en cascada` : '';
+        const carta = (fi.cartas || []).length > 0;
+        // El texto de la inercia (documento 3.c). Tres casos: con depósito, sin él y,
+        // sin caso elegido (`fi.generico`), el volumen del circuito —el depósito, si lo
+        // hay, cuenta dentro—. Sin los litros tecleados (`!fi.declarado`) certifica que
+        // es igual o superior al mínimo del fabricante: nunca imprime un número que no
+        // se ha medido.
+        const inerciaTxt = fi.modo === 'deposito'
+            ? (() => {
+                const dep = fi.depositoStr ? `lleva un <b>depósito de inercia de ${fi.depositoStr}</b>` : 'lleva un <b>depósito de inercia</b>';
+                return fi.sinMinimo
+                    // La carta del fabricante se aporta SIEMPRE, también con depósito (Fran, 05/12/2026).
+                    ? `: ${dep}${fi.declarado ? `, y el volumen de agua total de la instalación es de <b>${fi.litrosStr}</b>` : ''} (el fabricante no fija un volumen mínimo${carta ? '; su carta se adjunta en anexo' : ''}).`
+                    : `: ${dep}, y el volumen de agua total de la instalación${fi.declarado ? `, <b>${fi.litrosStr}</b>, cumple el mínimo de <b>${fi.minStr}</b>` : ` es <b>igual o superior al mínimo de ${fi.minStr}</b>`} que exige el fabricante${cascada}.`;
+            })()
+            : fi.modo === 'sin_deposito'
+                ? (fi.sinMinimo
+                    // La carta del fabricante (p. ej. Panasonic, Aquarea K, L, M y N): no
+                    // fija mínimo y deja al instalador asegurar el caudal mínimo de trabajo.
+                    ? `, y que <b>no necesita depósito de inercia</b>: el fabricante declara que no es condición necesaria instalar un depósito de inercia${carta ? ' (su carta se adjunta en anexo)' : ''} y no fija un volumen mínimo de agua; la instalación dispone de ${fi.declarado ? `<b>${fi.litrosStr}</b> de agua` : 'agua'} siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>, y garantiza el caudal mínimo de trabajo del equipo.`
+                    : `, y que <b>no necesita depósito de inercia</b>: el fabricante exige un volumen mínimo de agua en la instalación de <b>${fi.minStr}</b>${cascada}, y la instalación dispone de ${fi.declarado ? `<b>${fi.litrosStr}</b>` : '<b>un volumen igual o superior</b>'} de agua siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>.`)
+                : (fi.sinMinimo
+                    ? `: el fabricante no exige depósito de inercia y no fija un volumen mínimo de agua${carta ? ' (su carta se adjunta en anexo)' : ''}, y la instalación mantiene ${fi.declarado ? `<b>${fi.litrosStr}</b> de agua` : 'agua'} siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>, y garantiza el caudal mínimo de trabajo del equipo.`
+                    : `: el volumen de agua del circuito hidráulico siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>${fi.declarado ? `, <b>${fi.litrosStr}</b>, cumple el mínimo de <b>${fi.minStr}</b>` : `, es <b>igual o superior al mínimo de ${fi.minStr}</b>`} que exige el fabricante${cascada}.`);
+        // El boletín de baja tensión (documento 9, Fran 05/12/2026: «se justificará que la
+        // vivienda no requiere modificación de la instalación eléctrica… firmado por el
+        // instalador»). En D y E va en el MISMO bloque que las resistencias (apartado 2):
+        // las dos son de la instalación eléctrica y la hoja no tiene sitio para otro rótulo.
+        const btTxt = 'la vivienda <b>no requiere modificar su instalación eléctrica</b> para el aumento de potencia de la bomba de calor, porque las secciones existentes lo permiten, por lo que <b>no es necesario realizar boletín de baja tensión</b>';
+        const sub = (t) => subLabel(t, '#6E6E66', '12px');
         pages.push(`
         <div class="doc-page">
             ${pageHeader}
             ${sectionTitle('Declaraciones de la empresa instaladora · vía FM', '16px')}
-            <p style="margin:0 0 4px;font-size:11.5px;color:#6E6E66;">Ficha ${fm ? fm.codigo : 'RES060_FM'} (Resolución de 3 de noviembre de 2026, BOE núm. 278, de 7 de noviembre de 2026): apartado 3, documentos 1 y 3.c)${seguridad ? ', y apartado 2' : ''}.</p>
+            <p style="margin:0 0 4px;font-size:11.5px;color:#6E6E66;">Ficha ${fm ? fm.codigo : 'RES060_FM'} (BOE núm. 278, de 7 de noviembre de 2026): apartado 3, documentos ${docsFm.slice(0, -1).join(', ')} y ${docsFm[docsFm.length - 1]}${seguridad ? '; apartado 2' : ''}.</p>
 
-            ${subLabel(`${++n}. Tipología del edificio · documento 1`, '#6E6E66', '14px')}
+            ${sub(`${++n}. Tipología del edificio · documento 1`)}
             ${pDecl('La empresa instaladora <b>declara responsablemente</b> que la actuación se ha realizado sobre la siguiente tipología de edificio, y que <b>no ha modificado la tipología de la instalación térmica existente</b> (centralizada o individual):', '8px')}
             ${casilla(clase === 'unifamiliar', 'a) Edificio unifamiliar.')}
             ${casilla(clase === 'piso', 'b) Piso con sistema individual de calefacción y ACS.')}
             ${casilla(clase === 'bloque', 'c) Edificio con sistema centralizado de calefacción y ACS.')}
             ${seguridad ? `
-            ${subLabel(`${++n}. Sistema de seguridad · apartado 2`, '#6E6E66', '14px')}
-            ${pDecl(`La empresa instaladora <b>declara</b> que la bomba de calor dispone de un <b>sistema de seguridad (resistencias eléctricas de apoyo)</b> que garantiza el servicio en períodos con temperaturas exteriores negativas, como exige la ficha en la zona climática <b>${zoneStr}</b>.`, '0')}` : ''}
+            ${sub(`${++n}. ${fm?.btDeclara ? 'Instalación eléctrica · apartado 2 y documento 9' : 'Sistema de seguridad · apartado 2'}`)}
+            ${pDecl(`La empresa instaladora <b>declara</b> que la bomba de calor dispone de un <b>sistema de seguridad (resistencias eléctricas de apoyo)</b> que garantiza el servicio en períodos con temperaturas exteriores negativas, como exige la ficha en la zona climática <b>${zoneStr}</b>${fm?.btDeclara ? `, y que ${btTxt}` : ''}.`, '0')}` : ''}
+            ${fm?.calderaQueda ? `
+            ${sub(`${++n}. Caldera existente en preinstalación · documento 3.b`)}
+            ${pDecl(`La empresa instaladora <b>declara</b> que la caldera existente <b>no se retira</b>: queda en <b>preinstalación, sin hibridar</b>, desconectada (desconexión total, hidráulica o con las llaves de corte cerradas; ver Anexo Fotográfico) y solo con <b>accionamiento manual de emergencia</b>. La <b>bomba de calor cubre por sí sola toda la demanda de calefacción y de ACS</b>${fm.potenciaCubre
+                ? `: <b>${fm.bombaKwStr} kW</b> nominales frente a una carga de diseño de ${fm.disenoKwStr} kW (D<sub>CAL</sub> × S ÷ ${fm.horasStr} h)`
+                : ''}.`, '0')}` : ''}
 
-            ${subLabel(`${++n}. Inercia hidráulica · documento 3.c`, '#6E6E66', '14px')}
-            ${pDecl(`La empresa instaladora <b>certifica</b> que la instalación dispone de la <b>inercia hidráulica necesaria para garantizar el correcto funcionamiento de la bomba de calor en todas las condiciones de operación previstas, de acuerdo con las especificaciones del fabricante</b>${fi.modo === 'deposito'
-                ? (fi.sinMinimo
-                    ? `: lleva un <b>depósito de inercia de ${fi.depositoStr}</b>, y el volumen de agua total de la instalación es de <b>${fi.litrosStr}</b> (el fabricante no fija un volumen mínimo).`
-                    : `: lleva un <b>depósito de inercia de ${fi.depositoStr}</b>, y el volumen de agua total de la instalación, <b>${fi.litrosStr}</b>, cumple el mínimo de <b>${fi.minStr}</b> que exige el fabricante${fi.unidades > 1 ? ` para las ${fi.unidades} unidades en cascada` : ''}.`)
-                : (fi.sinMinimo
-                    // La carta del fabricante (p. ej. Panasonic, Aquarea K, L, M y N): no
-                    // fija mínimo y deja al instalador asegurar el caudal mínimo de trabajo.
-                    ? `, y que <b>no necesita depósito de inercia</b>: el fabricante declara que no es condición necesaria instalar un depósito de inercia${(fi.cartas || []).length ? ' (su carta se adjunta en anexo)' : ''} y no fija un volumen mínimo de agua; la instalación dispone de <b>${fi.litrosStr}</b> de agua siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>, y garantiza el caudal mínimo de trabajo del equipo.`
-                    : `, y que <b>no necesita depósito de inercia</b>: el fabricante exige un volumen mínimo de agua en la instalación de <b>${fi.minStr}</b>${fi.unidades > 1 ? ` para las ${fi.unidades} unidades en cascada` : ''}, y la instalación dispone de <b>${fi.litrosStr}</b> de agua siempre en circulación, <b>también con todas las válvulas de zona cerradas</b>.`)}`)}
+            ${sub(`${++n}. Inercia hidráulica · documento 3.c`)}
+            ${pDecl(`La empresa instaladora <b>certifica</b> que la instalación dispone de la <b>inercia hidráulica necesaria para garantizar el correcto funcionamiento de la bomba de calor en todas las condiciones de operación previstas, de acuerdo con las especificaciones del fabricante</b>${inerciaTxt}`)}
             ${rowsBox(`
-                ${kv('Depósito de inercia', fi.modo === 'deposito' ? `Sí, de ${fi.depositoStr}` : 'No lo necesita')}
+                ${kv('Depósito de inercia', fi.modo === 'deposito' ? (fi.depositoStr ? `Sí, de ${fi.depositoStr}` : 'Sí') : fi.modo === 'sin_deposito' ? 'No lo necesita' : 'No lo exige el fabricante')}
                 ${kv('Volumen de agua total', `<b>${fi.litrosStr}</b>`)}
+                ${fi.desgloseStr ? kv('Desglose del volumen de agua', fi.desgloseStr) : ''}
                 ${kv('Volumen mínimo del fabricante', fi.minTexto || '—')}
                 ${kv('Potencia térmica nominal de la bomba de calor', fi.potenciaStr)}
                 ${kv('Volumen específico', `<b>${fi.especificoStr}</b>`, true)}
             `)}
             ${(fi.fuentes || []).map(f => `<p style="margin:8px 0 0;font-size:10.5px;line-height:1.5;color:#4a4a44;"><b>Especificación del fabricante${fi.fuentes.length > 1 ? ` · ${f.modelo}` : ''}:</b> ${f.documento}${f.pagina ? `, ${f.pagina}` : ''}: <i>«${f.cita}»</i>${f.url ? ` <span style="color:#6E6E66;word-break:break-all;">(${f.url})</span>` : ''}${(fi.cartas || []).some(c => String(c.id) === String(f.id)) ? ' <b>Se adjunta en anexo.</b>' : ''}</p>`).join('')}
-            <p style="margin:8px 0 0;font-size:10.5px;line-height:1.5;color:#6E6E66;">El volumen de agua total es el contenido en el circuito hidráulico de la instalación (depósito de inercia, si lo hay, tuberías y unidades terminales). El volumen específico es ese volumen dividido entre la potencia térmica nominal de la bomba de calor instalada${fi.unidades > 1 ? ' (suma de las unidades en cascada)' : ''}.</p>
+            <p style="margin:6px 0 0;font-size:10.5px;line-height:1.5;color:#6E6E66;">Volumen específico = volumen de agua total del circuito ÷ potencia térmica nominal de la bomba${fi.unidades > 1 ? ' (suma de la cascada)' : ''}.</p>
+            ${fm?.btDeclara && !seguridad ? `
+            ${sub(`${++n}. Instalación eléctrica · documento 9`)}
+            ${pDecl(`La empresa instaladora <b>declara</b> que ${btTxt}.`, '0')}` : ''}
             ${footer}
         </div>
     `);

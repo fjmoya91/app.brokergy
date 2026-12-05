@@ -771,8 +771,10 @@ async function createExpediente(uuid_oportunidad, id_cliente, manualNumber = nul
  * Migra un expediente de un programa a otro (ej: de RES060 a RES080)
  * Regenerando el número de expediente y renombrando carpetas en Drive.
  * @param {string} targetProgram - Opcional. Forzar a RES060, RES080 o RES093.
+ * @param {{ viaFm?: boolean }} opts - `viaFm: true` lo deja en la vía FM aunque el
+ *   número de partida sea de la vigente (26RES093_N → 26RES060FM_M, `cambiarViaFm`).
  */
-async function migrateExpedienteProgram(expedienteId, usuarioName = 'Sistema', targetProgram = null) {
+async function migrateExpedienteProgram(expedienteId, usuarioName = 'Sistema', targetProgram = null, opts = {}) {
     try {
         // 1. Obtener expediente y oportunidad vinculada
         const { data: exp, error: expErr } = await supabase
@@ -809,7 +811,11 @@ async function migrateExpedienteProgram(expedienteId, usuarioName = 'Sistema', t
         // 3. Generar nuevo número. Un expediente de la vía FM que cambia de ficha
         // sigue en ella si la ficha nueva la admite (RES060FM ↔ RES093FM); a una que
         // no la admite (RES080) vuelve a la serie vigente. Misma función que el alta.
-        const sigueFm = esNumeroFm(exp.numero_expediente) && admiteViaFm(newPrograma);
+        // `opts.viaFm` lo FUERZA: es el paso de una RES093 a la vía FM, que entra como
+        // RES060FM (05/12/2026, Fran: «si pasa un expediente a FM será RES060 o RES093,
+        // debe convertirse a RES060FM»).
+        const sigueFm = admiteViaFm(newPrograma)
+            && (opts.viaFm === true || esNumeroFm(exp.numero_expediente));
         const { numero: newNumeroExpediente, correlativo: nextCorrelativo } =
             await siguienteNumeroDeSerie(serieNumeracion(newPrograma, sigueFm));
 
@@ -908,6 +914,7 @@ async function migrateExpedienteProgram(expedienteId, usuarioName = 'Sistema', t
         // La vía del factor multiplicador la dice ya el NÚMERO; la oportunidad la
         // refleja para que la calculadora enseñe la misma (regla de la vía FM).
         if (inputs.ruta_fm === true && !sigueFm) patch.ruta_fm = false;
+        if (opts.viaFm === true && sigueFm && inputs.ruta_fm !== true) patch.ruta_fm = true;
 
         const { error: inErr } = await supabase.rpc('oportunidad_merge_inputs', { p_id: op.id, p_patch: patch });
         if (inErr) console.warn('[ExpedienteService] Migración: inputs de la oportunidad:', inErr.message);
@@ -952,6 +959,8 @@ function bloqueoCambioVia(exp) {
  * Pasa un expediente a la vía del FACTOR MULTIPLICADOR o lo devuelve a la vigente.
  * Las dos vías COMPARTEN el contador de la ficha (Fran, 09/11/2026): cambiar de vía
  * CONSERVA el número y solo pone o quita el «FM» (26RES060_250 ⇄ 26RES060FM_250).
+ * EXCEPCIÓN: una hibridación (26RES093_N) entra como SUSTITUCIÓN, 26RES060FM_M con un
+ * número NUEVO de la RES060 y la caldera de reserva (`pasarRes093AFm`, Fran 05/12/2026).
  * Renombra la carpeta de Drive (por el mismo
  * sincronizador que la endereza en cada cambio de estado), lo apunta en el historial
  * y refleja la vía en la oportunidad (`inputs.ruta_fm`) para que la calculadora
@@ -978,6 +987,14 @@ async function cambiarViaFm(expedienteId, { activar, usuario = 'Sistema' } = {})
 
     const bloqueo = bloqueoCambioVia(exp);
     if (bloqueo) throw Object.assign(new Error(bloqueo), { status: 409 });
+
+    // Una HIBRIDACIÓN (RES093) entra en la vía FM como SUSTITUCIÓN: RES060FM con la
+    // caldera de reserva, en preinstalación y con su llave de corte (punto 3.b de la
+    // ficha). Fran, 04/12/2026 («RES093 → RES060 FM con llave de corte») y 05/12/2026
+    // («si pasa un expediente a FM será RES060 o RES093, debe convertirse a RES060FM»).
+    // Cambia de FICHA, así que el número es NUEVO (el siguiente de la RES060): no se
+    // puede conservar el correlativo de otro contador.
+    if (activar && ficha === 'RES093') return pasarRes093AFm(exp, usuario);
 
     // El mismo correlativo en la otra vía. Un número con otra forma (manual) toma el
     // siguiente del contador de su ficha.
@@ -1030,6 +1047,55 @@ async function cambiarViaFm(expedienteId, { activar, usuario = 'Sistema' } = {})
 
     console.log(`[ExpedienteService] Vía FM ${activar ? 'ON' : 'OFF'}: ${exp.numero_expediente} → ${nuevo}`);
     return { success: true, oldNumber: exp.numero_expediente, newNumber: nuevo };
+}
+
+/**
+ * Una RES093 (hibridación) pasa a la vía FM como RES060FM: la bomba da TODA la
+ * calefacción y la caldera se queda de reserva, sin hibridar, desconectada (llave de
+ * corte cerrada o desconexión total) y solo para una emergencia, a mano (punto 3.b de
+ * la ficha RES060_FM). Es lo mismo que ya simula el cribado (`viaFmCribado.js`).
+ *
+ * Cambia la ficha con `migrateExpedienteProgram` (número nuevo de la RES060 con «FM»,
+ * Drive, `instalacion.hibridacion: false`, la oportunidad a RES060 con `ruta_fm`) y
+ * deja en `documentacion.via_fm` que la caldera SE QUEDA (`caldera_retirada: false`),
+ * salvo que alguien ya lo hubiera declarado: de ahí cuelgan la foto de la llave de
+ * corte, la justificación 3.b del CIFO y la cláusula del Convenio.
+ */
+async function pasarRes093AFm(exp, usuario = 'Sistema') {
+    const mig = await migrateExpedienteProgram(exp.id, usuario, 'RES060', { viaFm: true });
+    if (!esNumeroFm(mig.newNumber)) {
+        throw new Error(`El cambio a RES060FM no dio un número de la vía FM (${mig.newNumber}).`);
+    }
+
+    // Solo el campo concreto (regla 22), y merge superficial: no toca los demás datos.
+    const { data: fila, error: lErr } = await supabase
+        .from('expedientes').select('via_fm:documentacion->via_fm').eq('id', exp.id).maybeSingle();
+    if (lErr) console.warn('[ExpedienteService] RES093 → FM: no se pudo leer via_fm:', lErr.message);
+    const viaFmActual = (fila && typeof fila.via_fm === 'object' && fila.via_fm) || {};
+    const valor = { activada_at: new Date().toISOString(), desde_numero: exp.numero_expediente };
+    if (typeof viaFmActual.caldera_retirada !== 'boolean') valor.caldera_retirada = false;
+    const { error: aErr } = await supabase.rpc('merge_expediente_doc_json', {
+        p_expediente_id: exp.id, p_field: 'via_fm', p_value: valor,
+    });
+    if (aErr) console.warn('[ExpedienteService] RES093 → FM via_fm:', aErr.message);
+
+    const calderaQueda = valor.caldera_retirada === false || viaFmActual.caldera_retirada === false;
+    const { error: hErr } = await anadirAlHistorial(supabase, exp.id, {
+        id: `${Date.now()}_via_fm`, tipo: 'sistema', fecha: new Date().toISOString(), usuario,
+        texto: `Vía del FACTOR MULTIPLICADOR: la hibridación ${exp.numero_expediente} pasa a ${mig.newNumber} `
+            + '(RES060_FM, sustitución: la bomba da toda la calefacción)'
+            + (calderaQueda
+                ? '. La caldera se queda de reserva, sin hibridar, con su llave de corte (punto 3.b): hace falta la foto de la desconexión.'
+                : '.'),
+    });
+    if (hErr) console.warn('[ExpedienteService] RES093 → FM historial:', hErr.message);
+
+    try {
+        require('./expedienteFolderSync').syncExpedienteFolderAsync(exp.id, { motivo: 'pasa a la vía FM (de RES093 a RES060FM)' });
+    } catch (e) { console.warn('[ExpedienteService] RES093 → FM carpeta:', e.message); }
+
+    console.log(`[ExpedienteService] Vía FM ON (RES093 → RES060FM): ${exp.numero_expediente} → ${mig.newNumber}`);
+    return { success: true, oldNumber: exp.numero_expediente, newNumber: mig.newNumber, deRes093: true };
 }
 
 /**

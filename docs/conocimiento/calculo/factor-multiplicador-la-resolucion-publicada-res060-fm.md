@@ -445,7 +445,8 @@ opta claramente a FM si cumple el resto»). `calculateRes060FM` recibe `calderaQ
 «Vía FM»); sin ese `true` la potencia no entra en `prudente.motivos` y el aviso pasa a **info** con la
 cifra que quedaría si la caldera se quedase (`potencia.caeSiQueda`). En la oportunidad no se sabe aún:
 cuenta como retirada. El ACS supuesto sigue rebajando igual. El CIFO FM solo avisa del 3.b con la
-caldera en preinstalación. Ejemplo: 26RES060_222 (José Grande), solo rebajado por la potencia → FM
+caldera en preinstalación, y desde el 05/12/2026 lleva él mismo la declaración del 3.b (ver «Criterios y
+operativa para pedir el FM», `expedientes/`). Ejemplo: 26RES060_222 (José Grande), solo rebajado por la potencia → FM
 entera. ⚠️ Los `via_fm` guardados en las oportunidades (v4) llevan la prudente vieja hasta que se
 recalculen (`backfill_via_fm.mjs`, en seco primero).
 

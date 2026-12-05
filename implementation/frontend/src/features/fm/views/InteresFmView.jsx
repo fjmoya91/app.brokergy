@@ -25,7 +25,7 @@ const DEMO = 'demo';
 
 const REQUISITOS_DEMO = {
     tuyos: [
-        { key: 'FM_VIVIENDA_HABITUAL', titulo: 'Que sea tu vivienda habitual', texto: 'Se demuestra con las facturas de la luz del invierno anterior a la obra: todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna, con el CUPS (el código que empieza por ES) y la dirección de la casa.' },
+        { key: 'FM_VIVIENDA_HABITUAL', titulo: 'Que sea tu vivienda habitual', texto: 'Se demuestra con las facturas de la luz del invierno anterior a la obra (o las del gas, si te calientas con gas): todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna y todas del mismo suministro, con el CUPS (el código que empieza por ES) y la dirección de la casa.' },
         { key: 'FM_CONVENIO', titulo: 'Firmar el convenio nuevo y el Anexo A', texto: 'Te lo preparamos nosotros y se firma desde el móvil. Recoge que la ayuda tributa en el IRPF como la de ahora y que, si por lo que sea no se pudiera pedir por esta vía, se pide por la de siempre sin firmar nada más.' },
         { key: 'FM_OFERTA_MANTENIMIENTO', titulo: 'Firmar la oferta de mantenimiento de 2 años', texto: 'La norma obliga a que te la ofrezcan, pero no a contratarla: tu máquina es nueva y tiene garantía. Se firma igual, marcando si la contratas o no.' },
     ],
@@ -357,7 +357,7 @@ export function InteresFmView({ expedienteId, token }) {
     const tieneMantenimiento = !!info?.requisitos?.tuyos?.some((r) => r.key === 'FM_OFERTA_MANTENIMIENTO');
 
     const responder = async (interesa) => {
-        if (interesa && !facturas) { setFallo('Dinos si tienes las facturas de la luz del invierno.'); return; }
+        if (interesa && !facturas) { setFallo('Dinos si tienes las facturas de la luz (o del gas) del invierno.'); return; }
         setFallo(null);
         setEnviando(true);
         const cuerpo = { token, interesa, facturas: interesa ? facturas : null, mantenimiento: interesa ? mantenimiento : null, comentario, ...(prueba ? { prueba } : {}) };
@@ -440,7 +440,7 @@ export function InteresFmView({ expedienteId, token }) {
     const claseFacturas = firmaPrimero ? 'fm-btn-tinta' : 'fm-btn-pri';
     const pasoFacturas = tuyos.some((r) => r.key === 'FM_VIVIENDA_HABITUAL') && (
         <li key="facturas">
-            <b>Sube las facturas de la luz del invierno</b>
+            <b>Sube las facturas de la luz (o del gas) del invierno</b>
             <p>{facturasTexto[resp?.facturas] || facturasTexto.si}</p>
             {info.subida_url === '#prueba'
                 ? botonInerte(claseFacturas, <IcoSubir />, 'Subir las facturas', 'En la prueba este botón no abre la subida real.')
@@ -577,8 +577,8 @@ export function InteresFmView({ expedienteId, token }) {
                         ) : (
                             <div style={{ marginTop: 16 }}>
                                 <p className="fm-preg">¿Tienes las facturas de la luz del 1 de noviembre al 31 de marzo pasados?</p>
-                                <p className="fm-ayuda">Las de la casa de la obra, todas, con el CUPS (el código que empieza por ES) y la dirección.</p>
-                                <div className="fm-opcs" role="radiogroup" aria-label="Facturas de la luz">
+                                <p className="fm-ayuda">Las de la casa de la obra, todas, con el CUPS (el código que empieza por ES) y la dirección. Si te calientas con gas, también valen las del gas.</p>
+                                <div className="fm-opcs" role="radiogroup" aria-label="Facturas de la luz o del gas">
                                     <Opcion marcada={facturas === 'si'} onClick={() => setFacturas('si')}>Sí, las tengo</Opcion>
                                     <Opcion marcada={facturas === 'buscar'} onClick={() => setFacturas('buscar')} detalle="En la web o la app de tu compañía salen todas">Las busco</Opcion>
                                     <Opcion marcada={facturas === 'no'} onClick={() => setFacturas('no')} detalle="Te decimos cómo pedírselas a tu compañía">No las tengo</Opcion>

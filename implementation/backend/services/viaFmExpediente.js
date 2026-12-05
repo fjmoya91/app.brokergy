@@ -68,6 +68,15 @@ function estadoDocCubierto(cubre, exp, uploads) {
         // el 30/11/2026. Una declaración suelta ya subida también vale.
         case 'cifo_tipologia':
             return (uploads.FM_DECL_INSTALADOR || []).length ? 'aportado' : estadoDocCubierto('cifo', exp, uploads);
+        // Punto 3.b (la caldera se queda en preinstalación): va dentro del CIFO desde
+        // el 05/12/2026. Una justificación suelta ya subida también vale.
+        case 'cifo_preinstalacion':
+            return (uploads.FM_JUSTIF_PREINSTALACION || []).length ? 'aportado' : estadoDocCubierto('cifo', exp, uploads);
+        // Punto 9 sin boletín (la vivienda no requiere modificar la instalación
+        // eléctrica): lo declara el instalador en el CIFO desde el 05/12/2026. Un
+        // boletín de BT ya subido también vale.
+        case 'cifo_bt':
+            return (uploads.FM_BOLETIN_BT || []).length ? 'aportado' : estadoDocCubierto('cifo', exp, uploads);
         case 'anexo_fotografico': return firmado('anexo_fotografico_signed_link') || 'pendiente';
         case 'DOC_RITE': return doc.cert_rite_drive_link || (uploads.DOC_RITE || []).length ? 'aportado' : 'pendiente';
         case 'DOC_FACTURAS': return (doc.facturas || []).length || (uploads.DOC_FACTURAS || []).length ? 'aportado' : 'pendiente';
@@ -136,9 +145,17 @@ function respuestaViaFm({ exp, op }) {
         letrasInicial: [exp.li_e, exp.li_c],
     });
     // Para enseñar lo que pediría ANTES de pasar a la vía, se calcula como si lo fuera.
+    // Una RES093 entra como RES060FM con la caldera de reserva (`pasarRes093AFm`): la
+    // vista previa es ESA, no la de una hibridación RES09x_FM.
+    const deRes093 = !ctx.activa && ficha === 'RES093';
+    const datosVista = deRes093 && typeof exp.via_fm?.caldera_retirada !== 'boolean'
+        ? { ...(exp.via_fm || {}), caldera_retirada: false } : (exp.via_fm || {});
     const ctxVista = ctx.activa ? ctx : viaFm.contextoFm({
-        numero: String(exp.numero_expediente || '').replace(/^(\d{2})(RES060|RES080|RES093)_/, '$1$2FM_'),
-        datos: exp.via_fm || {}, inputs, zona: op.zona || inputs.zona || exp.li_zona || null,
+        numero: String(exp.numero_expediente || '')
+            .replace(/^(\d{2})RES093_/, '$1RES060FM_')
+            .replace(/^(\d{2})(RES060|RES080)_/, '$1$2FM_'),
+        datos: datosVista, inputs,
+        zona: op.zona || inputs.zona || exp.li_zona || null,
         letrasFinal: [exp.lf_e, exp.lf_c], letrasInicial: [exp.li_e, exp.li_c],
     });
     // Los que GENERA la app: firmado = ya está en su apartado del gestor; borrador =
@@ -291,7 +308,7 @@ async function pasarAFmPorFormulario(id) {
 
 /** Apunta en el historial lo que contestó el cliente (sí o no). */
 async function historialRespuestaFormularioFm(id, respuesta) {
-    const FACT = { si: 'tiene las facturas de la luz', buscar: 'va a buscar las facturas de la luz', no: 'NO tiene las facturas de la luz' };
+    const FACT = { si: 'tiene las facturas de la luz o del gas', buscar: 'va a buscar las facturas de la luz o del gas', no: 'NO tiene las facturas de la luz ni del gas' };
     const MANT = { no: 'no contrata el mantenimiento', si: 'quiere las condiciones del mantenimiento' };
     const partes = respuesta.interesa
         ? [FACT[respuesta.facturas], MANT[respuesta.mantenimiento], respuesta.comentario ? `comenta: «${respuesta.comentario}»` : null].filter(Boolean)
@@ -310,13 +327,13 @@ async function historialRespuestaFormularioFm(id, respuesta) {
  * `paso`: lo que devolvió `pasarAFmPorFormulario` (null si no se intentó).
  */
 function textoAvisoRespuestaFm({ numero, cliente, respuesta, paso, hastaEur, anexos }) {
-    const FACT = { si: 'tiene las facturas de la luz', buscar: 'va a buscar las facturas de la luz', no: 'NO tiene las facturas de la luz: hay que ayudarle a pedirlas' };
+    const FACT = { si: 'tiene las facturas de la luz o del gas', buscar: 'va a buscar las facturas de la luz o del gas', no: 'NO tiene las facturas de la luz ni del gas: hay que ayudarle a pedirlas' };
     const MANT = { no: 'no contrata el mantenimiento', si: 'quiere las CONDICIONES del mantenimiento: pasárselas' };
     const eur = Number(hastaEur) > 0 ? `${String(Math.round(Number(hastaEur))).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} €` : null;
     const lineas = [`Formulario FM · ${numero}${cliente ? ` · ${cliente}` : ''}`];
     if (respuesta.interesa) {
         lineas.push(`Le INTERESA la vía del factor multiplicador${eur ? ` (hasta ${eur})` : ''}.`);
-        lineas.push(`- ${FACT[respuesta.facturas] || 'no dice nada de las facturas de la luz'}`);
+        lineas.push(`- ${FACT[respuesta.facturas] || 'no dice nada de las facturas de la luz o del gas'}`);
         if (respuesta.mantenimiento) lineas.push(`- ${MANT[respuesta.mantenimiento]}`);
     } else {
         lineas.push('NO le interesa: sigue por la vía de ahora.');
@@ -340,7 +357,7 @@ function lineasAnexosAuto(a) {
     else if (a.bloqueos?.anexo_i) out.push(`- El Anexo A NO ha salido: ${a.bloqueos.anexo_i}. Mandarlo desde Documentación cuando estén.`);
     for (const e of a.errores || []) out.push(`- OJO: ${e}`);
     const env = a.enviado;
-    if (env?.ok) out.push('- WhatsApp al cliente ENVIADO: el texto, los PDF y los enlaces de firma y de las facturas de la luz.');
+    if (env?.ok) out.push('- WhatsApp al cliente ENVIADO: el texto, los PDF y los enlaces de firma y de las facturas de la luz o del gas.');
     else if (env?.programado) out.push(`- El WhatsApp al cliente sale el ${hora(env.programado)} (fuera de 7 a 21 h o WhatsApp sin conectar).`);
     else if (env) out.push(`- OJO: el WhatsApp al cliente NO ha salido (${env.motivo || 'error'}). Mandárselo a mano.`);
     return out;

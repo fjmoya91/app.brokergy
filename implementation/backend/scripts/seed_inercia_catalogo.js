@@ -71,7 +71,7 @@ const THERMOR_EXCELLIA_14 = {
 // generaciones K, L, M y N no es condición necesaria ningún depósito de inercia. No
 // vale para las Big Aquarea de la serie M (20-30 kW) ni para generaciones anteriores
 // (F, H, J). La nota se guarda en la carpeta del catálogo y va ANEXA al CIFO FM de
-// cada obra sin depósito (`inercia_carta`); el mínimo queda en 0 = «no lo fija».
+// cada obra, con o sin depósito (`inercia_carta`); el mínimo queda en 0 = «no lo fija».
 const CARTA_PANASONIC = 'PANASONIC AQUAREA K-L-M-N - NOTA SIN DEPOSITO DE INERCIA (01-12-2026).pdf';
 const PANASONIC_KLMN = {
     inercia_min_litros: 0, inercia_min_cascada_litros: null, inercia_exige_deposito: false,

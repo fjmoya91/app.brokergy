@@ -101,7 +101,8 @@ const FECHA = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v || '')) ? String(v) : 
  *   tipologia            'unifamiliar' | 'piso' | 'bloque' | null (= la de la simulación)
  *   vulnerable           consumidor vulnerable → ficha _FM-S (×1,5)
  *   caldera_retirada     RES060_FM: la caldera se desmonta (false = queda en preinstalación)
- *   bt_aplica            hay aumento de potencia → certificado de baja tensión (RES060_FM)
+ *   bt_aplica            true = la obra SÍ modifica la instalación eléctrica → boletín de BT (RES060_FM);
+ *                        si no (false o null), el instalador declara en el CIFO que no hace falta (05/12/2026)
  *   caldera_nueva        hibridación: la caldera TAMBIÉN se cambia por otra (punto 13)
  *   vivienda_habitual    'facturas' | 'curva' | null
  *   inquilino            vulnerable que vive de alquiler o cedido (compromiso del arrendatario)
@@ -259,7 +260,20 @@ function inviernoPrevio(inicioIso, hoyIso = new Date().toISOString().slice(0, 10
 }
 
 /**
- * Comprueba las facturas de luz contra el punto 4: continuas del 1/11 al 31/3, un
+ * Punto 4 (3 en la RES080_FM): la resolución dice «facturas de luz (o de
+ * combustible)». Valen las de la LUZ o las de OTRO SUMINISTRO TÉRMICO —en la
+ * práctica el gas natural, que también trae CUPS y kWh por periodo— (Fran,
+ * 05/12/2026: «Facturas de luz u otros suministros térmicos»), pero TODAS de UN
+ * mismo suministro: la continuidad, el CUPS y la media se miden sobre él. El
+ * gasóleo o el propano a granel son ENTREGAS (litros, sin periodo ni CUPS): no
+ * demuestran el invierno seguido, así que con ellos se piden las de la luz.
+ */
+const LABEL_FACTURAS_VH = 'Vivienda habitual: facturas de la luz o de otro suministro térmico (gas) del 1/11 al 31/3 del invierno anterior';
+const HELP_FACTURAS_VH = 'Las facturas de UN suministro —la luz, o el gas natural u otro suministro térmico con CUPS y consumo por periodo— que cubran SIN huecos del 1 de noviembre al 31 de marzo del invierno anterior a la obra, con el CUPS, la dirección igual que la del Catastro y más de 75 kWh al mes de media. Las de la luz son las más seguras; las del gas, si la luz no llega a 75 kWh/mes o el cliente las tiene más a mano. El gasóleo o el propano a granel (entregas) no valen: con ellos, las de la luz.';
+const TEXTO_CLIENTE_FACTURAS_VH = 'Se demuestra con las facturas de la luz del invierno anterior a la obra (o las del gas, si te calientas con gas): todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna y todas del mismo suministro, con el CUPS (el código que empieza por ES) y la dirección de la casa.';
+
+/**
+ * Comprueba las facturas de luz (o de gas) contra el punto 4: continuas del 1/11 al 31/3, un
  * solo CUPS, dirección idéntica a la catastral y > 75 kWh/mes de media.
  * Devuelve { periodo, cubierto, huecos[], mediaMensual, cups, ok, avisos[] }.
  * Lo que no se puede saber (sin fechas, sin kWh) se DICE, no se da por bueno.
@@ -304,8 +318,8 @@ function validarViviendaHabitual(facturas = [], inicioIso = null, hoyIso) {
     if (sinKwh) avisos.push('Falta el consumo (kWh) de alguna factura del periodo: no se puede calcular la media.');
 
     const cupsSet = new Set(validas.map((f) => f.cups).filter(Boolean));
-    if (cupsSet.size > 1) avisos.push(`Las facturas traen ${cupsSet.size} CUPS distintos: tienen que ser del mismo suministro.`);
-    if (validas.length && !cupsSet.size) avisos.push('No consta el CUPS de las facturas: la ficha exige que se vea.');
+    if (cupsSet.size > 1) avisos.push(`Las facturas traen ${cupsSet.size} CUPS distintos: tienen que ser del mismo suministro (todas de la luz o todas del gas).`);
+    if (validas.length && !cupsSet.size) avisos.push('No consta el CUPS de las facturas: la ficha exige que se vea (la luz y el gas natural lo traen; el gasóleo a granel no vale).');
     if (validas.some((f) => f.misma_direccion === false)) avisos.push('Alguna factura NO trae la dirección catastral: la ficha la exige idéntica.');
     if (validas.some((f) => f.misma_direccion == null)) avisos.push('Falta confirmar en alguna factura que la dirección de suministro es la catastral.');
     if (!tramos.length) avisos.push(`Aún no hay facturas apuntadas que caigan en el periodo ${fechaEs(periodo.desde)}–${fechaEs(periodo.hasta)}.`);
@@ -404,9 +418,14 @@ function documentosFm(ctx) {
     add({ punto: '3', key: 'FM_CERT_INSTALACION', cubre: 'cifo', quien: 'instalador', aportaInstalador: true,
         label: 'Certificado de la instalación con las variables de la fórmula', help: 'El CIFO, firmado por el representante de la empresa habilitada.' });
     if (!hib && d.caldera_retirada === false) {
-        add({ punto: '3.b', key: 'FM_JUSTIF_PREINSTALACION', slot: 'FM_JUSTIF_PREINSTALACION', quien: 'instalador', aportaInstalador: true,
+        // Fran, 05/12/2026: «CIFO FM. Aquí es donde se debe justificar todo». La
+        // declaración de la caldera en preinstalación va DENTRO del CIFO (hoja
+        // «Declaraciones de la empresa instaladora»), y la desconexión se VE en el
+        // Anexo Fotográfico (FOTO_CALDERA_DESCONEXION). Ya no se pide aparte; una
+        // justificación suelta ya subida sigue valiendo.
+        add({ punto: '3.b', key: 'FM_JUSTIF_PREINSTALACION', cubre: 'cifo_preinstalacion', quien: 'instalador', aportaInstalador: true,
             label: 'Justificación: la bomba cubre toda la demanda y la caldera queda en preinstalación',
-            help: 'Del instalador: Ax/Wy de la bomba, temperatura exterior de proyecto e impulsión, y que la caldera queda en PREINSTALACIÓN (no hibridada) con accionamiento manual de emergencia.' });
+            help: 'Lo cubre el CIFO: el instalador declara en él que la bomba cubre sola la calefacción y el ACS, y que la caldera queda en PREINSTALACIÓN (no hibridada), desconectada (desconexión total, hidráulica o con las llaves de corte cerradas) y solo con accionamiento manual de emergencia. La desconexión se ve en el Anexo Fotográfico. Si la inercia o el ACS ocupan el sitio donde estaba la caldera, cuenta como RETIRADA (no hace falta este punto).' });
     }
     if (!hib) {
         // Fran, 07/11/2026: «así usamos un único documento que es el CIFO». La
@@ -414,15 +433,15 @@ function documentosFm(ctx) {
         // (logic/inerciaFm.js); no se pide como papel aparte.
         add({ punto: '3.c', key: 'FM_CERT_INERCIA', cubre: 'cifo', quien: 'instalador', aportaInstalador: true,
             label: 'Certificado de inercia (volumen total y específico)',
-            help: 'Lo cubre el CIFO: hoja propia «Certificado de inercia hidráulica de la instalación». Los litros se teclean en Instalación; el volumen específico (l/kW) se calcula.' });
+            help: 'Lo cubre el CIFO: hoja propia «Certificado de inercia hidráulica de la instalación», que firma el instalador. Basta el caso (con o sin depósito) y el mínimo del fabricante del catálogo; los litros y su desglose son OPCIONALES (si se teclean en Instalación, el CIFO los imprime y calcula el volumen específico).' });
     }
     if (ctx.tipologia.clase !== 'bloque') {
         const curva = d.vivienda_habitual === 'curva';
         add({ punto: '4', key: 'FM_VIVIENDA_HABITUAL', slot: 'FM_VIVIENDA_HABITUAL', quien: 'cliente', fase: 'ANTES',
-            label: curva ? 'Vivienda habitual: curva de consumo horario de la distribuidora' : 'Vivienda habitual: facturas de luz del 1/11 al 31/3 del invierno anterior',
+            label: curva ? 'Vivienda habitual: curva de consumo horario de la distribuidora' : LABEL_FACTURAS_VH,
             help: curva
                 ? 'El archivo de la curva de consumo horario, firmado digitalmente por la distribuidora eléctrica.'
-                : 'Las facturas de la luz (o del combustible) que cubran SIN huecos del 1 de noviembre al 31 de marzo del invierno anterior a la obra, con el CUPS, la dirección igual que la del Catastro y más de 75 kWh al mes de media.' });
+                : HELP_FACTURAS_VH });
     }
     add({ punto: '6', key: 'FM_FACTURAS', cubre: 'DOC_FACTURAS', quien: 'instalador',
         label: 'Facturas con el número de serie, posteriores al 22/03/2026 y anteriores al 01/12/2027', help: 'Las facturas de la obra, con la descripción y el nº de serie de los equipos principales.' });
@@ -435,11 +454,16 @@ function documentosFm(ctx) {
         add({ punto: '9', key: 'FM_BOLETIN_BT', slot: 'FM_BOLETIN_BT', quien: 'instalador', aportaInstalador: true,
             label: 'Certificado de baja tensión con el aumento de potencia',
             help: 'El boletín eléctrico de la empresa habilitada, registrado en la comunidad autónoma, que incluya el aumento de potencia.' });
-    } else if (d.bt_aplica == null) {
-        add({ punto: '9', key: 'FM_BOLETIN_BT', slot: 'FM_BOLETIN_BT', quien: 'instalador', aportaInstalador: true, required: false,
-            condicion: 'Solo si la obra aumenta la potencia eléctrica: márcalo en la vía FM del expediente.',
-            label: 'Certificado de baja tensión (si aumenta la potencia)',
-            help: 'Solo cuando la obra aumenta la potencia eléctrica: el boletín registrado con ese aumento.' });
+    } else {
+        // Fran, 05/12/2026: «se justificará que la vivienda no requiere modificación
+        // de la instalación eléctrica para el aumento de potencia por lo que no es
+        // necesario realizar boletín de BT. Esto puede aparecer en el CIFO también
+        // firmado por el instalador». En la mayoría de viviendas unifamiliares las
+        // secciones lo permiten. Solo se pide el boletín si se marca que la obra
+        // SÍ modifica la instalación eléctrica (`bt_aplica = true`).
+        add({ punto: '9', key: 'FM_DECL_BT', cubre: 'cifo_bt', quien: 'instalador', aportaInstalador: true,
+            label: 'Declaración del instalador: la vivienda no requiere modificar la instalación eléctrica (sin boletín de BT)',
+            help: 'Lo cubre el CIFO: el instalador declara en él que el aumento de potencia de la bomba no requiere modificar la instalación eléctrica (las secciones existentes lo permiten), por lo que no es necesario el boletín de baja tensión. Si la obra SÍ la modifica, márcalo en la vía FM y se pedirá el boletín registrado.' });
     }
     add({ punto: '10', key: 'FM_PUESTA_SERVICIO', cubre: 'DOC_RITE', quien: 'instalador', aportaInstalador: true,
         label: 'Comunicación de puesta en servicio (o el acta, hasta 70 kW)', help: 'El certificado RITE registrado; si la instalación ya está inscrita y no pasa de 70 kW, el acta.' });
@@ -498,10 +522,10 @@ function documentosFm080(ctx) {
     if (ctx.tipologia.clase !== 'bloque') {
         const curva = d.vivienda_habitual === 'curva';
         add({ punto: '3', key: 'FM_VIVIENDA_HABITUAL', slot: 'FM_VIVIENDA_HABITUAL', quien: 'cliente', fase: 'ANTES',
-            label: curva ? 'Vivienda habitual: curva de consumo horario de la distribuidora' : 'Vivienda habitual: facturas de luz del 1/11 al 31/3 del invierno anterior',
+            label: curva ? 'Vivienda habitual: curva de consumo horario de la distribuidora' : LABEL_FACTURAS_VH,
             help: curva
                 ? 'El archivo de la curva de consumo horario, firmado digitalmente por la distribuidora eléctrica.'
-                : 'Las facturas de la luz (o del combustible) que cubran SIN huecos del 1 de noviembre al 31 de marzo del invierno anterior a la obra, con el CUPS, la dirección igual que la del Catastro y más de 75 kWh al mes de media.' });
+                : HELP_FACTURAS_VH });
     }
     add({ punto: '4', key: 'FM_FACTURAS', cubre: 'DOC_FACTURAS', quien: 'instalador',
         label: 'Facturas de la obra (envolvente y bomba), posteriores al 22/03/2026 y anteriores al 01/12/2027', help: 'Las facturas de la rehabilitación, con la descripción de cada actuación y el nº de serie de los equipos principales.' });
@@ -573,8 +597,8 @@ function slotFacturasLuzPrevioFm() {
         optionalAlways: true,
         multiple: true,
         accept: ACCEPT_DOC,
-        label: 'FM · Vivienda habitual: facturas de luz del 1/11 al 31/3 del invierno anterior',
-        help: 'Para la vía del factor multiplicador (el cliente dijo que le interesa): las facturas de la luz que cubran SIN huecos del 1 de noviembre al 31 de marzo del invierno anterior a la obra, con el CUPS y la dirección de la casa.',
+        label: `FM · ${LABEL_FACTURAS_VH}`,
+        help: 'Para la vía del factor multiplicador (el cliente dijo que le interesa): las facturas de la luz o del gas, todas del mismo suministro, que cubran SIN huecos del 1 de noviembre al 31 de marzo del invierno anterior a la obra, con el CUPS y la dirección de la casa.',
         viaFm: true,
         puntoFm: '4',
         generaFm: null,
@@ -590,7 +614,7 @@ const SLOTS_FM = ['FM_DECL_INSTALADOR', 'FM_JUSTIF_PREINSTALACION', 'FM_CERT_INE
 
 // Cómo se le llama al CLIENTE (enlace público). Lo del instalador no se le pide.
 const LABEL_CLIENTE_FM = {
-    FM_VIVIENDA_HABITUAL: { label: 'Las facturas de la luz del invierno pasado', help: 'Todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna. Que se vea el CUPS (un código que empieza por ES) y la dirección de la casa.' },
+    FM_VIVIENDA_HABITUAL: { label: 'Las facturas de la luz (o del gas) del invierno pasado', help: 'Todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna y todas del mismo suministro: las de la luz, o las del gas si te calientas con gas. Que se vea el CUPS (un código que empieza por ES) y la dirección de la casa.' },
     FM_OFERTA_MANTENIMIENTO: { label: 'La oferta de mantenimiento, firmada', help: 'El papel del instalador con el mantenimiento de 2 años: fírmalo tanto si lo contratas como si no (hay una casilla para cada cosa).' },
     FM_INFORMADO_FG: { label: 'El documento de que te hemos informado, firmado', help: 'Un papel que dice que te hemos explicado que, por el aislamiento de tu casa, la máquina podría rendir algo menos. Te lo mandamos para firmar.' },
     FM_VULN_BONO_SOCIAL: { label: 'Una factura de la luz con el bono social', help: 'Una factura donde salga que tienes el bono social a tu nombre. Si lo has pedido y aún no lo tienes, la solicitud.' },
@@ -616,7 +640,7 @@ function requisitosClienteFm(ctx) {
     const nuestros = [];
     if (keys.has('FM_VIVIENDA_HABITUAL')) {
         tuyos.push({ key: 'FM_VIVIENDA_HABITUAL', titulo: 'Que sea tu vivienda habitual',
-            texto: 'Se demuestra con las facturas de la luz del invierno anterior a la obra: todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna, con el CUPS (el código que empieza por ES) y la dirección de la casa.' });
+            texto: TEXTO_CLIENTE_FACTURAS_VH });
     }
     tuyos.push({ key: 'FM_CONVENIO', titulo: 'Firmar el convenio nuevo y el Anexo A',
         texto: 'Te lo preparamos nosotros y se firma desde el móvil. Recoge que la ayuda tributa en el IRPF como la de ahora y que, si por lo que sea no se pudiera pedir por esta vía, se pide por la de siempre sin firmar nada más.' });

@@ -21,7 +21,7 @@ import EprelAcsModal from './EprelAcsModal';
 import { SeriesRepetidasProvider, AvisoSerieRepetida, ResumenSeriesRepetidas } from './AvisoSerieRepetida';
 import { computeExpedienteFinancials } from '../logic/expedienteFinancials';
 import { acsExistenteDelCee, proponerTermoAcs, ACS_TERMO_ELECTRICO } from '../logic/acsExistenteCee';
-import { aplicaInerciaFm, inerciaFm } from '../logic/inerciaFm';
+import { aplicaInerciaFm, inerciaFm, DESGLOSE_INERCIA } from '../logic/inerciaFm';
 import { useInerciaCatalogo } from '../utils/useInerciaCatalogo';
 
 // Lista de emisores: fuente única en logic/cifoDoc.js (la misma que imprimen el
@@ -2654,17 +2654,27 @@ export function InstalacionModule({ expediente, onSave, onLiveUpdate, saving, re
                     el CIFO la imprime en hoja propia (logic/inerciaFm.js). El mínimo del
                     fabricante NO se teclea: sale del catálogo, con su fuente (Fran,
                     30/11/2026). Aquí se elige el caso y se ponen los litros de la obra.
-                    El volumen específico no se teclea: sale de la potencia de la bomba. */}
+                    El volumen específico no se teclea: sale de la potencia de la bomba.
+                    El DESGLOSE (radiadores, suelo radiante, tuberías, unidad interior) es
+                    lo que hace creíble el total (Fran, 05/12/2026): si se rellena, el total
+                    se recalcula solo como su suma (+ el depósito, si lo hay). */}
                 {aplicaInerciaFm(expediente?.numero_expediente) && (() => {
                     const fi = inerciaFm(local, inerciaCatalogo);
                     const aNum = (v) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
                     const modo = String(local.inercia_modo || '').toLowerCase();
+                    // Con desglose, el total es su suma (más el depósito con depósito).
+                    const conTotal = (p) => {
+                        const suma = DESGLOSE_INERCIA.reduce((s, d) => s + (Number(p[d.key]) > 0 ? Number(p[d.key]) : 0), 0);
+                        if (!(suma > 0)) return p;
+                        const dep = String(p.inercia_modo || '').toLowerCase() === 'deposito' && Number(p.inercia_deposito_litros) > 0 ? Number(p.inercia_deposito_litros) : 0;
+                        return { ...p, inercia_litros: Math.round((suma + dep) * 10) / 10 };
+                    };
                     const btn = (v, t) => (
                         <button
                             key={v}
                             type="button"
                             disabled={readOnly}
-                            onClick={() => setLocal(p => ({ ...p, inercia_modo: v, ...(v === 'sin_deposito' ? { inercia_deposito_litros: null } : {}) }))}
+                            onClick={() => setLocal(p => conTotal({ ...p, inercia_modo: v, ...(v === 'sin_deposito' ? { inercia_deposito_litros: null } : {}) }))}
                             className={`flex-1 rounded-xl border px-3 py-2 text-[12px] font-bold text-left transition ${modo === v ? 'border-violet-300 bg-violet-500/20 text-white' : 'border-white/10 bg-white/[0.03] text-white/60 hover:border-white/25'}`}
                         >{t}</button>
                     );
@@ -2673,7 +2683,7 @@ export function InstalacionModule({ expediente, onSave, onLiveUpdate, saving, re
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-widest text-violet-300">Inercia hidráulica · vía FM</p>
                                 <p className="text-[11px] text-white/45 mt-1 leading-snug">
-                                    RES060_FM, documento 3.c: va dentro del CIFO. El instalador certifica que la instalación tiene el agua que pide el fabricante del equipo, con la cita de su manual.
+                                    RES060_FM, documento 3.c: va dentro del CIFO. El instalador certifica que la instalación tiene el agua que pide el fabricante del equipo, con la cita de su manual. Los litros y el desglose son opcionales: sin ellos, el CIFO certifica que cumple el mínimo del fabricante y lo firma el instalador.
                                 </p>
                             </div>
                             <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-2 text-[11px] leading-snug">
@@ -2688,7 +2698,7 @@ export function InstalacionModule({ expediente, onSave, onLiveUpdate, saving, re
                                         {fi.fuentes.map(f => (
                                             <span key={f.id} className="block text-white/40 mt-1">
                                                 {f.documento}{f.pagina ? `, ${f.pagina}` : ''}: «{f.cita}»
-                                                {f.carta && <span className="text-emerald-300/80"> · Su carta va anexa al CIFO cuando la obra va sin depósito.</span>}
+                                                {f.carta && <span className="text-emerald-300/80"> · Su carta va anexa al CIFO siempre (con o sin depósito).</span>}
                                             </span>
                                         ))}
                                     </>
@@ -2702,7 +2712,7 @@ export function InstalacionModule({ expediente, onSave, onLiveUpdate, saving, re
                             </div>
                             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                                 <Field
-                                    label={modo === 'sin_deposito' ? 'Agua siempre en circulación (L)' : 'Volumen de agua total (L)'}
+                                    label={modo === 'sin_deposito' ? 'Agua siempre en circulación (L, opcional)' : 'Volumen de agua total (L, opcional)'}
                                     type="number"
                                     value={local.inercia_litros ?? ''}
                                     onChange={v => setLocal(p => ({ ...p, inercia_litros: aNum(v) }))}
@@ -2714,15 +2724,48 @@ export function InstalacionModule({ expediente, onSave, onLiveUpdate, saving, re
                                         label="Depósito de inercia (L)"
                                         type="number"
                                         value={local.inercia_deposito_litros ?? ''}
-                                        onChange={v => setLocal(p => ({ ...p, inercia_deposito_litros: aNum(v) }))}
+                                        onChange={v => setLocal(p => conTotal({ ...p, inercia_deposito_litros: aNum(v) }))}
                                         placeholder="Capacidad del depósito"
                                         readOnly={readOnly}
                                     />
                                 )}
-                                <Field label="Volumen específico (l/kW)" value={fi.especifico ? fi.especificoStr : ''} readOnly placeholder={fi.potenciaKw ? 'Pon los litros' : 'Falta la potencia de la bomba'} />
+                                <Field label="Volumen específico (l/kW)" value={fi.especifico ? fi.especificoStr : ''} readOnly placeholder={fi.potenciaKw ? 'Con los litros (opcional)' : 'Falta la potencia de la bomba'} />
                             </div>
-                            {inerciaCatalogo != null && fi.falta.filter(t => !/^Volumen de agua total|^Inercia \(vía FM\): si|^Capacidad del depósito/.test(t)).map(a => (
+                            <div className="rounded-xl border border-white/10 bg-black/10 p-3 space-y-2">
+                                <p className="text-[11px] font-bold text-white/70">
+                                    Desglose del volumen de agua <span className="font-normal text-white/40">(opcional: si se rellena, el CIFO lo imprime y refuerza la justificación)</span>
+                                </p>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                    {DESGLOSE_INERCIA.map(d => (
+                                        <div key={d.key} className={d.cantidadKey ? 'grid grid-cols-2 gap-2' : ''}>
+                                            <Field
+                                                label={`${d.label} (L)`}
+                                                type="number"
+                                                value={local[d.key] ?? ''}
+                                                onChange={v => setLocal(p => conTotal({ ...p, [d.key]: aNum(v) }))}
+                                                readOnly={readOnly}
+                                            />
+                                            {d.cantidadKey && (
+                                                <Field
+                                                    label={`Cantidad (${d.unidad})`}
+                                                    type="number"
+                                                    value={local[d.cantidadKey] ?? ''}
+                                                    onChange={v => setLocal(p => ({ ...p, [d.cantidadKey]: aNum(v) }))}
+                                                    readOnly={readOnly}
+                                                />
+                                            )}
+                                        </div>
+                                    ))}
+                                </div>
+                                <p className="text-[10px] text-white/35 leading-snug">
+                                    Orientativo: radiador de aluminio ≈ 0,3–0,45 L por elemento · suelo radiante ≈ 0,8–1,2 L/m² · tubería de 20 mm ≈ 0,2 L/m. Con desglose, el total se calcula solo (más el depósito, si lo hay).
+                                </p>
+                            </div>
+                            {inerciaCatalogo != null && fi.falta.map(a => (
                                 <p key={a} className="text-[11px] text-amber-300/90 leading-snug">{a}</p>
+                            ))}
+                            {inerciaCatalogo != null && (fi.avisos || []).map(a => (
+                                <p key={a} className="text-[11px] text-amber-200/60 leading-snug">{a}</p>
                             ))}
                         </div>
                     );

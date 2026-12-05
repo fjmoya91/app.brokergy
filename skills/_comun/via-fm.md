@@ -34,9 +34,7 @@ termine el expediente, debe verificar todo este tipo de cosas». Detalle, porqu�
 - **El depósito de inercia NO es equipo principal de la factura** (Fran, 04/12/2026: «Si en las facturas
   no aparece la marca y el modelo, no volverse locos. Me parece depósito de inercia suficiente»). Basta el
   concepto «depósito de inercia», sin marca, modelo ni serie, y **nunca se pide una factura nueva por la
-  inercia**. El punto 3.c va en el CIFO FM: con carta del fabricante (Panasonic AQUAREA K-L-M-N), la carta
-  anexa al CIFO y nada más; sin depósito, los litros del fabricante que el instalador firma en el CIFO
-  (`inercia_modo = 'sin_deposito'`); con depósito, sus litros y su foto.
+  inercia**. El punto 3.c va en el CIFO FM (ver «La inercia en el CIFO FM», abajo).
 - Cuidado al leer: el OCR a veces etiqueta la línea de la inercia como ACS («INCREMENTO DEPÓSITO DE
   INERCIA 150 L»). Esa línea no es el equipo de ACS: no cuenta ni a favor ni en contra.
 - Fechas: factura **posterior al 22/03/2026** y **anterior al 01/12/2027** (CC. PP.: 01/01/2028).
@@ -69,9 +67,15 @@ termine el expediente, debe verificar todo este tipo de cosas». Detalle, porqu�
 
 - Si `documentacion.via_fm.caldera_retirada === false` (preinstalación), punto 3.b: la caldera no puede
   estar hibridada y solo entra a mano, en emergencia. Hacen falta las DOS cosas:
-  - foto **`FOTO_CALDERA_DESCONEXION`**: la desconexión manual (llave, interruptor o válvula que la deja
-    fuera), en lugar de la de la caldera desmontada;
-  - documento **`FM_JUSTIF_PREINSTALACION`**, firmado por el instalador.
+  - foto **`FOTO_CALDERA_DESCONEXION`**: la desconexión TOTAL (desenchufada, sin alimentación) o el CORTE
+    MANUAL que la deja fuera (p. ej. la llave de corte cerrada, un interruptor o una válvula), en lugar de
+    la de la caldera desmontada. Va al Anexo Fotográfico con su comentario;
+  - la **declaración del instalador**, que desde el 05/12/2026 va DENTRO del **CIFO FM** (hoja
+    «Declaraciones», bloque «Caldera existente en preinstalación · documento 3.b»: la bomba cubre sola la
+    calefacción y el ACS y la caldera queda en preinstalación, no hibridada, desconectada y solo con
+    accionamiento manual de emergencia). No hay que pedir un papel aparte; si ya se subió una
+    `FM_JUSTIF_PREINSTALACION` suelta, también vale. Un CIFO firmado antes de pasar a la vía no la lleva
+    (`sin_ficha_fm`): se regenera y se re-firma.
 - Si se retira: `FOTO_CALDERA_DESMONTADA` como siempre
   ([comun/fotos-unidad-exterior-y-caldera-desmontada.md](comun/fotos-unidad-exterior-y-caldera-desmontada.md)).
 
@@ -83,9 +87,15 @@ termine el expediente, debe verificar todo este tipo de cosas». Detalle, porqu�
 | Bibloc | `FOTO_UNIDAD_INTERIOR` / `_PLACA` | el módulo hidráulico y su placa | obligatoria |
 | Con depósito de inercia | **`FOTO_INERCIA_DEPOSITO`** | el depósito de inercia instalado | obligatoria en RES060_FM |
 | | **`FOTO_INERCIA_PLACA`** | su placa (litros, modelo, serie) | opcional |
-| ACS con interacumulador | `FOTO_ACS_DEPOSITO` | el interacumulador **con sus tuberías**: que se vea que está conectado a la bomba | obligatoria en RES060_FM |
+| ACS con interacumulador o acumulador | `FOTO_ACS_DEPOSITO` | el depósito **con sus tuberías**: que se vea que está conectado a la bomba | obligatoria en RES060_FM |
 | ACS con aerotermo aparte | `FOTO_ACS_DEPOSITO` | el aerotermo y su placa | obligatoria en RES060_FM |
-| Caldera que se queda | **`FOTO_CALDERA_DESCONEXION`** | la desconexión manual de emergencia | obligatoria, en lugar de la desmontada |
+| Caldera retirada | `FOTO_CALDERA_DESMONTADA` | el hueco, o la inercia / el depósito de ACS / la unidad interior puestos en su mismo sitio (eso ES caldera retirada) | obligatoria |
+| Caldera que se queda | **`FOTO_CALDERA_DESCONEXION`** | desconectada del todo, hidráulicamente o con las llaves de corte de su circuito cerradas | obligatoria, en lugar de la desmontada |
+
+- **El ACS vale con interacumulador, acumulador o aerotermo independiente.** Un termo eléctrico al que no
+  llega el agua de la bomba NO vale (Fran, 05/12/2026).
+- **Si la inercia o el ACS están ahora donde estaba la caldera, cuenta como RETIRADA** (Fran, 05/12/2026):
+  no se pide la desconexión. Si están en otro sitio, se pide la caldera retirada o desconectada.
 
 - **La inercia ya NO va en `FOTO_ACS_DEPOSITO`**: son dos cosas distintas para el verificador (la inercia
   es el punto 3.c, con su hoja del CIFO; el ACS es la condición del ap. 1). Una foto de un depósito se
@@ -98,8 +108,15 @@ termine el expediente, debe verificar todo este tipo de cosas». Detalle, porqu�
 
 ## 5. Lo que aporta el CLIENTE
 
-- **Facturas de la luz** del invierno anterior (1/11 a 31/3), con el CUPS y la dirección catastral, y más
-  de 75 kWh/mes; o la curva horaria (`FM_VIVIENDA_HABITUAL`, punto 4). No en un edificio centralizado.
+- **Facturas de la luz o de otro suministro térmico** del invierno anterior (1/11 a 31/3), con el CUPS y
+  la dirección catastral, y más de 75 kWh/mes; o la curva horaria (`FM_VIVIENDA_HABITUAL`, punto 4). No
+  en un edificio centralizado. La resolución dice «facturas de luz (o de combustible)» y Fran, el
+  05/12/2026: «Facturas de luz u otros suministros térmicos». Valen las de la **luz** o las del **gas
+  natural** (también traen CUPS y kWh por periodo), pero **TODAS de UN mismo suministro**: la
+  continuidad, el CUPS y la media se miden sobre él; no se mezclan meses de luz con meses de gas. El
+  **gasóleo o el propano a granel no valen** (son entregas: litros, sin periodo ni CUPS, no demuestran el
+  invierno seguido); con ellos se piden las de la luz. Las de la luz son las más seguras; las del gas, si
+  la luz no llega a 75 kWh/mes o el cliente las tiene más a mano.
 - **Oferta de mantenimiento** de 2 años (`FM_OFERTA_MANTENIMIENTO`, punto 8; 240 €/año IVA incluido por
   defecto): firmada, aceptándola o rehusándola. Se genera en el panel Vía FM.
 - **Anexo A** oficial (puntos 2 y 5, ayudas), nunca un Anexo I, y el **Convenio FM** (cláusula «Cuarto»
@@ -109,23 +126,58 @@ termine el expediente, debe verificar todo este tipo de cosas». Detalle, porqu�
 ## 6. Lo que aporta el INSTALADOR
 
 - La factura del punto 1.
-- **CIFO FM** (puntos 1, 3 y 3.c: tipología, variables y hoja de inercia), firmado después de `activada_at`.
-- Las fotos del punto 4 que falten y, con la caldera que se queda, la justificación de la preinstalación.
-- **Boletín de baja tensión** (`FM_BOLETIN_BT`, punto 9): siempre en hibridación; en RES060_FM si sube la
-  potencia contratada.
+- **CIFO FM** (puntos 1, 3, 3.b, 3.c y 9: tipología, variables, la caldera en preinstalación si se queda,
+  hoja de inercia y la declaración de BT), firmado después de `activada_at`.
+- Las fotos del punto 4 que falten (con la caldera que se queda, la de su desconexión).
+- **Punto 9 (baja tensión)**: en RES060_FM NO se pide boletín. El CIFO FM lleva la declaración del
+  instalador de que no se modifica la instalación eléctrica (`FM_DECL_BT`, `cubre: 'cifo_bt'`). Fran,
+  05/12/2026: «En la mayoría de viviendas unifamiliares, se permite aumentar potencia sin requerir boletín
+  porque las secciones lo permiten». El boletín (`FM_BOLETIN_BT`) solo en hibridación o si se marca
+  `via_fm.bt_aplica` (la obra tocó el cuadro); uno ya subido también vale.
 - El certificado RITE (punto 10) y, después, el CEE final registrado (punto 11), como siempre.
+
+### La inercia en el CIFO FM (punto 3.c)
+
+Fran, 05/12/2026: «CIFO FM. Aquí es donde se debe justificar todo. Inercia, litros, etc.» y «se debe
+armar una justificación lo suficientemente buena para que no la rechacen. Dicho por los instaladores,
+siempre cumple». La hoja de inercia del CIFO la arma la app (`inerciaFm`); lo que tienes que dejar
+puesto para que salga bien:
+
+1. **El dato del fabricante, en el catálogo** (`aerotermia.inercia_*`). Si el CIFO FM no se genera por
+   «sin dato acreditado del fabricante», búscalo en el **manual de instalación** del modelo, copia la
+   frase literal (documento, página, URL) y guárdalo para los siguientes expedientes: skill
+   `alta-aerotermia`, apartado «Inercia» (en seco y después `--escribir`). Nunca un mínimo inventado o
+   «de otro parecido».
+2. **La carta del fabricante, si la hay, va SIEMPRE** (Panasonic AQUAREA K-L-M-N: «se aportará siempre»),
+   con o sin depósito: el modal del CIFO y `generar_cifo` la anexan solos (`ensureCartaInercia`). Comprueba
+   que el CIFO generado la lleva.
+3. **El caso** en Instalación (`inercia_modo`): `deposito` (con `inercia_deposito_litros` y la foto
+   `FOTO_INERCIA_DEPOSITO`) o `sin_deposito` (el agua de la propia instalación basta).
+4. **Los litros de la obra son OPCIONALES** (Fran, 05/12/2026: «Lo del Volumen de la instalación no
+   quiero que sea un lastre ni un impedimento, ni se maree al instalador con eso. Se justifica y punto y
+   lo firma el instalador»). **No se le piden al instalador.** Sin litros, el CIFO declara que el volumen
+   es «igual o superior al mínimo del fabricante» y lo firma el instalador. Si ya constan en Instalación
+   → «Agua de la instalación» (radiadores, suelo radiante, tuberías, unidad), el CIFO los imprime con su
+   desglose; un total tecleado que no es la suma, o unos litros por debajo del mínimo, paran el CIFO
+   (entonces se corrige el dato, no se sube la cifra).
+5. Lo que sí para el CIFO: sin mínimo del fabricante en el catálogo (punto 1), sin modelo o sin potencia,
+   o «sin depósito» con un fabricante que lo exige.
 
 ## 7. Gravedad en la auditoría
 
 **GRAVE** (no va al verificador por la vía FM):
-- RES060_FM sin ACS con depósito;
+- RES060_FM sin ACS con depósito (un termo eléctrico al que no llega el agua de la bomba no cuenta);
 - la factura del equipo sin modelo o sin serie de la bomba (unidad exterior o monobloc; la interior en
   bibloc) o del aerotermo; o una serie de la factura que no es la de la placa;
 - una factura fuera de plazo (antes del 22/03/2026 o desde el 01/12/2027);
-- la caldera que se queda sin `FOTO_CALDERA_DESCONEXION` o sin `FM_JUSTIF_PREINSTALACION`;
+- la caldera que se queda sin `FOTO_CALDERA_DESCONEXION`, o sin su declaración del 3.b (el CIFO FM
+  firmado después de `activada_at`, o una `FM_JUSTIF_PREINSTALACION` suelta). Con la inercia o el ACS en
+  el sitio de la caldera no es una caldera que se queda: es retirada;
 - un depósito de inercia declarado (`inercia_modo` = `deposito`) sin su foto; o el CIFO sin la hoja de
   inercia (o, con carta del fabricante, sin la carta anexa);
-- sin las facturas de la luz del periodo (salvo centralizado), o con menos de 75 kWh/mes sin curva horaria;
+- sin las facturas de la luz (o del gas) del periodo (salvo centralizado), con huecos, mezclando dos
+  suministros, o con menos de 75 kWh/mes sin curva horaria; o con albaranes de gasóleo o propano a granel
+  en su lugar;
 - la oferta de mantenimiento sin firmar;
 - un Anexo I en lugar del Anexo A, un Convenio `sin_clausula` o un CIFO `sin_ficha_fm`;
 - en una monobloc, un Anexo Fotográfico que enseña una «unidad interior» que no existe.
@@ -133,9 +185,10 @@ termine el expediente, debe verificar todo este tipo de cosas». Detalle, porqu�
 **LEVE**:
 - sin la foto de la placa de la inercia;
 - el interacumulador con el modelo en la factura pero sin su serie (se pide en la misma factura nueva);
-- el interacumulador fotografiado sin que se vean las tuberías.
+- el depósito de ACS (interacumulador o acumulador) fotografiado sin que se vean las tuberías.
 
-**Nada** por la inercia en la factura: ni marca, ni modelo, ni serie.
+**Nada** por la inercia en la factura: ni marca, ni modelo, ni serie. **Nada** por los litros de la
+instalación ni su desglose (opcionales). **Nada** por el boletín de BT en una RES060_FM (lo cubre el CIFO).
 
 ## 8. Cómo se pide
 
@@ -152,19 +205,26 @@ ESE envío, y por los popups de la app cuando existen.
   serie de los equipos. Se lo hemos pedido a {instalador}; si se lo pides tú también, mejor: basta una
   factura nueva o rectificativa con esos datos.»
 - **Al instalador, las fotos:** si hay depósito de inercia, «una foto del depósito de inercia instalado
-  y, si se puede, de su placa» (sin depósito o con carta del fabricante, no se pide);
-  «el interacumulador con sus tuberías a la vista, que se vea que está conectado a la bomba» (o «el
-  aerotermo de ACS y su placa»); con la caldera que se queda, «una foto de la desconexión manual que la
-  deja fuera de servicio (la llave, el interruptor o la válvula), y que firmes la justificación de la
-  preinstalación que te mandamos».
-- **Al cliente, las facturas de la luz:** van en su enlace de subida (`FM_VIVIENDA_HABITUAL`), con la
-  primera petición.
+  y, si se puede, de su placa» (sin depósito, no se pide; la carta del fabricante no la sustituye);
+  «el depósito del agua caliente con sus tuberías a la vista, que se vea que está conectado a la bomba»
+  (o «el aerotermo de ACS y su placa»); con la caldera que se queda, «una foto de cómo queda desconectada
+  la caldera: desenchufada, soltada del circuito o con las llaves de corte cerradas» (si la inercia o el
+  depósito están donde estaba la caldera, basta la foto de ese sitio: cuenta como retirada). La
+  declaración va en el CIFO que firma.
+- **Los litros de la instalación no se le piden al instalador** (Fran, 05/12/2026): el CIFO declara que
+  llega al mínimo del fabricante y lo firma él. Tampoco se le pide el boletín de BT en una RES060_FM.
+- **Al cliente, las facturas de la luz (o las del gas):** van en su enlace de subida
+  (`FM_VIVIENDA_HABITUAL`), con la primera petición: «las facturas de la luz del invierno pasado (o las
+  del gas, si te calientas con gas): todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna y
+  todas del mismo suministro, con el CUPS y la dirección de la casa».
 
 ## 9. Operativa
 
 **Obra EN CURSO** (aceptada, sin facturar o sin terminar): antes de facturar se le dice al instalador lo de
 los puntos 1, 2, 3 y 4 (factura con modelo y serie de la bomba y del ACS, la inercia basta con nombrarla;
-depósito de ACS; inercia según el fabricante; la caldera retirada o con desconexión manual). Al cliente, las facturas de la luz con la
+depósito de ACS —interacumulador, acumulador o aerotermo—; inercia según el fabricante; la caldera
+retirada —o la inercia / el ACS en su sitio— o desconectada del todo, hidráulicamente o con las llaves de
+corte cerradas). Al cliente, las facturas de la luz (o las del gas, un solo suministro) con la
 primera petición.
 
 **Obra YA EJECUTADA** (terminada y sin presentar: sin lote enviado, sin verificador, sin MITECO y no
@@ -174,18 +234,20 @@ rechazada):
    + 1000 € para nosotros interesa»): columna «nos(prud.)» del CLI, con la cifra prudente. Es margen:
    solo para Fran, nunca en un mensaje ni a un partner (regla 260). En una obra en curso no hay umbral.
 2. Formulario «¿te interesa?» al cliente (regla 267): con su «sí» el expediente pasa solo a `…FM_`.
-3. Instalador: factura nueva o rectificativa, fotos que falten y, si la caldera se queda, la justificación.
-4. Cliente: facturas de la luz, Anexo A, Convenio FM y oferta de mantenimiento.
+3. Instalador: factura nueva o rectificativa y fotos que falten (si la caldera se queda, la de su
+   desconexión).
+4. Cliente: facturas de la luz (o del gas), Anexo A, Convenio FM y oferta de mantenimiento.
 5. Se regeneran el CIFO FM y el Anexo Fotográfico y se mandan a firmar.
 6. `auditar-expediente` con esta lista.
 
 **Una RES093 (hibridación) no se pide como RES093 FM: se tramita como RES060 FM con la caldera de
 RESERVA** (Fran, 04/12/2026: «en lugar de hibridación lo intentamos tramitar como RES060 FM y se le pide
-llave de corte»). Primero se cambia la ficha a RES060 (cambio de programa del expediente: número NUEVO
-de la serie RES060, la carpeta se renombra y la instalación deja de ser hibridación), luego se pasa a la
-vía FM en su panel y se marca que la caldera **no** se retira: se piden `FOTO_CALDERA_DESCONEXION` y
-`FM_JUSTIF_PREINSTALACION` (punto 3). ⚠️ El Convenio FM de estas obras declara como subsidiaria la RES060:
-hasta que Fran decida, se revisa a mano antes de mandarlo a firmar.
+llave de corte»; 05/12/2026: «debe convertirse a RES060FM»). Desde el 05/12/2026 basta «Pasar a la vía
+FM» en su panel (o el «sí» del cliente en el formulario): la app la deja en `26RES060FM_M` (número NUEVO
+de la RES060, carpeta renombrada, sin hibridación) y marca que la caldera **no** se retira
+(`caldera_retirada = false`): se piden `FOTO_CALDERA_DESCONEXION` (desconexión total o llave de corte
+cerrada), y el CIFO FM lleva la declaración de la preinstalación (punto 3.b). ⚠️ El Convenio FM de estas obras declara
+como subsidiaria la RES060: hasta que Fran decida, se revisa a mano antes de mandarlo a firmar.
 
 ## 10. Cuándo se mira
 

@@ -194,9 +194,9 @@ Corrige de paso la ficha si `direccion` lleva dentro el CP y el municipio (sale 
 | El HUECO vacío tras retirarla, o la caldera ya DESCONECTADA (humos sueltos, separada de la pared) aunque siga en el cuarto, o el EQUIPO NUEVO puesto en el sitio de la caldera (el mismo rincón de la foto del antes, sin la caldera ni su chimenea) | `FOTO_CALDERA_DESMONTADA` (nunca la caldera aún montada y conectada; la desconectada basta, no se pide más — Fran, 26/10/2026. Si en su sitio está ya el equipo nuevo, esa foto vale y se pone también aquí, con un comentario del apartado que lo diga: excepción a «cada imagen, una vez» — Fran, 27/10/2026, 26RES060_221: el aerotermo de ACS donde estaba la caldera) |
 | Unidad exterior terminada, **sola en la foto** (si salen splits al lado, se pide otra encuadrada) | `FOTO_UNIDAD_EXTERIOR` · su placa → `_PLACA` |
 | Módulo hidráulico / unidad interior | `FOTO_UNIDAD_INTERIOR` · su placa → `_PLACA` |
-| El depósito de ACS: el **interacumulador** con sus tuberías a la bomba de calor, o el **aerotermo** de ACS aparte, y su placa. **Solo si el ACS entra en el CAE** (`cambio_acs=true`) **o la obra es FM** | `FOTO_ACS_DEPOSITO`. Con el ACS fuera (`cambio_acs=false`, p. ej. un termo eléctrico) y sin FM solo se justifica la calefacción: ni placa ni datos del termo se piden |
+| El depósito de ACS: el **interacumulador** o el **acumulador** con sus tuberías a la bomba de calor, o el **aerotermo** de ACS aparte, y su placa (en FM, un termo eléctrico al que no llega el agua de la bomba no vale). **Solo si el ACS entra en el CAE** (`cambio_acs=true`) **o la obra es FM** | `FOTO_ACS_DEPOSITO`. Con el ACS fuera (`cambio_acs=false`, p. ej. un termo eléctrico) y sin FM solo se justifica la calefacción: ni placa ni datos del termo se piden |
 | El **depósito de INERCIA** (de calefacción, sin conexión a los grifos) · su placa, si la tiene (opcional) | `FOTO_INERCIA_DEPOSITO` · `FOTO_INERCIA_PLACA`. **Nunca** en `FOTO_ACS_DEPOSITO`: son dos cosas distintas para el verificador (la inercia, punto 3.c; el ACS, la condición del ap. 1) |
-| La caldera que **se queda** (FM o hibridación), con la llave o el interruptor que la desconecta a mano | `FOTO_CALDERA_DESCONEXION` (FM, punto 3.b; va con `FM_JUSTIF_PREINSTALACION`) |
+| La caldera que **se queda** (FM o hibridación): desconectada del todo (desenchufada), hidráulicamente (soltada del circuito) o con las llaves de corte de su circuito cerradas (o el interruptor) | `FOTO_CALDERA_DESCONEXION` (FM, punto 3.b; la declaración va dentro del CIFO FM, no se pide aparte). Si la inercia o el depósito de ACS están ahora donde estaba la caldera, es caldera RETIRADA: esa foto va a `FOTO_CALDERA_DESMONTADA` |
 | Depósito de gasóleo, desconexión, montaje, conexiones, pruebas | `OTROS_ANTES` / `OTROS_DESPUES` con `label` (no van al anexo) |
 
 Cada imagen, UNA vez. Un apartado vacío se deja vacío (no se rellena con otra foto).
@@ -319,14 +319,18 @@ tenga algo, y nada más:
 
 **Si es FM (`…FM_`)**, además, lo de [comun/via-fm.md](comun/via-fm.md) §5 y §6, leído con
 `node implementation/backend/scripts/fm_formularios.mjs documentos <nº>`:
-- **Cliente**: facturas de la luz (vivienda habitual), la oferta de mantenimiento firmada, el
+- **Cliente**: facturas de la luz o del gas, todas de UN suministro (vivienda habitual; gasóleo o
+  propano a granel no valen), la oferta de mantenimiento firmada, el
   **Anexo A** (nunca un Anexo I) y el Convenio con las cláusulas FM, firmado DESPUÉS de activar la vía
   (`sin_clausula` = re-firma).
 - **Instalador**: factura con modelo y nº de serie de la bomba y del ACS (la inercia basta con
   nombrarla: nunca se pide factura nueva por ella), CIFO FM (`sin_ficha_fm` = re-firma; la inercia va
-  ahí: carta del fabricante anexa, o los litros del fabricante que firma el instalador), boletín de
-  BT (siempre en hibridación; en RES060_FM si sube la potencia), la justificación y la foto de la
-  desconexión si la caldera se queda y, si hay depósito de inercia, su foto aparte de la del ACS.
+  ahí, §6 «La inercia en el CIFO FM»: el mínimo del fabricante en el catálogo —si falta, se busca en su
+  manual y se guarda—, la carta del fabricante anexa SIEMPRE que la haya, con o sin depósito, y la
+  declaración del instalador de que el volumen llega al mínimo; los litros de la obra son OPCIONALES y no
+  se le piden), la declaración de BT del punto 9 dentro del CIFO FM (el boletín, solo en hibridación o con
+  `bt_aplica`), la foto de la desconexión si la caldera se queda y, si hay depósito de inercia, su foto
+  aparte de la del ACS.
 
 Lo que se pide con un DOCUMENTO de la app (Anexo I + Convenio, CIFO + Memoria RITE) se manda
 **desde la app**, con su envío —lleva el enlace de firma o de subida que corresponde—: se dice

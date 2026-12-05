@@ -146,9 +146,23 @@ const ctx = (numero, datos = {}, extra = {}) => back.contextoFm({ numero, datos,
 ok(back.documentosFm(ctx('26RES060_9')).length === 0, 'un expediente de la vía vigente no pide nada');
 const uni = back.documentosFm(ctx('26RES060FM_9', {}, { inputs: { tipo: 'unifamiliar' }, zona: 'D3' }));
 const base = ['FM_DECL_INSTALADOR', 'FM_ANEXO_A', 'FM_CERT_INSTALACION', 'FM_CERT_INERCIA', 'FM_VIVIENDA_HABITUAL', 'FM_FACTURAS', 'FM_FOTOS',
-    'FM_OFERTA_MANTENIMIENTO', 'FM_BOLETIN_BT', 'FM_PUESTA_SERVICIO', 'FM_CEE_POSTERIOR', 'FM_CONSENTIMIENTO_IRPF', 'FM_INFORMADO_FG'];
-ok(igual(claves(uni), base), 'unifamiliar en D3: los 13 puntos (BT y F/G condicionados)');
-ok(uni.find((d) => d.key === 'FM_BOLETIN_BT').required === false, 'sin declarar la potencia, el BT no es obligatorio (y dice cuándo)');
+    'FM_OFERTA_MANTENIMIENTO', 'FM_DECL_BT', 'FM_PUESTA_SERVICIO', 'FM_CEE_POSTERIOR', 'FM_CONSENTIMIENTO_IRPF', 'FM_INFORMADO_FG'];
+ok(igual(claves(uni), base), 'unifamiliar en D3: los 13 puntos (el 9, declarado en el CIFO)');
+{
+    // Punto 9 (Fran, 05/12/2026): sin modificar la instalación eléctrica, el instalador
+    // DECLARA en el CIFO que no hace falta boletín; solo con `bt_aplica = true` se pide.
+    const p9 = uni.find((d) => d.key === 'FM_DECL_BT');
+    ok(p9.required === true && p9.cubre === 'cifo_bt' && !p9.slot && /no es necesario el boletín/.test(p9.help),
+        '9: sin declarar nada, lo cubre el CIFO (declaración del instalador, sin documento suelto)');
+    ok(!back.slotsFm(ctx('26RES060FM_9', {}, { zona: 'D3' })).some((s) => s.key === 'FM_BOLETIN_BT' || s.key === 'FM_DECL_BT'), '9: el gestor no pide el boletín');
+    const conBt = back.documentosFm(ctx('26RES060FM_9', { bt_aplica: true }, { zona: 'D3' })).find((d) => d.punto === '9');
+    ok(conBt.key === 'FM_BOLETIN_BT' && conBt.slot === 'FM_BOLETIN_BT' && conBt.required === true, '9: si la obra SÍ modifica la instalación eléctrica, el boletín registrado');
+    const { estadoDocCubierto } = require('../services/viaFmExpediente.js');
+    const e9 = (doc, via) => ({ numero_expediente: '26RES060FM_9', doc, via_fm: via || {}, seguimiento: {} });
+    ok(estadoDocCubierto('cifo_bt', e9({}), {}) === 'pendiente', '9: sin CIFO → pendiente');
+    ok(estadoDocCubierto('cifo_bt', e9({}), { FM_BOLETIN_BT: [{ id: 'x' }] }) === 'aportado', '9: un boletín ya subido también vale');
+    ok(estadoDocCubierto('cifo_bt', e9({ cert_cifo_signed_link: 'l', cert_cifo_signed_at: '2026-12-06' }, { activada_at: '2026-12-05' }), {}) === 'firmado', '9: con el CIFO FM firmado → firmado');
+}
 {
     // Punto 13 (30/11/2026): lo cubre una cláusula del Convenio, en todos los de D/E y
     // sea cual sea la letra; sin documento suelto, ni en el gestor ni en el enlace.
@@ -161,11 +175,26 @@ ok(uni.find((d) => d.key === 'FM_BOLETIN_BT').required === false, 'sin declarar 
 }
 ok(back.tipologiaFm({ tipo: 'unifamiliar' }).fm === 2 && back.tipologiaFm({ tipo: 'piso' }).fm === 2.5 && back.tipologiaFm({ tipoInmueble: 'bloque' }).fm === 3, 'tipología: unifamiliar 2 · piso 2,5 · centralizado 3');
 const piso = back.documentosFm(ctx('26RES060FM_9', { bt_aplica: false }, { inputs: { tipo: 'piso' }, zona: 'C2' }));
-ok(!claves(piso).includes('FM_BOLETIN_BT') && !claves(piso).includes('FM_INFORMADO_FG') && piso[0].help.includes('Piso'), 'piso en C2 sin aumento de potencia: ni BT ni F/G, y la declaración dice «piso»');
+ok(!claves(piso).includes('FM_BOLETIN_BT') && claves(piso).includes('FM_DECL_BT') && !claves(piso).includes('FM_INFORMADO_FG') && piso[0].help.includes('Piso'), 'piso en C2 sin tocar la instalación eléctrica: sin boletín (lo declara el CIFO) ni F/G, y la declaración dice «piso»');
 const bloqueC = back.documentosFm(ctx('26RES060FM_9', {}, { inputs: { tipoInmueble: 'bloque' }, zona: 'D3' }));
 ok(!claves(bloqueC).includes('FM_VIVIENDA_HABITUAL'), 'centralizado: no se justifica la vivienda habitual');
 const preinst = back.documentosFm(ctx('26RES060FM_9', { caldera_retirada: false }, { zona: 'D3' }));
 ok(claves(preinst).includes('FM_JUSTIF_PREINSTALACION'), 'caldera que se queda en preinstalación → su justificación (3.b)');
+{
+    // Desde el 05/12/2026 el 3.b va DENTRO del CIFO FM (hoja «Declaraciones de la empresa
+    // instaladora»): no se pide como papel aparte, y uno suelto ya subido sigue valiendo.
+    const p3b = preinst.find((d) => d.key === 'FM_JUSTIF_PREINSTALACION');
+    ok(p3b.cubre === 'cifo_preinstalacion' && !p3b.slot && !p3b.genera && /llaves de corte/.test(p3b.help) && /hidráulica/.test(p3b.help) && /RETIRADA/.test(p3b.help),
+        '3.b: lo cubre el CIFO (desconexión total, hidráulica o llaves de corte; en el sitio de la caldera = retirada), sin documento suelto');
+    ok(!back.slotsFm(ctx('26RES060FM_9', { caldera_retirada: false }, { zona: 'D3' })).some((s) => s.key === 'FM_JUSTIF_PREINSTALACION'),
+        '3.b: el gestor no lo pide como apartado');
+    ok(back.SLOTS_FM.includes('FM_JUSTIF_PREINSTALACION'), 'pero su clave sigue en SLOTS_FM (lo ya subido tiene destino)');
+    const { estadoDocCubierto } = require('../services/viaFmExpediente.js');
+    const exp3b = (doc, via) => ({ numero_expediente: '26RES060FM_9', doc, via_fm: via || {}, seguimiento: {} });
+    ok(estadoDocCubierto('cifo_preinstalacion', exp3b({}), { FM_JUSTIF_PREINSTALACION: [{ id: 'x' }] }) === 'aportado', '3.b: una justificación suelta ya subida → aportado');
+    ok(estadoDocCubierto('cifo_preinstalacion', exp3b({ cert_cifo_signed_link: 'l', cert_cifo_signed_at: '2026-12-06' }, { activada_at: '2026-12-05' }), {}) === 'firmado', '3.b: con el CIFO FM firmado → firmado');
+    ok(estadoDocCubierto('cifo_preinstalacion', exp3b({ cert_cifo_signed_link: 'l', cert_cifo_signed_at: '2026-12-01' }, { activada_at: '2026-12-05' }), {}) === 'sin_ficha_fm', '3.b: el CIFO firmado antes de pasar a FM no vale');
+}
 const inercia = uni.find((d) => d.key === 'FM_CERT_INERCIA');
 ok(inercia.cubre === 'cifo' && !inercia.slot && !back.slotsFm(ctx('26RES060FM_9', {}, { zona: 'D3' })).some((s) => s.key === 'FM_CERT_INERCIA'),
     'la inercia (3.c) la cubre el CIFO: no se pide como papel aparte en el gestor');
@@ -198,6 +227,23 @@ ok(slots.find((x) => x.key === 'FM_VIVIENDA_HABITUAL')?.fase === 'ANTES',
     ok(back.variantesVigentes({ drive_at: at, variantes: null }) == null, 'sin marcadas (decidida en el panel) → no se pregunta');
 }
 ok(slots.every((x) => back.SLOTS_FM.includes(x.key)), 'todas las claves de slot están en SLOTS_FM');
+
+console.log('\n— Una RES093 que pasa al FM entra como RES060FM (05/12/2026) —');
+{
+    const { respuestaViaFm } = require('../services/viaFmExpediente.js');
+    const vista = (numero, via_fm) => respuestaViaFm({
+        exp: { numero_expediente: numero, estado: 'EN CURSO', via_fm, doc: { facturas: [] }, seguimiento: {}, li_zona: 'D3' },
+        op: { inputs: { tipo: 'unifamiliar' }, uploads: {}, zona: 'D3' },
+    });
+    const r93 = vista('26RES093_12', {});
+    ok(r93.admite && !r93.activa && r93.contexto.fichaOficial?.codigo === 'RES060_FM' && !r93.contexto.hibridacion,
+        'la vista previa de una RES093 es la de una RES060_FM (sustitución), no la de una hibridación');
+    ok(r93.contexto.datos.caldera_retirada === false && r93.documentos.some((d) => d.key === 'FM_JUSTIF_PREINSTALACION'),
+        'con la caldera de reserva: pide la justificación de la preinstalación (3.b)');
+    ok(vista('26RES093_12', { caldera_retirada: true }).contexto.datos.caldera_retirada === true,
+        'si ya se dijo que la caldera se retira, se respeta');
+    ok(vista('26RES060_12', {}).contexto.datos.caldera_retirada == null, 'una RES060 no cambia: la caldera, sin decidir');
+}
 
 console.log('\n— Los documentos que GENERA la app (Anexo A, declaración, F/G, mantenimiento, Anexo B) —');
 {
@@ -401,8 +447,20 @@ console.log('\n— La inercia del CIFO FM con el mínimo del FABRICANTE, del cat
 
     const sinCat = inerciaFm(inst(1, { inercia_modo: 'sin_deposito', inercia_litros: 60 }), null);
     ok(falta(sinCat, /mínimo de agua del fabricante de SHP M PRO 012/), 'sin el dato en el catálogo, NO se genera (falta el mínimo del fabricante)');
+    // Fran, 05/12/2026: «Lo del Volumen de la instalación no quiero que sea un lastre ni
+    // un impedimento… Se justifica y punto y lo firma el instalador».
     const sinModo = inerciaFm(inst(1, { inercia_litros: 60 }), { 87: SIME });
-    ok(falta(sinModo, /si la instalación lleva depósito/), 'sin elegir el caso, NO se genera');
+    ok(!sinModo.falta.length && sinModo.generico && sinModo.modo === null, 'sin elegir el caso, SE genera (redacción genérica)', JSON.stringify(sinModo.falta));
+    const nada = inerciaFm(inst(1), { 87: SIME });
+    ok(!nada.falta.length && nada.generico && !nada.declarado && nada.litrosStr === 'Igual o superior a 40 litros (mínimo del fabricante)'
+        && nada.especificoStr === '≥ 3,3 l/kW' && nada.avisos.some((t) => /opcional/.test(t)),
+        'sin caso ni litros: el CIFO certifica el mínimo del fabricante (≥ 40 L) y solo avisa', JSON.stringify(nada));
+    const nadaExige = inerciaFm(inst(1), { 87: { ...SIME, inercia_exige_deposito: true } });
+    ok(!nadaExige.falta.length && nadaExige.modo === 'deposito', 'sin caso y el fabricante exige depósito: se certifica con depósito');
+    const nadaPana = inerciaFm({ aerotermia_cal: { aerotermia_db_id: 446, potencia: 12 } }, { 446: { id: 446, marca: 'PANASONIC', modelo_comercial: 'Aquarea M', inercia_min_litros: 0,
+        inercia_fuente_documento: 'carta', inercia_fuente_cita: 'no es condición necesaria', inercia_carta: 'https://x' } });
+    ok(!nadaPana.falta.length && nadaPana.litrosStr === 'Suficiente: el fabricante no fija mínimo' && nadaPana.cartas.length === 1,
+        'Panasonic sin litros: «suficiente, el fabricante no fija mínimo», con su carta');
 
     const a = inerciaFm(inst(1, { inercia_modo: 'sin_deposito', inercia_litros: 60 }), { 87: SIME });
     ok(!a.falta.length && a.minTotal === 40 && a.fuentes.length === 1 && a.fuentes[0].pagina === '§9.3.2, pág. 166',
@@ -414,7 +472,7 @@ console.log('\n— La inercia del CIFO FM con el mínimo del FABRICANTE, del cat
     const exige = inerciaFm(inst(1, { inercia_modo: 'sin_deposito', inercia_litros: 200 }), { 87: { ...SIME, inercia_exige_deposito: true } });
     ok(falta(exige, /EXIGE depósito/), 'si el fabricante exige depósito, «sin depósito» NO se genera');
     const dep = inerciaFm(inst(1, { inercia_modo: 'deposito', inercia_litros: 150 }), { 87: SIME });
-    ok(falta(dep, /Capacidad del depósito/), 'caso b) con depósito: sin sus litros NO se genera');
+    ok(!dep.falta.length && dep.avisos.some((t) => /sin su capacidad/.test(t)), 'caso b) con depósito sin sus litros: se genera, con un aviso', JSON.stringify(dep.falta));
     const b = inerciaFm(inst(1, { inercia_modo: 'deposito', inercia_litros: 150, inercia_deposito_litros: 100 }), { 87: SIME });
     ok(!b.falta.length && b.depositoStr === '100 litros' && b.especificoStr === '12,5 l/kW', 'caso b) con depósito de 100 L: total 150 L, 12,5 l/kW');
 
@@ -432,16 +490,35 @@ console.log('\n— La inercia del CIFO FM con el mínimo del FABRICANTE, del cat
     ok(!p.falta.length && p.sinMinimo && p.minStr === null && /No lo fija/.test(p.minTexto) && p.cartas.length === 1,
         'Panasonic sin depósito: se genera, sin mínimo, y su carta va anexa');
     const pd = inerciaFm(instP({ inercia_modo: 'deposito', inercia_litros: 160, inercia_deposito_litros: 100 }), { 446: PANA });
-    ok(!pd.falta.length && pd.cartas.length === 0, 'Panasonic con depósito: se genera y la carta NO va');
+    ok(!pd.falta.length && pd.cartas.length === 1, 'Panasonic con depósito: se genera y la carta TAMBIÉN va («se aportará siempre», 05/12/2026)');
     const mix = inerciaFm({ aerotermia_cal: { aerotermia_db_id: 446, potencia: 12, equipos_extra: [{ aerotermia_db_id: 87, potencia: 12 }] }, inercia_modo: 'sin_deposito', inercia_litros: 30 }, { 446: PANA, 87: SIME });
     ok(falta(mix, /MENOR que el mínimo/) && mix.minTotal === 40 && !mix.sinMinimo, 'cascada Panasonic + SIME: manda el mínimo del SIME (40 L)');
     const carta = { driveId: 'x', origen: ORIGEN_CARTA_INERCIA, aerotermia_id: 446 };
     ok(anexoInerciaVigente(carta, instP({ inercia_modo: 'sin_deposito' }), '26RES060FM_227')
-        && !anexoInerciaVigente(carta, instP({ inercia_modo: 'deposito' }), '26RES060FM_227')
+        && anexoInerciaVigente(carta, instP({ inercia_modo: 'deposito' }), '26RES060FM_227')
         && !anexoInerciaVigente(carta, { aerotermia_cal: { aerotermia_db_id: 211 }, inercia_modo: 'sin_deposito' }, '26RES060FM_227')
         && !anexoInerciaVigente(carta, instP({ inercia_modo: 'sin_deposito' }), '26RES060_227')
         && anexoInerciaVigente({ driveId: 'y' }, instP({ inercia_modo: 'deposito' }), '26RES060FM_227'),
-        'la carta solo va con el CIFO FM sin depósito y el mismo equipo; los demás anexos, siempre');
+        'la carta va con el CIFO FM (con o sin depósito) y el mismo equipo; los demás anexos, siempre');
+
+    // El DESGLOSE del volumen de agua (Fran, 05/12/2026: «justificar en el CIFO que la
+    // instalación cumple… con el volumen de radiadores y suelo radiante»).
+    const des = { inercia_radiadores_litros: 48, inercia_radiadores_ud: 8, inercia_tuberias_litros: 12 };
+    const d1 = inerciaFm(inst(1, { inercia_modo: 'sin_deposito', ...des }), { 87: SIME });
+    ok(!d1.falta.length && d1.litros === 60 && d1.sumaDesglose === 60 && !d1.avisos.length,
+        'sin total tecleado, el total es la suma del desglose (48 + 12 = 60 L) y no hay aviso', JSON.stringify(d1.falta));
+    ok(d1.desgloseStr === 'radiadores (8 ud.) 48 L + tuberías de distribución 12 L = 60 L',
+        'el CIFO imprime el desglose con sus unidades y la suma', d1.desgloseStr);
+    const d2 = inerciaFm(inst(1, { inercia_modo: 'sin_deposito', inercia_litros: 80, ...des }), { 87: SIME });
+    ok(falta(d2, /no coincide con la suma de su desglose \(60 L\)/), 'un total que no cuadra con su desglose NO se genera');
+    const d3 = inerciaFm(inst(1, { inercia_modo: 'sin_deposito', inercia_litros: 60.3, ...des }), { 87: SIME });
+    ok(!falta(d3, /no coincide/), 'medio litro de redondeo entre el total y el desglose se admite');
+    ok(a.avisos.some((t) => /Sin desglose/.test(t)) && !a.falta.some((t) => /desglose/.test(t)),
+        'sin desglose se genera, pero se AVISA');
+    const d4 = inerciaFm(inst(1, { inercia_modo: 'deposito', inercia_deposito_litros: 100, inercia_suelo_litros: 90, inercia_suelo_m2: 75 }), { 87: SIME });
+    ok(!d4.falta.length && d4.litros === 190 && d4.desglose.length === 2
+        && d4.desgloseStr === 'suelo radiante (75 m²) 90 L + depósito de inercia 100 L = 190 L',
+        'con depósito, el depósito entra en la suma del desglose', d4.desgloseStr);
 }
 
 console.log(fallos ? `\n✗ ${fallos} fallo(s)` : '\n✓ todo correcto');

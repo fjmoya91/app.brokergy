@@ -116,11 +116,28 @@ lo hay; en Daikin manda la unidad INTERIOR), apartado del caudal y el volumen de
 | `inercia_fuente_pagina` | Apartado y página («§5.3.1, pág. 15») |
 | `inercia_fuente_cita` | La frase **LITERAL** del manual, sin resumir |
 | `inercia_fuente_url` | URL del PDF oficial |
-| `inercia_carta` | Solo si el fabricante da una **carta** en vez de un mínimo: el enlace del PDF en la carpeta del catálogo. Va anexa al CIFO FM sin depósito |
+| `inercia_carta` | Solo si el fabricante da una **carta** en vez de un mínimo: el enlace del PDF en la carpeta del catálogo. Va anexa SIEMPRE al CIFO FM de ese modelo, con o sin depósito (Fran, 05/12/2026: «se aportará siempre») |
 
 Lo que el manual diga de las **válvulas de zona** (que el mínimo se mantenga con todas cerradas) se dice
 en el informe: es lo que el instalador certifica. Si el manual no da ningún mínimo, se deja vacío y se
 DICE: ese modelo no puede ir por la vía FM hasta tener la especificación.
+
+**El dato se busca UNA vez por modelo y se GUARDA** (Fran, 05/12/2026: «el agente tendrá que buscar el
+manual donde hable del volumen mínimo, extraer ese dato y guardarlo para futuros expedientes
+similares»). Cuando un expediente FM pide un modelo sin el dato (el CIFO FM no se genera: «sin dato
+acreditado del fabricante»), se busca el manual aunque no se esté dando de alta el equipo entero:
+1. El **manual de instalación** oficial, en castellano si lo hay (la ficha comercial no suele traerlo;
+   buscar «volumen mínimo de agua», «minimum water volume», «contenido mínimo de agua», «caudal mínimo»).
+2. Se copia la frase **literal**, con documento (código y revisión), apartado, página y URL. Si da el
+   mínimo por emisor o por circuito, se guarda el más exigente y la cita lleva la tabla entera (Thermor).
+3. Se guarda con `--actualizar <id>` y solo las columnas `inercia_*`, o añadiendo la entrada a
+   `implementation/backend/scripts/seed_inercia_catalogo.js` (una constante con la fuente y su línea en
+   `ENTRADAS`, con el código que tiene que casar): **primero en seco**, después `--escribir`. Local
+   escribe en PRODUCCIÓN.
+4. Se dice qué otros modelos del catálogo comparten ese manual (misma interior en Daikin, misma gama):
+   se guardan a la vez, cada uno con su id.
+
+Nunca se pone un mínimo que no esté escrito en un documento del fabricante, ni uno «de otro parecido».
 
 **Carta del fabricante.** Hay marcas que, en lugar de un mínimo, firman una carta que dice que el
 equipo no necesita depósito de inercia. **Panasonic** tiene una (nota informativa del 01/12/2026) para

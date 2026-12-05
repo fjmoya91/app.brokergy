@@ -408,8 +408,8 @@ async function resolveAnnexAttachments(exp) {
         const driveId = doc[fields.id] || driveIdFromLink(doc[fields.link]);
         if (driveId) attachments.push({ id: slot.id, label: slot.label, file: { driveId } });
     }
-    // La carta del fabricante sobre la inercia solo va con un CIFO FM sin depósito
-    // y del mismo equipo (inerciaFm.anexoInerciaVigente).
+    // La carta del fabricante sobre la inercia va con un CIFO FM SIEMPRE (con o sin
+    // depósito; Fran, 05/12/2026) si es del mismo equipo (inerciaFm.anexoInerciaVigente).
     const { anexoInerciaVigente } = await import(pathToFileURL(path.join(__dirname, '../../frontend/src/features/expedientes/logic/inerciaFm.js')).href);
     for (const ex of (Array.isArray(doc.cifo_extra_annexes) ? doc.cifo_extra_annexes : [])) {
         if (!anexoInerciaVigente(ex, exp.instalacion || {}, exp.numero_expediente)) continue;
@@ -556,13 +556,13 @@ async function cargarCatalogoInercia(exp) {
     return data || [];
 }
 
-// ─── La CARTA del fabricante sobre la inercia, anexa al CIFO FM sin depósito ───
-// (Fran, 01/12/2026). Hay marcas que no dan un mínimo sino una carta (Panasonic,
-// Aquarea K, L, M y N): vive en la carpeta del catálogo (`aerotermia.inercia_carta`)
-// y, cuando la obra va SIN depósito, se COPIA a «3. FICHAS TÉCNICAS Y CERTIFICACIONES»
-// del expediente y se registra en `cifo_extra_annexes` con `origen:
-// 'inercia_fabricante'` y el id del modelo. Idempotente por modelo. Qué anexos van al
-// PDF lo decide `anexoInerciaVigente` (con depósito o con otro equipo, se queda fuera).
+// ─── La CARTA del fabricante sobre la inercia, anexa SIEMPRE al CIFO FM ───
+// (Fran, 01/12/2026; «se aportará siempre», 05/12/2026: con o sin depósito). Hay
+// marcas que no dan un mínimo sino una carta (Panasonic, Aquarea K, L, M y N): vive
+// en la carpeta del catálogo (`aerotermia.inercia_carta`), se COPIA a «3. FICHAS
+// TÉCNICAS Y CERTIFICACIONES» del expediente y se registra en `cifo_extra_annexes`
+// con `origen: 'inercia_fabricante'` y el id del modelo. Idempotente por modelo. Qué
+// anexos van al PDF lo decide `anexoInerciaVigente` (con otro equipo, se queda fuera).
 //   · `persistir: false` (generarCifo): solo en memoria — el guardado final escribe
 //     `documentacion` entera, y exp.documentacion es ese mismo objeto.
 //   · `persistir: true` (la ruta de la app): RPC atómica `cifo_annex_append` (regla 19).
@@ -587,7 +587,7 @@ async function ensureCartaInercia(exp, catalogo, { persistir = false } = {}) {
         if (!copia) { out.warnings.push(`No se pudo copiar la carta del fabricante de ${c.modelo} a la carpeta del expediente.`); continue; }
         const annex = {
             driveId: copia.id, link: copia.link, fileName,
-            label: `Carta de ${fila.marca ? String(fila.marca).charAt(0) + String(fila.marca).slice(1).toLowerCase() : 'el fabricante'}: sin depósito de inercia`,
+            label: `Carta de ${fila.marca ? String(fila.marca).charAt(0) + String(fila.marca).slice(1).toLowerCase() : 'el fabricante'}: volumen mínimo de agua (inercia)`,
             origen: ORIGEN_CARTA_INERCIA, aerotermia_id: c.id,
         };
         if (persistir) {
@@ -872,7 +872,7 @@ async function generarCifo(numeroOrId, { force = false } = {}) {
         const data = deriveCifoData({ expediente: exp, results: { savingsKwh, inerciaCatalogo, ...(res060fc ? { res060fc } : {}) } });
         ({ blocking, warnings } = buildValidation(exp, data, savingsKwh, folderId));
         if (blocking.length === 0) {
-            // Sin depósito: la carta del fabricante (si su modelo la tiene) va anexa.
+            // La carta del fabricante (si su modelo la tiene) va anexa, con o sin depósito.
             const carta = await ensureCartaInercia(exp, inerciaCatalogo);
             warnings = [...(warnings || []), ...carta.warnings];
             ({ attachments, annexes } = await resolveAnnexAttachments(exp));
