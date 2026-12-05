@@ -283,7 +283,10 @@ function correccion(codigo, consejo) {
         case 'ALCANCE': return 'Lleva algo que no es la bomba de calor (placas solares, un termo u otra cosa) sin su importe aparte: en líneas aparte con su importe, o en otra factura.';
         case 'ALCANCE_SIN_EQUIPO': return 'No aparece la bomba de calor: tiene que estar el suministro e instalación del equipo, con su marca, modelo y nº de serie.';
         case 'SERIE_DISTINTA': return 'El nº de serie no es el del equipo instalado: tiene que ser el de su placa.';
-        case 'SIN_SERIE_FM': return 'Le falta el modelo y el nº de serie del equipo (los de su placa): con este bono la ficha los exige en la factura. Vale una factura nueva o una rectificativa.';
+        // Fran, 05/12/2026: NUNCA una rectificativa ni una factura nueva. Basta con volver a
+        // sacar la MISMA (mismo nº, fecha e importe) con el modelo y la serie en el concepto:
+        // se permite porque no cambia nada más, y al instalador no se le complica la vida.
+        case 'SIN_SERIE_FM': return 'Le falta el modelo y el nº de serie del equipo (los de su placa), que con este bono la ficha exige en la factura. Basta con añadirlos al concepto de esa misma factura, con el mismo número, fecha e importe, y volver a mandárnosla.';
         case 'FECHA': return 'Tiene una fecha posterior a hoy: hay que corregir la fecha de emisión.';
         case 'DUPLICADA': return 'Nos ha llegado repetida: si hay otra factura de la obra, mándanos esa.';
         default: return null;

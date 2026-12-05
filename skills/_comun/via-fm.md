@@ -45,7 +45,8 @@ termine el expediente, debe verificar todo este tipo de cosas». Detalle, porqu�
   - «Serie:» o «Serie factura:» en la cabecera es la serie de la FACTURA, no la del equipo. Vale el número
     de la placa escrito en la línea del equipo.
   - Una serie que difiere en uno o dos dígitos de la placa no vale tal cual: se mira la foto de la placa.
-    Si la mala es nuestra lectura, se corrige el expediente; si es la factura, rectificativa.
+    Si la mala es nuestra lectura, se corrige el expediente; si es la factura, la misma factura con la
+    serie corregida en el concepto.
   - Una factura escaneada no tiene texto: se lee la imagen, no se da por buena ni por mala.
   Y tres más del repaso del 05/12/2026:
   - Una factura en JPEG no la lee el OCR de la app (la manda como PDF y falla): se mira la imagen.
@@ -54,10 +55,13 @@ termine el expediente, debe verificar todo este tipo de cosas». Detalle, porqu�
     la serie del interacumulador o de la inercia se marca «distinta» sin serlo. Antes de pedir nada, se
     mira si el depósito de ACS de verdad está apuntado en el expediente.
 - **La serie del interacumulador es LEVE** mientras el verificador no la exija como elemento principal:
-  no justifica por sí sola una factura nueva; se pide si la factura se rehace por otra cosa. Las
+  no justifica por sí sola volver a pedir la factura; se pide si se vuelve a sacar por otra cosa. Las
   facturas a cuenta no se piden otra vez: las series van en la final.
-- **Si ya está emitida, NO se edita ni se completa nada nuestro**: se le pide al instalador una factura
-  nueva o una rectificativa con el modelo y la serie; si no contesta, se le dice al cliente que la pida él.
+- **Si ya está emitida, NO se edita ni se completa nada nuestro, y al instalador NUNCA se le pide una
+  rectificativa ni una factura nueva** (Fran, 05/12/2026: «como le toquemos los cojones a los instaladores
+  se nos van»): que vuelva a sacar LA MISMA factura (mismo número, fecha e importe) con el modelo y la
+  serie añadidos en el concepto, que eso se permite porque no cambia nada más. Mensaje corto y amable, sin
+  hablar de errores. Si no contesta, se le dice al cliente que se lo pida él.
   Se registra la GRAVE `SIN_SERIE_FM` en la factura (slot `facturas`) y se pide con el popup «Solicitar lo
   que falta» del expediente: con esa GRAVE abierta ya lleva el concepto recomendado y el enlace para
   hacerla en la app (reglas 210 y 219).
@@ -193,7 +197,8 @@ puesto para que salga bien:
 
 **LEVE**:
 - sin la foto de la placa de la inercia;
-- el interacumulador con el modelo en la factura pero sin su serie (se pide en la misma factura nueva);
+- el interacumulador con el modelo en la factura pero sin su serie (se pide a la vez que la serie de la
+  bomba, si hay que pedirla);
 - el depósito de ACS (interacumulador o acumulador) fotografiado sin que se vean las tuberías.
 
 **Nada** por la inercia en la factura: ni marca, ni modelo, ni serie. **Nada** por los litros de la
@@ -205,14 +210,16 @@ Sin emojis y sin presentarse; se lee antes el chat. **Todo en borrador**: sale c
 ESE envío, y por los popups de la app cuando existen.
 
 - **Al instalador, la factura** (si no se puede por el popup):
-  «Para el expediente {nº} necesitamos que la factura de la obra lleve el modelo y el número de serie de
-  cada equipo, tal como vienen en su placa: {la bomba de calor (unidad exterior y unidad interior) / el
-  interacumulador o el aerotermo de ACS}. Vale una factura nueva o una
-  rectificativa de la que ya nos mandaste. Las series que tenemos leídas de las placas son: {series}.»
-- **Al cliente, si el instalador no contesta:**
-  «Para tramitar tu bono por esta vía, la factura de la obra tiene que llevar el modelo y el número de
-  serie de los equipos. Se lo hemos pedido a {instalador}; si se lo pides tú también, mejor: basta una
-  factura nueva o rectificativa con esos datos.»
+  «Hola {nombre}. Una cosa pequeña de la obra de {titular} ({nº}): para el bono necesitamos que en la
+  factura {nº factura} aparezcan el modelo y el número de serie de {la bomba de calor (unidad exterior e
+  interior) / el interacumulador o el aerotermo de ACS}. ¿Nos la podéis volver a sacar igual, con el
+  mismo número, fecha e importe, añadiendo eso en el concepto? Las series que tenemos de las placas son:
+  {series}. Muchas gracias.»
+  Nunca «rectificativa», «factura nueva», «error» ni «está mal».
+- **Al cliente, si el instalador no contesta (o si así lo decide Fran):**
+  «… para el bono, la factura de la obra tiene que llevar el modelo y el número de serie de los equipos.
+  ¿Le puedes pedir a {instalador} que te la vuelva a sacar igual, mismo número e importe, añadiendo en el
+  concepto: {equipos y series}?»
 - **Al instalador, las fotos:** si hay depósito de inercia, «una foto del depósito de inercia instalado
   y, si se puede, de su placa» (sin depósito, no se pide; la carta del fabricante no la sustituye);
   «el depósito del agua caliente con sus tuberías a la vista, que se vea que está conectado a la bomba»
@@ -226,6 +233,12 @@ ESE envío, y por los popups de la app cuando existen.
   (`FM_VIVIENDA_HABITUAL`), con la primera petición: «las facturas de la luz del invierno pasado (o las
   del gas, si te calientas con gas): todas las del 1 de noviembre al 31 de marzo, sin que falte ninguna y
   todas del mismo suministro, con el CUPS y la dirección de la casa».
+  **El mensaje es COMERCIAL** (Fran, 05/12/2026: «que vean que le queremos conseguir más dinero»): primero
+  que estamos pendientes de su expediente y que, con el cambio de normativa, ahora dan más dinero por la
+  aerotermia y lo estamos tramitando para que se beneficie; después que, para conseguirlo, solo nos
+  faltan esas facturas, con el enlace. Sin cifras que no estén confirmadas («probablemente podamos
+  conseguirte bastante más»), sin hablar de requisitos ni de auditorías. Mismo tono que el formulario
+  «¿te interesa?» (`mensajeFormularioFm`, regla 267).
 
 ## 9. Operativa
 
@@ -243,8 +256,8 @@ rechazada):
    + 1000 € para nosotros interesa»): columna «nos(prud.)» del CLI, con la cifra prudente. Es margen:
    solo para Fran, nunca en un mensaje ni a un partner (regla 260). En una obra en curso no hay umbral.
 2. Formulario «¿te interesa?» al cliente (regla 267): con su «sí» el expediente pasa solo a `…FM_`.
-3. Instalador: factura nueva o rectificativa y fotos que falten (si la caldera se queda, la de su
-   desconexión).
+3. Instalador: la misma factura con el modelo y la serie en el concepto (nunca rectificativa) y fotos que
+   falten (si la caldera se queda, la de su desconexión).
 4. Cliente: facturas de la luz (o del gas), Anexo A, Convenio FM y oferta de mantenimiento.
 5. Se regeneran el CIFO FM y el Anexo Fotográfico y se mandan a firmar.
 6. `auditar-expediente` con esta lista.

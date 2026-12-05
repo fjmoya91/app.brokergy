@@ -40,7 +40,7 @@ paths:
 - `docs/conocimiento/instalador-rite/al-instalador-se-le-pide-todo-de-una-vez.md` — Al instalador se le pide TODO de una vez (2026-08-27) · 11,1 KB
 - `docs/conocimiento/instalador-rite/con-suelo-radiante-la-memoria-rite-lleva-calefaccion-y-refrigeracion.md` — Con suelo radiante la Memoria RITE lleva calefacción y refrigeración, y el emisor es el que confirmó el cliente (2026-12-02) · 3,0 KB
 - `docs/conocimiento/instalador-rite/el-certificado-rite-se-lee-al-subirlo.md` — El Certificado RITE se LEE al subirlo (2026-09-03) · 5,5 KB
-- `docs/conocimiento/instalador-rite/el-consejo-de-factura-al-instalador.md` — El consejo de factura al instalador (2026-11-11) · 30,3 KB
+- `docs/conocimiento/instalador-rite/el-consejo-de-factura-al-instalador.md` — El consejo de factura al instalador (2026-11-11) · 30,5 KB
 - `docs/conocimiento/instalador-rite/la-memoria-rite-de-una-cascada.md` — La Memoria RITE de una CASCADA: todo cabe en su casilla y los litros se suman (2026-11-13) · 4,5 KB
 - `docs/conocimiento/instalador-rite/la-memoria-rite-declara-el-acs-con-cambio-acs-vacio.md` — La Memoria RITE declara el ACS aunque `cambio_acs` esté vacío, si hay equipo de ACS (2026-11-20) · 2,9 KB
 - `docs/conocimiento/instalador-rite/presentar-la-memoria-rite-en-edice.md` — Presentar nosotros la Memoria RITE en eDICE-Térmicas (2026-10-25) · 5,3 KB

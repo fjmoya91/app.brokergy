@@ -22,7 +22,7 @@ Lo comprueban dos skills, con el mismo texto común
 
 | # | Requisito | De dónde sale | Cómo se pide si falta |
 |---|---|---|---|
-| 1 | **Las facturas llevan el MODELO y el NÚMERO DE SERIE de cada equipo principal** | ficha, punto 6 («los elementos principales y su número de serie») | factura nueva o rectificativa del instalador; o que la pida el cliente |
+| 1 | **Las facturas llevan el MODELO y el NÚMERO DE SERIE de cada equipo principal** | ficha, punto 6 («los elementos principales y su número de serie») | que el instalador los añada al concepto de la MISMA factura (mismo nº, fecha e importe), nunca rectificativa; o que se lo pida el cliente |
 | 2 | **Hay ACS con DEPÓSITO** (interacumulador de la bomba o aerotermo aparte) | ficha, ap. 1 (FAQ 1; Marwen, 30/11/2026: «sin ACS no hay FM») | antes de facturar: que el instalador lo añada. Después: no hay FM |
 | 3 | **Si la caldera se queda, se ve que está DESCONECTADA**: del todo, hidráulicamente o con las llaves de corte cerradas. Si la inercia o el ACS están ahora donde estaba la caldera, cuenta como RETIRADA | ficha, punto 3.b | foto `FOTO_CALDERA_DESCONEXION` al instalador; la declaración va en el CIFO FM (desde el 05/12/2026) |
 | 4 | **Las fotos dicen lo que hay**: monobloc sin unidad interior, depósito de inercia (si lo hay) con su placa opcional, interacumulador o acumulador con sus tuberías, o el aerotermo | ficha, punto 7 («que lo hecho coincide con la factura») | slots del gestor de fotos y Anexo Fotográfico |
@@ -56,18 +56,24 @@ en la factura:
 El detalle de la hoja de inercia del CIFO está en
 [la-via-del-factor-multiplicador-en-el-expediente.md](la-via-del-factor-multiplicador-en-el-expediente.md).
 
-**REGLA — si la factura ya está emitida, se pide al instalador una factura nueva con el modelo y la
-serie; si no contesta, se le dice al cliente que la pida él.** No se edita ni se «completa» una factura
-nuestra. El camino es el de siempre para corregir una factura: el consejo de `utils/consejoFactura.js`
-(regla 210) y el enlace `/factura-obra/:id?token=` con `paraFactura` (regla 219), en un WhatsApp que se
-ENSEÑA antes y sale con el «sí» de Fran. El texto pide, por equipo, «modelo y número de serie, tal como
-vienen en la placa», y le pasa las series que ya tenemos leídas para que no tenga que ir a la obra.
+**REGLA — si la factura ya está emitida, al instalador NO se le pide una rectificativa ni una factura
+nueva: que vuelva a sacar LA MISMA (mismo número, fecha e importe) con el modelo y la serie añadidos en
+el concepto; si no contesta, se le dice al cliente que se lo pida él.** Fran, 05/12/2026: «como no se
+modifica el número de factura ni precio ni nada nos lo permiten… como le toquemos los cojones a los
+instaladores se nos van y no queremos eso». El mensaje es corto y amable, sin hablar de rectificar ni de
+errores. No se edita ni se «completa» una factura nuestra. El camino es el de siempre para corregir una
+factura: el consejo de `utils/consejoFactura.js` (regla 210, `SIN_SERIE_FM`: «Basta con añadirlos al
+concepto de esa misma factura…») y el enlace `/factura-obra/:id?token=` con `paraFactura` (regla 219), en
+un WhatsApp que se ENSEÑA antes y sale con el «sí» de Fran. El texto pide, por equipo, «modelo y número
+de serie, tal como vienen en la placa», y le pasa las series que ya tenemos leídas para que no tenga que
+ir a la obra.
 
 **La lectura de la factura lo marca sola desde el 04/12/2026: `SIN_SERIE_FM`, GRAVE.** En
 [facturaIncidencias.js](implementation/backend/services/facturaIncidencias.js), en un `…FM_` la factura
 del equipo sin el modelo o sin el nº de serie ya no es la LEVE `SIN_EQUIPO` sino la GRAVE `SIN_SERIE_FM`
 (la marca sola sigue LEVE), y como está en `GRAVES_QUE_TUMBAN` el consejo de factura le dice al instalador
-que la rehaga: «vale una factura nueva o una rectificativa». En una **bibloc** salta también si la serie de
+que añada el modelo y la serie al concepto de esa misma factura, con el mismo número, fecha e importe
+(hasta el 05/12/2026 decía «vale una factura nueva o una rectificativa»). En una **bibloc** salta también si la serie de
 la unidad INTERIOR que consta en el expediente no está en la factura, y el consejo ya escribe las dos
 series, la de la exterior y la de la interior (si la interior no consta, entre corchetes). Así se
 descubrió el 04/12/2026: 26RES060FM_288 y _318 siguen la plantilla del consejo y solo traen la serie de
@@ -85,7 +91,7 @@ candidatas (mupdf, en seco):
   equipo. Lo que vale es el número de la placa en la línea del equipo.
 - **Una serie con un dígito de más o de menos no vale tal cual**: 26RES060_116 trae `…AA1701000226` y la
   placa leída `…AA170100026`. Se mira la foto de la placa: si la mala es nuestra lectura, se corrige el
-  expediente; si es la factura, rectificativa.
+  expediente; si es la factura, la misma factura con la serie corregida en el concepto.
 - **Unas 8 de cada 30 son escaneadas** (sin texto): se leen en la imagen.
 
 La regla la llevan las skills en [skills/_comun/via-fm.md](skills/_comun/via-fm.md) §1.
@@ -214,7 +220,7 @@ sigue siendo `FM_VIVIENDA_HABITUAL` (el destino en Drive va por la clave, no por
 ### La operativa
 
 **Obras EN CURSO (aceptadas, sin facturar o sin terminar).** Lo que se le dice al instalador ANTES de
-facturar ahorra la rectificativa después:
+facturar ahorra tener que pedirle después que la vuelva a sacar:
 1. La factura, con el **modelo y el nº de serie** de cada equipo (bomba, interacumulador, acumulador o
    aerotermo). El depósito de inercia basta con nombrarlo: sin marca, modelo ni serie.
 2. **Depósito de ACS** en el presupuesto (interacumulador, acumulador o aerotermo; un termo eléctrico al
@@ -240,7 +246,8 @@ enviado, sin verificador, sin MITECO y no rechazadas (lo mismo que bloquea `camb
 2. **Formulario** al cliente (regla 267). Con su «sí», el expediente pasa solo a `…FM_` y, con
    `FM_ANEXOS_AUTO_ENABLED`, le llegan el Anexo A y el Convenio FM para firmar y el enlace de las
    facturas de la luz.
-3. **Instalador**: factura con modelo y serie (nueva o rectificativa), las fotos que falten de la tabla y,
+3. **Instalador**: la misma factura con el modelo y la serie añadidos al concepto (mismo nº, fecha e
+   importe; nunca rectificativa), las fotos que falten de la tabla y,
    si la caldera se queda, la justificación de la preinstalación.
 4. **Cliente**: las facturas de la luz (o del gas) y la oferta de mantenimiento.
 5. Se **regeneran** el CIFO FM y el Anexo Fotográfico y se mandan a firmar.
@@ -249,7 +256,7 @@ enviado, sin verificador, sin MITECO y no rechazadas (lo mismo que bloquea `camb
 
 **REGLA — una obra YA EJECUTADA se pasa al FM solo si lo que gana BROKERGY sube más de 1.000 €.** Fran,
 04/12/2026: «a partir de + 1000 € para nosotros interesa». En una obra terminada el FM cuesta trabajo que
-en una en curso no: factura nueva del instalador, fotos que hay que volver a pedir, re-firmas del CIFO, el
+en una en curso no: que el instalador vuelva a sacar la factura con la serie, fotos que hay que volver a pedir, re-firmas del CIFO, el
 Anexo y el Convenio, y esperar al 15/01/2027. Por debajo de 1.000 € de diferencia no compensa. La cifra
 es la nuestra, no la del cliente: `profitBrokergy` de `calculateFinancials` con la cifra FM **prudente**
 (y el precio FM al cliente, `cae_client_rate_fm`, si lo hay) menos la de la vía vigente, con los mismos

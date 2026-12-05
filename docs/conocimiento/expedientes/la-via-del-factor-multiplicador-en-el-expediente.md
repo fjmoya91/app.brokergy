@@ -774,7 +774,7 @@ instaladores las que falten». Se releyeron con el OCR de la app (`facturaOcrSer
 | Resultado | Obras |
 |---|---|
 | Bien | 227, 258, 285, 308, 328, 330 |
-| Factura nueva o rectificativa (GRAVE) | 203 (sin ninguna serie, y falta la interior), 288 (serie de la interior), 317 (serie de la bomba; y el aerotermo, de otro emisor, sin modelo ni serie), 318 (serie de la interior, que no tenemos) |
+| La misma factura con la serie en el concepto (GRAVE; nunca rectificativa, Fran 05/12/2026) | 203 (sin ninguna serie, y falta la interior), 288 (serie de la interior), 317 (serie de la bomba; y el aerotermo, de otro emisor, sin modelo ni serie), 318 (serie de la interior, que no tenemos) |
 | Solo el acumulador sin modelo ni serie (LEVE) | 136, 191 |
 | ACS por mirar: ¿termo al que llega el agua de la bomba? | 211, 336 |
 | Sin factura aún: el aviso, antes de facturar | 301, 322, 335; 133 es de S2E2; 296 y 329 sin instalador |

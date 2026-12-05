@@ -94,7 +94,8 @@ catálogo) y **`generar-cee-final`** (el CEE final).
   FM). La lectura lo marca sola (`SIN_SERIE_FM`, GRAVE) y, al registrarla, el aviso al instalador
   sale con su texto de corrección (regla 210). Una factura leída ANTES de que la obra pasara a FM
   no lo tiene marcado: abre el PDF y míralo tú. Si falta, nunca se edita: va a lo que falta del
-  instalador (que la rehaga o haga una rectificativa) o, si él no responde, del cliente. Detalle y
+  instalador (que vuelva a sacar LA MISMA factura, mismo nº, fecha e importe, con el modelo y la
+  serie en el concepto; nunca rectificativa ni factura nueva) o, si él no responde, del cliente. Detalle y
   textos: [comun/via-fm.md](comun/via-fm.md) §1 y §8.
 
 ### 3. Certificado RITE y memoria

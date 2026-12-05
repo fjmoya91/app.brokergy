@@ -41,10 +41,10 @@ paths:
 ## Documentos del área (nivel 3)
 
 - `docs/conocimiento/expedientes/carpetas-de-drive-por-estado.md` — Carpetas de Drive por estado (2026-07-24) · 2,7 KB
-- `docs/conocimiento/expedientes/criterios-y-operativa-para-pedir-el-fm.md` — Criterios y operativa para pedir el FACTOR MULTIPLICADOR en obras en curso y ya ejecutadas (2026-12-04) · 34,0 KB
+- `docs/conocimiento/expedientes/criterios-y-operativa-para-pedir-el-fm.md` — Criterios y operativa para pedir el FACTOR MULTIPLICADOR en obras en curso y ya ejecutadas (2026-12-04) · 34,8 KB
 - `docs/conocimiento/expedientes/el-formulario-fm-te-interesa.md` — El formulario «¿te interesa el factor multiplicador?» (/fm/:id), su seguimiento y el cribado de la cartera (2026-12-03) · 24,6 KB
 - `docs/conocimiento/expedientes/el-listado-de-expedientes-las-columnas-se-eligen.md` — El listado de expedientes: las columnas se ELIGEN (2026-09-15) · 13,6 KB
-- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 73,0 KB
+- `docs/conocimiento/expedientes/la-via-del-factor-multiplicador-en-el-expediente.md` — La vía del FACTOR MULTIPLICADOR en el expediente (2026-11-07) · 73,1 KB
 - `docs/conocimiento/expedientes/modulo-lifecycle-de-expedientes.md` — Módulo Lifecycle de Expedientes (2026-05-20) · 6,7 KB
 - `docs/conocimiento/expedientes/pasar-a-doc-completa-se-valida-todo.md` — Pasar a DOC. COMPLETA es haberlo VALIDADO TODO (2026-11-05) · 3,4 KB
 
@@ -56,8 +56,9 @@ paths:
   - **REGLA — una factura sin el número de serie del equipo no vale para el FM, aunque valga para la vía
 vigente.**
   - **REGLA — el depósito de inercia NO es equipo principal de la factura (Fran, 04/12/2026).**
-  - **REGLA — si la factura ya está emitida, se pide al instalador una factura nueva con el modelo y la
-serie; si no contesta, se le dice al cliente que la pida él.**
+  - **REGLA — si la factura ya está emitida, al instalador NO se le pide una rectificativa ni una factura
+nueva: que vuelva a sacar LA MISMA (mismo número, fecha e importe) con el modelo y la serie añadidos en
+el concepto; si no contesta, se le dice al cliente que se lo pida él.**
   - **REGLA — sin ACS con depósito no se pide el FM.**
   - **REGLA — el depósito de INERCIA tiene su propio apartado y ya no comparte foto con el de ACS.**
   - **REGLA — en una MONOBLOC no se piden fotos de la unidad interior, en ninguna vía.**

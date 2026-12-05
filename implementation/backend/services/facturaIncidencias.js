@@ -623,13 +623,13 @@ function detectarIncidenciasFactura({ ocr, exp, op, cliente, instalador, factura
             if (graveFm) {
                 add('SIN_SERIE_FM', 'GRAVE',
                     `Vía FM: la factura no indica ${falta.join(', ')} del equipo`,
-                    `${numExp} va por la vía del factor multiplicador, y su ficha (punto 6) pide que la factura identifique el equipo instalado con su marca, modelo y nº de serie. Aquí falta ${falta.join(', ')}. Hay que pedirle al instalador que la rehaga (o una rectificativa) con esos datos, sacados de la placa del equipo; o, si prefiere, que la pida el cliente.`,
+                    `${numExp} va por la vía del factor multiplicador, y su ficha (punto 6) pide que la factura identifique el equipo instalado con su marca, modelo y nº de serie. Aquí falta ${falta.join(', ')}. Hay que pedirle al instalador que los añada, sacados de la placa del equipo, al concepto de ESA MISMA factura (mismo número, fecha e importe): ni rectificativa ni factura nueva. O, si prefiere, que se lo pida el cliente.`,
                     equipoLineas.map(l => clean(l.descripcion)).filter(Boolean).join(' · '));
             } else if (interioresSinSerie.length) {
                 const unidades = interioresSinSerie.map(u => `${clean(u.modelo_ud_interior)}, nº de serie ${clean(u.numero_serie_ud_interior)}`).join('; ');
                 add('SIN_SERIE_FM', 'GRAVE',
                     'Vía FM: la factura no trae el nº de serie de la unidad interior',
-                    `${numExp} va por la vía del factor multiplicador y su bomba de calor es bibloc: la unidad interior también es equipo principal, y su ficha (punto 6) pide su nº de serie en la factura. La factura solo identifica la exterior; falta la interior (${unidades}). Hay que pedirle al instalador que la rehaga (o una rectificativa) con la serie de las dos unidades, las de sus placas; o, si prefiere, que la pida el cliente.`,
+                    `${numExp} va por la vía del factor multiplicador y su bomba de calor es bibloc: la unidad interior también es equipo principal, y su ficha (punto 6) pide su nº de serie en la factura. La factura solo identifica la exterior; falta la interior (${unidades}). Hay que pedirle al instalador que añada la serie de las dos unidades, las de sus placas, al concepto de ESA MISMA factura (mismo número, fecha e importe): ni rectificativa ni factura nueva. O, si prefiere, que se lo pida el cliente.`,
                     `Factura: ${equipoLineas.map(l => clean(l.numero_serie)).filter(Boolean).join(', ') || '(sin serie)'} · Unidad interior: ${interioresSinSerie.map(u => clean(u.numero_serie_ud_interior)).join(', ')}`);
             }
             if (!graveFm && falta.length) {
