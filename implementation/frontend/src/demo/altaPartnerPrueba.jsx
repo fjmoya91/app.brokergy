@@ -17,9 +17,11 @@
  *   · la OPORTUNIDAD vista por el EQUIPO (`?vista=equipo`, ADMIN; `&rol=trabajador`,
  *     `&ruta=fm` vía de tramitación, `&principal=fm|vigente` la cifra principal forzada,
  *     `&fm=no|bloquea`, `&irpf=1` con el IRPF del bono descontado, `&sucio=1` con
- *     cambios sin guardar): la misma forma que la del partner — cabecera, lateral fijo
- *     con las cifras, panel, el formulario de siempre en `.theme-light` y la barra
- *     de abajo cuando el bono se va de la vista.
+ *     cambios sin guardar, `&ia=1` CEE inicial hecho con IA): la misma forma que la del
+ *     partner — la barra FIJA de accesos arriba (CE3X, carpeta y Drive solo ADMIN,
+ *     fotos, cliente, historial, imagen; se pega al bajar), cabecera, lateral fijo con
+ *     las cifras, panel, el formulario de siempre en `.theme-light` y la barra de abajo
+ *     cuando el bono se va de la vista.
  *   · la PROPUESTA (`?vista=propuesta`, ADMIN): el `ProposalModal` de verdad con el
  *     cálculo de la app (`computeFullCalculatorResult`) sobre una unifamiliar de prueba en
  *     zona D3; `&principal=fm|vigente` (forzar la cifra principal; sin él decide
@@ -46,7 +48,7 @@ import LandingFunnelView from '../features/landing/views/LandingFunnelView';
 import { ResumenOportunidadPartner } from '../features/calculator/components/partner/ResumenOportunidadPartner';
 import { CorregirDatosPartner } from '../features/calculator/components/partner/CorregirDatosPartner';
 import { CalculatorForm } from '../features/calculator/components/CalculatorForm';
-import { CabeceraOportunidadEquipo, LateralOportunidadEquipo, PanelOportunidadEquipo, BarraOportunidadEquipo } from '../features/calculator/components/equipo/PanelOportunidadEquipo';
+import { CabeceraOportunidadEquipo, LateralOportunidadEquipo, PanelOportunidadEquipo, BarraOportunidadEquipo, AccesosOportunidadEquipo } from '../features/calculator/components/equipo/PanelOportunidadEquipo';
 import { CSS_PAGINA_EQUIPO } from '../features/calculator/components/equipo/estiloOportunidadEquipo';
 import { calculateFinancials } from '../features/calculator/logic/calculation';
 import { ProposalModal } from '../features/calculator/components/ProposalModal';
@@ -202,11 +204,24 @@ function OportunidadEquipo({ user }) {
     const esAdmin = user.rol === 'ADMIN';
     const sucio = params.get('sucio') === '1';
     const accion = (a) => console.info('[banco] acción', a);
-    // Como en la app: el que hace scroll es un <main> (DashboardLayout), no la ventana.
+    // Como en la app: el que hace scroll es un <main> (DashboardLayout) SIN relleno (el
+    // relleno va en un hijo, como en App.jsx), y en el móvil lleva arriba su barra
+    // sticky de 56 px (hamburguesa + logo): la barra de accesos se pega DEBAJO de ella.
     return (
-        <main className="h-screen overflow-y-auto bg-bkg-base p-3 md:p-6">
+        <main className="h-screen overflow-y-auto bg-bkg-base">
+            <div className="md:hidden sticky top-0 z-30 flex items-center h-14 px-3 bg-bkg-deep/95 border-b border-white/[0.06] text-white/60 text-xs">☰ · barra del móvil de la app (de muestra)</div>
+            <div className="p-3 md:p-6">
             <div className="max-w-[1400px] mx-auto animate-fade-in text-white theme-light oe-pagina oe-con-barra">
                 <style>{CSS_PAGINA_EQUIPO}</style>
+                <div className="mb-8" style={{ color: '#6b6460', fontSize: 13 }}>← Volver a Ficha Técnica · (la cabecera de la calculadora, de muestra)</div>
+                <div className="oe-acc-sitio">
+                    <AccesosOportunidadEquipo inputs={datos} sinGuardar={sucio}
+                        ce3x={{ trabajando: false, hechoPorIa: params.get('ia') === '1', rotulo: '', sinId: false, onClick: () => accion('ce3x'), onIa: () => accion('ia') }}
+                        carpeta={esAdmin ? { onClick: () => accion('carpeta'), cargando: false } : null}
+                        driveHref={esAdmin ? '#drive' : null}
+                        onFotos={() => accion('fotos')} onCliente={() => accion('cliente')} clienteVinculado
+                        onHistorial={() => accion('historial')} onImagen={() => accion('tabla')} onGuardar={() => accion('guardar')} />
+                </div>
                 <div className="oe-layout">
                     <CabeceraOportunidadEquipo inputs={datos} sinGuardar={sucio} onAccion={accion} />
                     <LateralOportunidadEquipo inputs={datos} result={result} sinGuardar={sucio} verMargen={esAdmin}
@@ -226,6 +241,7 @@ function OportunidadEquipo({ user }) {
                     </div>
                 </div>
                 <BarraOportunidadEquipo inputs={datos} result={result} verMargen={esAdmin} onAccion={accion} />
+            </div>
             </div>
         </main>
     );

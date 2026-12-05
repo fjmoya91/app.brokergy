@@ -18,8 +18,19 @@
 // El papel crema de la página del equipo (la raíz de CalculatorView y el banco).
 // El filete va de FONDO, no con overflow ni ::before: un overflow en un antepasado
 // rompería el sticky de la columna derecha.
+//
+// `.oe-acc-sitio` es el hueco de la barra de ACCESOS (04/12/2026): hijo directo de
+// `.oe-pagina`, sticky arriba del <main> y con el papel de fondo a todo el ancho
+// (márgenes negativos = el padding de la página), para que lo que pasa por debajo
+// no asome. Va aquí y no en `CSS_OPORTUNIDAD_EQUIPO` porque está fuera de `.oe`.
+// En el móvil (<768 px) el <main> de DashboardLayout lleva arriba su propia barra
+// sticky de 56 px (`h-14`, z-30, hamburguesa + logo): la de accesos se pega DEBAJO
+// (`top:56px`) y por debajo de ella en z, para que al final de la página se vaya por detrás.
 export const CSS_PAGINA_EQUIPO = `.oe-pagina{position:relative;background:linear-gradient(90deg,#fca508 0%,#f5c53f 30%,#eee475 55%,#c7d54c 78%,#b5cf38 100%) top/100% 4px no-repeat,#faf9f7;border-radius:28px;padding:22px 18px 24px;color-scheme:light;box-shadow:0 24px 60px -30px rgba(0,0,0,.6)}
-@media(min-width:768px){.oe-pagina{padding:30px 34px 34px}}`;
+.oe-acc-sitio{position:sticky;top:0;z-index:40;container-type:inline-size;margin:0 -18px 12px;padding:8px 18px;background:#faf9f7}
+.oe-acc-sitio:empty{display:none}
+@media(max-width:767.98px){.oe-acc-sitio{top:56px;z-index:29}}
+@media(min-width:768px){.oe-pagina{padding:30px 34px 34px}.oe-acc-sitio{margin:0 -34px 14px;padding:8px 34px}}`;
 
 export const CSS_OPORTUNIDAD_EQUIPO = `
 @font-face{font-family:'Antonio';font-style:normal;font-weight:700;font-display:swap;src:url('/fonts/Antonio-700-latin.woff2') format('woff2')}
@@ -36,7 +47,8 @@ export const CSS_OPORTUNIDAD_EQUIPO = `
 @media(min-width:1280px){
   .oe-layout{grid-template-columns:minmax(0,1fr) 340px;column-gap:20px}
   .oe-a-cab{grid-column:1/-1}
-  .oe-a-lado{grid-column:2;grid-row:2 / span 3;position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:2px}
+  /* top: por debajo de la barra de ACCESOS (.oe-acc-sitio, ~72 px), que también es sticky. */
+  .oe-a-lado{grid-column:2;grid-row:2 / span 3;position:sticky;top:84px;align-self:start;max-height:calc(100vh - 100px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-bottom:2px}
   .oe-a-panel{grid-column:1;grid-row:2}
   .oe-a-form{grid-column:1;grid-row:3}
   .oe-a-res{grid-column:1;grid-row:4}
@@ -180,6 +192,48 @@ export const CSS_OPORTUNIDAD_EQUIPO = `
 .oe-aviso{font-size:12.5px;color:#5c4100;background:#fff3d6;border:1px solid #f0d08a;border-radius:12px;padding:8px 10px}
 .oe-card>.oe-aviso{margin-top:10px!important}
 
+/* ── La barra de ACCESOS, fija arriba (dentro de .oe-acc-sitio, sticky) ──
+   Arriba del todo es una fila de botones sobre el papel; al bajar (.pegada) se vuelve
+   tarjeta blanca con sombra y a la izquierda aparecen el nº y la dirección. */
+.oe-acc{display:flex;align-items:center;gap:12px;min-height:56px;padding:5px 6px 5px 14px;border:1px solid transparent;border-radius:18px;background:transparent;transition:background .2s,box-shadow .2s,border-color .2s}
+.oe-acc.pegada{background:#fff;border-color:var(--linea);box-shadow:0 16px 32px -20px rgba(20,17,17,.5)}
+.oe-acc-id{flex:1;min-width:0;display:flex;align-items:center;gap:10px;opacity:0;transform:translateY(4px);transition:opacity .2s,transform .2s;pointer-events:none}
+.oe-acc.pegada .oe-acc-id{opacity:1;transform:none;pointer-events:auto}
+.oe-acc-id .oe-chip{flex:none;padding:4px 9px;font-size:10.5px}
+.oe-acc-dir{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:'Antonio','Inter',Impact,sans-serif;font-weight:700;font-size:19px;line-height:1.2;color:var(--tinta)}
+.oe-acc-btns{flex:none;display:flex;align-items:center;gap:2px;margin-left:auto}
+.oe-acc-b{min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:0 11px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--tinta);font:inherit;font-size:13px;font-weight:600;line-height:1.1;white-space:nowrap;cursor:pointer;text-decoration:none}
+.oe-acc-b:hover:not(:disabled){background:#efece6}
+.oe-acc-b:disabled{opacity:.55;cursor:wait}
+.oe-acc-b svg{flex:none;color:#3d4047}
+.oe-acc-b.guardar{background:#fff3d6;border-color:#f0d08a;color:#5c4100;font-weight:700}
+.oe-acc-b.guardar svg{color:#8a5a00}
+.oe-acc-b.guardar:hover{background:#ffeab8}
+.oe-acc-ce3x{position:relative;display:inline-flex;flex:none}
+.oe-acc-ce3x img{display:block;width:18px;height:18px}
+.oe-acc-ce3x i{position:absolute;right:-9px;top:-8px;font-size:11px;font-style:normal;line-height:1}
+.oe-acc-b.trabajando .oe-acc-ce3x i{animation:oe-acc-pulso 1.2s ease-in-out infinite}
+@keyframes oe-acc-pulso{50%{opacity:.3}}
+.oe-acc-ia{flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:18px;padding:0 4px;border-radius:6px;background:var(--tinta);color:var(--lima);font-size:10px;font-weight:800;letter-spacing:.04em}
+/* Menos ancho: el rótulo debajo del icono, en pequeño. */
+@container (max-width:900px){
+  .oe-acc{gap:8px}
+  .oe-acc-b{flex-direction:column;gap:3px;min-width:52px;padding:4px 6px;font-size:10.5px}
+  .oe-acc-dir{font-size:17px}
+}
+/* El móvil: sin el nº ni la dirección, los botones a todo el ancho (y, si no caben, se desliza).
+   «Guardar cambios» pasa el PRIMERO: al final quedaba fuera, detrás del deslizamiento, y es
+   el botón que más importa cuando sale. */
+@container (max-width:560px){
+  .oe-acc{padding:4px;min-height:0}
+  .oe-acc-id{display:none}
+  .oe-acc-btns{flex:1;min-width:0;justify-content:space-between;overflow-x:auto;scrollbar-width:none}
+  .oe-acc-btns::-webkit-scrollbar{display:none}
+  .oe-acc-b{flex:1 0 auto;min-width:48px;padding:4px 4px}
+  .oe-acc-b.guardar{order:-1}
+}
+@media(max-width:767.98px){.oe-acc-b.solo-pc{display:none}}
+
 /* ── Las cifras A LA VISTA mientras se baja por el formulario ── */
 .oe-barra-pc,.oe-barra-movil{transition:opacity .2s,transform .2s}
 .oe-barra-pc.oculta,.oe-barra-movil.oculta{opacity:0;transform:translateY(12px);visibility:hidden;pointer-events:none;transition:opacity .2s,transform .2s,visibility 0s .2s}
@@ -207,7 +261,7 @@ export const CSS_OPORTUNIDAD_EQUIPO = `
 @media(max-width:767.98px){html:has(.oe-barra-movil:not(.oculta)) .asistente-boton{translate:0 -76px}}
 @media(min-width:768px) and (max-width:1279.98px){html:has(.oe-barra-pc:not(.oculta)) .asistente-boton{translate:0 -84px}}
 
-.oe-btn:focus-visible,.oe-btn2:focus-visible,.oe-btn-aceptar:focus-visible,.oe-ir:focus-visible,.oe-sw:focus-visible,.oe-link:focus-visible,.oe-margen-cab:focus-visible,.oe-sec button:focus-visible,.oe-seg button:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
+.oe-acc-b:focus-visible,.oe-btn:focus-visible,.oe-btn2:focus-visible,.oe-btn-aceptar:focus-visible,.oe-ir:focus-visible,.oe-sw:focus-visible,.oe-link:focus-visible,.oe-margen-cab:focus-visible,.oe-sec button:focus-visible,.oe-seg button:focus-visible{outline:3px solid var(--naranja);outline-offset:2px}
 
 @media(max-width:600px){.oe-card{padding:18px 16px}.oe-h2{font-size:22px}.oe-total strong{font-size:28px}}
 @media (prefers-reduced-motion:reduce){.oe *,.oe{transition-duration:.01ms!important;animation-duration:.01ms!important}}

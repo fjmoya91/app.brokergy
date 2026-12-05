@@ -91,11 +91,38 @@ proposal" que me gusta más o menos como se ha hecho y sobre eso trabaja, para q
     `DashboardLayout` y el sticky se rompería.
 - **El margen, en TINTA con un candado**, nunca en naranja oscuro: se leía como un aviso en rojo
   (avisos en ámbar, nunca en rojo). Lateral, plegado y barra redondean igual (euros sin céntimos).
+- **La barra de ACCESOS, fija ARRIBA** (04/12/2026, Fran: «los botones de acceder a la carpeta local,
+  las fotos, el cliente… tengo que hacer mucho scroll… que se quede de manera fija»). Estaban en la
+  cabecera de «Resultados» y en «Subir fotos», al fondo de la página. Ahora van en
+  `AccesosOportunidadEquipo` (en `PanelOportunidadEquipo.jsx`), dentro de `.oe-acc-sitio`.
+  - `.oe-acc-sitio` es un hijo directo de `.oe-pagina`, entre la cabecera y `.oe-layout`. Es sticky
+    con `top:0`, papel de fondo y `z-index:40`. Por debajo de 768 px va con `top:56px` y
+    `z-index:29`: así queda bajo la barra sticky de 56 px que el `<main>` de `DashboardLayout` lleva
+    en el móvil.
+  - Los botones, en este orden: CE3X (con 🤖 si lo hizo la IA), «Revisar» de la IA, Carpeta local
+    (no sale en el móvil), Drive, Fotos, Cliente (o «Crear cliente»), Historial, Imagen y
+    «Guardar cambios». Este último va en ámbar y solo sale con cambios sin guardar; por debajo de
+    560 px pasa el primero.
+  - Carpeta y Drive, solo ADMIN (regla 1). El margen no está en la barra.
+  - Arriba del todo es una fila de iconos sobre el papel. Al bajar se convierte en una tarjeta blanca
+    (`.pegada`) con el chip «nº · estado» y la dirección. Lo decide un IntersectionObserver sobre el
+    título de la página.
+  - El ancho lo deciden container queries: con ≤ 900 px, el rótulo va bajo el icono; con ≤ 560 px,
+    sin dirección y con deslizamiento lateral.
+  - El lateral sticky baja a `top:84px` para quedar por debajo de la barra.
+  - **La pinta el `ResultsPanel` con un PORTAL**, en el nodo que le pasa `CalculatorView` (`accesosEn`).
+    Así cada botón sigue usando SUS popups y SUS guardas (`requestAction`: fotos, historial y tabla
+    sin obligar a guardar). Con `accesosEn`, los mismos iconos de la cabecera de «Resultados» se
+    ocultan (`!accesosEn`), para que no salgan repetidos. `ce3x.modal` sigue montado.
+  - **«Aceptar» NO va en la barra**: ya está en «Siguiente paso», con su guarda de cambios sin guardar.
 
 El resto de pantallas internas siguen oscuras. Banco: `alta-partner-prueba.html?vista=equipo`
-(`&rol=trabajador`, `&ruta=fm`, `&principal=fm|vigente`, `&fm=no|bloquea`, `&irpf=1`, `&sucio=1`), con las cifras de `calculateFinancials`.
-Se mira a 1440 px (lateral fijo), a 1024 (barra abajo) y a 390 (píldora con tres cifras y el botón
-redondo, sin cortar), y con `rol=trabajador` no puede salir ningún margen.
+(`&rol=trabajador`, `&ruta=fm`, `&principal=fm|vigente`, `&fm=no|bloquea`, `&irpf=1`, `&sucio=1`,
+`&ia=1`), con las cifras de `calculateFinancials`. Como en la app, el `<main>` del banco no lleva
+relleno, y en el móvil lleva la barra de 56 px. Se mira a 1440 px (lateral fijo), a 1024 (barra abajo)
+y a 390 (píldora con tres cifras y el botón redondo, sin cortar). En cada ancho se baja la página
+para ver la barra de accesos pegada. Con `rol=trabajador` no pueden salir el margen, la Carpeta ni el
+Drive.
 
 **Las páginas de referencia** (copiar de ahí, no reinventar):
 - [RecibidoCobroView.jsx](implementation/frontend/src/features/cobro/views/RecibidoCobroView.jsx):

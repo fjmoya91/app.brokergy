@@ -245,6 +245,9 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
     // formulario va plegado y se abre con «Corregir datos».
     const esPartner = !!user && !getRoleFlags(user).isStaff;
     const [accionPartner, setAccionPartner] = useState(null);
+    // Nodo de la barra fija de accesos del equipo (`.oe-acc-sitio`): el ResultsPanel
+    // pinta allí sus botones con portal.
+    const [nodoAccesos, setNodoAccesos] = useState(null);
     const [verFormulario, setVerFormulario] = useState(false);
     // El apartado que abre cada «Editar» de la ficha del partner (03/12/2026).
     const [seccionPartner, setSeccionPartner] = useState('vivienda');
@@ -1367,6 +1370,11 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                 />
             )}
 
+            {/* La barra FIJA de accesos del equipo (CE3X, carpeta, Drive, fotos, cliente,
+                historial…): la pinta el ResultsPanel aquí con portal (`accesosEn`) y se
+                queda pegada arriba al bajar (Fran, 04/12/2026). */}
+            {panelEquipo && <div ref={setNodoAccesos} className="oe-acc-sitio" />}
+
             <div className={panelEquipo ? 'oe-layout' : 'grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch'}>
                 {panelEquipo && (
                     <>
@@ -1464,6 +1472,7 @@ export function CalculatorView({ initialData, onBack, onNavigate }) {
                         onOpenRes080FMDetail={() => setShowRes080FMDetail(true)}
                         expedienteAsociado={associatedExpediente}
                         accionExterna={accionPartner}
+                        accesosEn={panelEquipo ? nodoAccesos : null}
                         onAcceptOpportunity={['ENVIADA', 'PTE ENVIAR', 'PRE-ACEPTADO'].includes(inputs.estado?.toUpperCase()) && !associatedExpediente ? () => {
                             setManualExpNumber('');
                             setIsManualMode(false);

@@ -28,10 +28,12 @@ import { pasoOportunidad, cuentasCliente } from '../partner/ResumenOportunidadPa
 //     el `position:fixed` dentro de la página).
 // Las dos barras se esconden mientras la tarjeta del bono (`#oe-cifras`) se ve.
 //
-// Cinco piezas, para que la calculadora las coloque en su rejilla (`.oe-layout`):
+// Seis piezas, para que la calculadora las coloque en su rejilla (`.oe-layout`):
 // `CabeceraOportunidadEquipo` (y el ÚNICO <style>), `LateralOportunidadEquipo`,
-// `PanelOportunidadEquipo`, `BarraOportunidadEquipo` y el cálculo que comparten,
-// `datosOportunidadEquipo` (puro, sin estado).
+// `PanelOportunidadEquipo`, `BarraOportunidadEquipo`, `AccesosOportunidadEquipo`
+// (la barra fija de arriba: carpeta, Drive, fotos, cliente…; la pinta el
+// `ResultsPanel` con portal en `.oe-acc-sitio`, encima de la rejilla) y el cálculo
+// que comparten, `datosOportunidadEquipo` (puro, sin estado).
 //
 // Los interruptores escriben los MISMOS `inputs` que «Datos económicos» (siguen
 // también allí): solo estado de la pantalla, se guardan con «Guardar». La única
@@ -57,6 +59,15 @@ const ICO_CANDADO = <><rect x="5" y="11" width="14" height="10" rx="2" /><path d
 const ICO_DOC = <><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" /><path d="M14 3v6h6" /></>;
 const ICO_FLECHA = <path d="M6 9l6 6 6-6" />;
 const ICO_OK = <path d="M5 12.5l4.5 4.5L19 7.5" />;
+// Los de la barra de accesos: los mismos dibujos que tenían en la cabecera de Resultados.
+const ICO_CARPETA = <><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /><path d="M9 13l2 2 4-4" /></>;
+const ICO_DRIVE = <path d="M3 7v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-6l-2-2H5a2 2 0 0 0-2 2z" />;
+const ICO_CAMARA = <><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.8l1.6-2h6.2l1.6 2h1.8A2.5 2.5 0 0 1 21 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5z" /><circle cx="12" cy="13" r="3.5" /></>;
+const ICO_CLIENTE = <path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM12 14a7 7 0 0 0-7 7h14a7 7 0 0 0-7-7z" />;
+const ICO_CLIENTE_MAS = <path d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 1 1-8 0 4 4 0 0 1 8 0zM3 20a6 6 0 0 1 12 0v1H3v-1z" />;
+const ICO_HISTORIAL = <path d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-5l-5 5v-5z" />;
+const ICO_IMAGEN = <path d="M4 16l4.586-4.586a2 2 0 0 1 2.828 0L16 16m-2-2l1.586-1.586a2 2 0 0 1 2.828 0L20 14m-6-6h.01M6 20h12a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2z" />;
+const ICO_GUARDAR = <path d="M8 7H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />;
 
 function Interruptor({ on, onClick, etiqueta, disabled = false, title }) {
     return (
@@ -555,6 +566,105 @@ export function PanelOportunidadEquipo({ inputs = {}, result, setInputs, expedie
                 </section>
             )}
         </section>
+    );
+}
+
+/**
+ * La barra de ACCESOS, fija arriba mientras se baja por la página (04/12/2026, Fran:
+ * «los botones de la carpeta local, las fotos, el cliente… tengo que hacer mucho
+ * scroll para acceder a ellos; que se quede de manera fija»). Antes vivían en la
+ * cabecera de «Resultados», al final de la página. La pinta el `ResultsPanel` con un
+ * portal en el sitio que le deja la calculadora (`.oe-acc-sitio`, sticky), porque los
+ * manejadores y sus popups son suyos. Al bajar, a la izquierda aparecen el nº y la
+ * dirección (`pegada`: el titular de la cabecera ya no se ve).
+ *
+ * Cada acceso es opcional: lo que no llega no se pinta (la carpeta local y el Drive,
+ * solo ADMIN, regla 1; CE3X, solo el equipo). «Aceptar» no va aquí: es la acción de
+ * «Siguiente paso», en el lateral.
+ */
+export function AccesosOportunidadEquipo({
+    inputs = {}, sinGuardar = false, ce3x = null, carpeta = null, driveHref = null,
+    onFotos, onCliente, clienteVinculado = false, onHistorial, onImagen, onGuardar,
+}) {
+    const [pegada, setPegada] = useState(false);
+    useEffect(() => {
+        if (typeof IntersectionObserver === 'undefined') return undefined;
+        const el = document.querySelector('.oe-a-cab .oe-h1');
+        if (!el) return undefined;
+        // Por arriba, la franja que tapa la propia barra no cuenta como «se ve».
+        const io = new IntersectionObserver(
+            ([e]) => setPegada(!e.isIntersecting && e.boundingClientRect.top < 90),
+            { threshold: 0, rootMargin: '-80px 0px 0px 0px' },
+        );
+        io.observe(el);
+        return () => io.disconnect();
+    }, [inputs.id_oportunidad]);
+
+    const estado = String(inputs.estado || '').toUpperCase() || 'PTE ENVIAR';
+    const b = (clave, { ico, txt, title, onClick, extra = '', hijo = null, href = null, disabled = false }) => {
+        const contenido = (<>{hijo || <Ico d={ico} size={18} />}<span className="oe-acc-txt">{txt}</span></>);
+        if (href) {
+            return (
+                <a key={clave} className={`oe-acc-b${extra}`} href={href} target="_blank" rel="noopener noreferrer" title={title} aria-label={title}>
+                    {contenido}
+                </a>
+            );
+        }
+        return (
+            <button key={clave} type="button" className={`oe-acc-b${extra}`} onClick={onClick} title={title} aria-label={title} disabled={disabled}>
+                {contenido}
+            </button>
+        );
+    };
+
+    const botones = [];
+    if (ce3x) {
+        const titulo = ce3x.sinId
+            ? 'CEE inicial (CE3X): guarda antes la oportunidad'
+            : ce3x.trabajando ? `IA: ${ce3x.rotulo}`
+                : ce3x.hechoPorIa ? 'Generado con IA · abre la envolvente (se abre en otra pestaña)'
+                    : 'CEE inicial: con IA o en la envolvente. Lo que señales se guarda en la oportunidad y pasa al expediente al aceptarla.';
+        botones.push(b('ce3x', {
+            txt: 'CE3X', title: titulo, onClick: ce3x.onClick, extra: ce3x.trabajando ? ' trabajando' : '',
+            hijo: (
+                <span className="oe-acc-ce3x">
+                    <img src="/logo-ce3x.svg" alt="" width="18" height="18" />
+                    {(ce3x.trabajando || ce3x.hechoPorIa) && <i aria-hidden="true">🤖</i>}
+                </span>
+            ),
+        }));
+        if (ce3x.hechoPorIa && !ce3x.trabajando && ce3x.onIa) {
+            botones.push(b('ia', { txt: 'Revisar', title: 'CEE inicial hecho con IA: verlo o rehacerlo', onClick: ce3x.onIa, hijo: <span className="oe-acc-ia" aria-hidden="true">IA</span> }));
+        }
+    }
+    if (carpeta) {
+        botones.push(b('carpeta', {
+            ico: ICO_CARPETA, txt: carpeta.cargando ? 'Abriendo…' : 'Carpeta', extra: ' solo-pc',
+            title: 'Abrir la carpeta local de la oportunidad', onClick: carpeta.onClick, disabled: carpeta.cargando,
+        }));
+    }
+    if (driveHref) botones.push(b('drive', { ico: ICO_DRIVE, txt: 'Drive', title: 'Abrir la carpeta en Google Drive (otra pestaña)', href: driveHref }));
+    if (onFotos) botones.push(b('fotos', { ico: ICO_CAMARA, txt: 'Fotos', title: 'Subir fotos y documentos', onClick: onFotos }));
+    if (onCliente) {
+        botones.push(b('cliente', {
+            ico: clienteVinculado ? ICO_CLIENTE : ICO_CLIENTE_MAS, txt: clienteVinculado ? 'Cliente' : 'Crear cliente',
+            title: clienteVinculado ? 'Ver la ficha del cliente vinculado' : 'Crear el cliente desde esta oportunidad', onClick: onCliente,
+        }));
+    }
+    if (onHistorial) botones.push(b('historial', { ico: ICO_HISTORIAL, txt: 'Historial', title: 'Historial y notas de la oportunidad', onClick: onHistorial }));
+    if (onImagen) botones.push(b('imagen', { ico: ICO_IMAGEN, txt: 'Imagen', title: 'Ver la tabla de resultados como imagen', onClick: onImagen }));
+    if (sinGuardar && onGuardar) {
+        botones.push(b('guardar', { ico: ICO_GUARDAR, txt: 'Guardar cambios', title: 'Hay cambios sin guardar: guardar la oportunidad', onClick: onGuardar, extra: ' guardar' }));
+    }
+
+    return (
+        <nav className={`oe oe-acc${pegada ? ' pegada' : ''}`} aria-label="Accesos de la oportunidad">
+            <div className="oe-acc-id" aria-hidden={!pegada || undefined}>
+                {inputs.id_oportunidad && <span className="oe-chip">{inputs.id_oportunidad} · {estado}</span>}
+                <span className="oe-acc-dir">{String(inputs.direccion || '').trim() || 'Oportunidad'}</span>
+            </div>
+            <div className="oe-acc-btns">{botones}</div>
+        </nav>
     );
 }
 

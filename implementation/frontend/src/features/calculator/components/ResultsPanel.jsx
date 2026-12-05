@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { useAuth } from '../../../context/AuthContext';
 import { useModal } from '../../../context/ModalContext';
@@ -32,6 +33,7 @@ import { ConmutadorViaFm } from './ConmutadorViaFm';
 import { prudenteViaFm, motivosPrudenteTxt } from '../logic/viaFm';
 import { Res080FmCard } from './Res080FmCard';
 import { fmApagadoPorReforma } from '../logic/avisoFc';
+import { AccesosOportunidadEquipo } from './equipo/PanelOportunidadEquipo';
 
 const formatNumber = (val, decimals = null) => {
     const num = typeof val === 'number' ? val : parseFloat(val);
@@ -260,7 +262,11 @@ function ResultCard({ title, value, unit, subtext, color = 'cyan' }) {
 // que ya enseña las mismas cifras); solo se montan los popups que su página abre con
 // `accionExterna` (propuesta, guardar, fotos, historial, tabla). `onSinGuardar` le
 // cuenta si hay cambios sin guardar, para que su página lo diga.
-export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAcceptOpportunity, showEficiencia, setShowEficiencia, onOpenRes060FCDetail, onOpenRes080FMDetail, expedienteAsociado = null, accionExterna = null, vistaPartner = false, onSinGuardar = null }) {
+// `accesosEn` (página del EQUIPO): el nodo de la barra FIJA de accesos de arriba
+// (`.oe-acc-sitio` de CalculatorView). Con él, los iconos de la cabecera de
+// «Resultados» (CE3X, carpeta, Drive, cliente, historial) se pintan ALLÍ, con
+// portal, para no tener que bajar a buscarlos (Fran, 04/12/2026).
+export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAcceptOpportunity, showEficiencia, setShowEficiencia, onOpenRes060FCDetail, onOpenRes080FMDetail, expedienteAsociado = null, accionExterna = null, vistaPartner = false, onSinGuardar = null, accesosEn = null }) {
     const { user } = useAuth();
     const { showAlert } = useModal();
     const [showComparative, setShowComparative] = React.useState(false);
@@ -785,9 +791,50 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
     // Para la acción pedida desde fuera (efecto de más arriba, antes del `return`).
     requestActionRef.current = requestAction;
 
+    // La ficha del cliente vinculado, o crearlo desde la oportunidad.
+    const abrirCliente = () => {
+        if (inputs.cliente_id) {
+            setClienteDetailId(inputs.cliente_id);
+        } else {
+            setClienteModalOp({
+                id_oportunidad: inputs.id_oportunidad,
+                referencia_cliente: inputs.referenciaCliente,
+                prescriptor_id: inputs.prescriptor_id,
+                instalador_asociado_id: inputs.instalador_asociado_id,
+                datos_calculo: {
+                    inputs,
+                    cod_cliente_interno: inputs.cod_cliente_interno
+                }
+            });
+        }
+    };
+
+    // Página del EQUIPO: la barra fija de accesos de arriba, con portal a su sitio.
+    const driveHref = isAdmin ? driveFolderLink(inputs) : null;
+    const accesos = accesosEn && !vistaPartner ? createPortal(
+        <AccesosOportunidadEquipo
+            inputs={inputs}
+            sinGuardar={isDirty}
+            ce3x={isStaff ? {
+                trabajando: ce3x.trabajando, hechoPorIa: ce3x.hechoPorIa, rotulo: ce3x.rotulo,
+                sinId: !inputs.id_oportunidad, onClick: pulsarCe3x, onIa: ce3x.abrirMenu,
+            } : null}
+            carpeta={driveHref ? { onClick: handleOpenLocalFolder, cargando: localPathLoading } : null}
+            driveHref={driveHref || null}
+            onFotos={() => requestAction('fotos')}
+            onCliente={user?.rol !== 'DISTRIBUIDOR' ? abrirCliente : null}
+            clienteVinculado={!!inputs.cliente_id}
+            onHistorial={inputs.id_oportunidad ? () => setShowHistorial(true) : null}
+            onImagen={() => requestAction('tabla')}
+            onGuardar={() => requestAction('guardar')}
+        />,
+        accesosEn,
+    ) : null;
+
 
     return (
         <div className="relative h-full">
+            {accesos}
             {!vistaPartner && (
             <SectionCard className="h-full flex flex-col">
                 <div className="flex-1">
@@ -804,7 +851,7 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
                             {/* CE3X — la envolvente, solo el equipo interno (como la
                                 ruta que la sirve). El logo es la herramienta que se
                                 abre: el botón se reconoce sin leerlo. */}
-                            {isStaff && (
+                            {isStaff && !accesosEn && (
                                 <button
                                     type="button"
                                     onClick={pulsarCe3x}
@@ -823,7 +870,7 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
                                     )}
                                 </button>
                             )}
-                            {isStaff && ce3x.hechoPorIa && !ce3x.trabajando && (
+                            {isStaff && !accesosEn && ce3x.hechoPorIa && !ce3x.trabajando && (
                                 <button type="button" onClick={ce3x.abrirMenu}
                                     className="mr-1 rounded-full border border-violet-400/40 bg-violet-400/10 px-2 py-1 text-[9px] font-black uppercase tracking-widest text-violet-200 hover:bg-violet-400/20"
                                     title="Este CEE lo generó la IA: ver cuándo, o rehacerlo">
@@ -832,7 +879,7 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
                             )}
                             {ce3x.modal}
 
-                            {driveFolderLink(inputs) && user?.rol?.toUpperCase() === 'ADMIN' && (
+                            {!accesosEn && driveFolderLink(inputs) && user?.rol?.toUpperCase() === 'ADMIN' && (
                                 <button
                                     type="button"
                                     onClick={handleOpenLocalFolder}
@@ -847,7 +894,7 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
                                 </button>
                             )}
 
-                            {driveFolderLink(inputs) && user?.rol?.toUpperCase() === 'ADMIN' && (
+                            {!accesosEn && driveFolderLink(inputs) && user?.rol?.toUpperCase() === 'ADMIN' && (
                                 <a
                                     href={driveFolderLink(inputs)}
                                     target="_blank"
@@ -862,7 +909,7 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
                             )}
                             
                             {/* Botón Aceptar junto a Drive */}
-                            {onAcceptOpportunity && (
+                            {!accesosEn && onAcceptOpportunity && (
                                 <button
                                     onClick={handleAcceptClick}
                                     className="p-2 mr-1 rounded-full bg-[#10b981]/15 hover:bg-[#10b981]/25 text-[#10b981] border border-[#10b981]/30 transition-all hover:scale-110 active:scale-90 shadow-[0_0_15px_rgba(16,185,129,0.1)] flex items-center justify-center animate-pulse-slow"
@@ -877,7 +924,7 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
                             )}
 
                             {/* Botón Historial */}
-                            {inputs.id_oportunidad && (
+                            {!accesosEn && inputs.id_oportunidad && (
                                 <button
                                     onClick={() => setShowHistorial(true)}
                                     className="p-2 ml-1 rounded-full bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-400 border border-indigo-500/20 transition-all hover:scale-110 active:scale-90 shadow-lg shadow-indigo-500/10 flex items-center justify-center"
@@ -889,24 +936,9 @@ export function ResultsPanel({ result, inputs, onInputChange, showBrokergy, onAc
                                 </button>
                             )}
 
-                            {user?.rol !== 'DISTRIBUIDOR' && (
+                            {!accesosEn && user?.rol !== 'DISTRIBUIDOR' && (
                                 <button
-                                    onClick={() => {
-                                        if (inputs.cliente_id) {
-                                            setClienteDetailId(inputs.cliente_id);
-                                        } else {
-                                            setClienteModalOp({
-                                                id_oportunidad: inputs.id_oportunidad,
-                                                referencia_cliente: inputs.referenciaCliente,
-                                                prescriptor_id: inputs.prescriptor_id,
-                                                instalador_asociado_id: inputs.instalador_asociado_id,
-                                                datos_calculo: { 
-                                                    inputs,
-                                                    cod_cliente_interno: inputs.cod_cliente_interno
-                                                }
-                                            });
-                                        }
-                                    }}
+                                    onClick={abrirCliente}
                                     className={`p-2 ml-1 rounded-full transition-all hover:scale-110 active:scale-90 border shadow-lg ${inputs.cliente_id
                                         ? 'bg-amber-500/10 text-amber-500 border-amber-500/20 hover:bg-amber-500/20 shadow-amber-500/10'
                                         : 'bg-white/5 text-white/30 border-white/10 hover:bg-brand/10 hover:text-brand hover:border-brand/20'
